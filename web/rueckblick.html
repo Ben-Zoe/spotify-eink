@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Rückblick</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+:root { --p-blue: #2E5AAC; --p-ochre: #AD6C14; }
+.filterbar { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin: 14px 0 24px; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { width: 40px; height: 40px; border: 0; background: none; display: grid; place-items: center; }
+.stepper button:disabled { opacity: .25; cursor: default; }
+.stepper svg { width: 22px; height: 22px; }
+.stepper .lbl { font-weight: 700; min-width: 8ch; text-align: center; }
+
+#story { display: grid; gap: 14px; transition: opacity .15s; }
+#story.loading { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { #story { transition: none; } }
+@media (min-width: 860px) { #story { grid-template-columns: 1fr 1fr; } .panel.wide { grid-column: 1 / -1; } }
+
+.panel { padding: 30px 24px 32px; position: relative; overflow: hidden; }
+.panel.inv { background: var(--ink); color: var(--paper); }
+.panel.blue { background: var(--p-blue); color: #fff; }
+.panel.ochre { background: var(--p-ochre); color: #000; }
+.panel.plain { border: 2px solid var(--ink); }
+.kicker { font-size: 17px; font-weight: 700; margin: 0 0 10px; opacity: .85; }
+.giant { font-size: clamp(64px, 19vw, 150px); font-weight: 800; line-height: .9; letter-spacing: -0.045em; margin: 0; overflow-wrap: anywhere; }
+.huge { font-size: clamp(34px, 9vw, 60px); font-weight: 800; line-height: 1.02; letter-spacing: -0.025em; margin: 0; overflow-wrap: anywhere; }
+.big { font-size: clamp(24px, 6vw, 34px); font-weight: 800; line-height: 1.1; margin: 0; overflow-wrap: anywhere; }
+.panel p.line { font-size: 19px; margin: 14px 0 0; max-width: 34ch; }
+.rank { list-style: none; margin: 22px 0 0; padding: 0; counter-reset: r 1; }
+.rank li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid currentColor;
+           border-color: color-mix(in srgb, currentColor 25%, transparent); align-items: baseline; counter-increment: r; }
+.rank li::before { content: counter(r); font-weight: 800; font-variant-numeric: tabular-nums; opacity: .7; }
+.rank b { display: block; overflow-wrap: anywhere; }
+.rank small { opacity: .8; font-size: 15px; }
+.rank .n { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.traits { display: grid; gap: 14px; margin-top: 22px; }
+.traits div { border-left: 4px solid currentColor; padding-left: 12px; }
+.traits b { font-size: 20px; display: block; }
+.gbars { margin-top: 20px; display: grid; gap: 12px; }
+.gbars .h { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.gbars .t { height: 12px; background: color-mix(in srgb, currentColor 14%, transparent); margin-top: 5px; }
+.gbars .f { height: 100%; background: currentColor; border-radius: 0 6px 6px 0; }
+.moments { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 16px; }
+.moments li { font-size: 18px; line-height: 1.4; }
+.moments b { display: block; font-size: 15px; opacity: .75; font-weight: 700; margin-bottom: 2px; }
+.share { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+.share .btn { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.share .btn.secondary { background: transparent; color: var(--paper); }
+.empty-state { padding: 60px 0; font-size: 20px; color: var(--ink-soft); }
+canvas { display: none; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap">
+  <h1 class="page-title">Rückblick</h1>
+  <nav class="pageswitch" aria-label="Ansicht"><a href="/statistik">Zahlen</a><a href="/rueckblick" aria-current="page">Rückblick</a></nav>
+  <div class="filterbar" role="group" aria-label="Zeitraum">
+    <div class="seg" id="ranges">
+      <button type="button" data-r="week" aria-pressed="false">Woche</button>
+      <button type="button" data-r="month" aria-pressed="false">Monat</button>
+      <button type="button" data-r="year" aria-pressed="true">Jahr</button>
+    </div>
+    <div class="stepper">
+      <button type="button" id="prev" aria-label="Früherer Zeitraum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="lbl" id="periodLabel" aria-live="polite">…</span>
+      <button type="button" id="next" aria-label="Späterer Zeitraum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <div id="story" class="loading"></div>
+</div>
+<canvas id="cv" width="1080" height="1350"></canvas>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const nf = new Intl.NumberFormat("de-DE");
+const hm = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${nf.format(h)} Std ${m % 60} Min` : `${m} Min`; };
+const pct = (x) => `${Math.round(x * 100)} %`;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2500); }
+
+let range = new URLSearchParams(location.search).get("range") || "year", offset = 0, W = null;
+const word = () => ({week: "diese Woche", month: "diesen Monat", year: "dieses Jahr"})[range];
+const titleFor = (P) => P.range === "year" ? `Dein ${P.label}` : P.range === "month" ? `Dein ${P.label}` : `Deine ${P.label.split(",")[0]}`;
+
+async function load() {
+  $("story").classList.add("loading");
+  try {
+    const r = await fetch(`/api/wrapped?range=${range}&offset=${offset}`); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Fehler");
+    W = d; render();
+  } catch (e) { $("story").replaceChildren(el("p", "empty-state", e.message)); }
+  $("story").classList.remove("loading");
+}
+
+function panel(cls, kicker) { const p = el("section", "panel " + cls); if (kicker) p.append(el("p", "kicker", kicker)); return p; }
+function rankList(rows) { const ol = el("ol", "rank"); rows.forEach(([a, b, n]) => { const li = el("li"); const m = el("span"); m.append(el("b", null, a)); if (b) m.append(el("small", null, b)); li.append(m, el("span", "n", n)); ol.append(li); }); return ol; }
+
+function render() {
+  const P = W.period, T = W.totals, S = $("story");
+  $("periodLabel").textContent = P.label;
+  $("prev").disabled = !P.has_prev; $("next").disabled = !P.has_next;
+  document.querySelectorAll("#ranges button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.r === P.range)));
+  S.replaceChildren();
+  if (!T.ms) { S.append(el("p", "empty-state", "In diesem Zeitraum wurde nichts gehört.")); return; }
+
+  // 1 · Hörzeit
+  let p = panel("inv wide", titleFor(P));
+  p.append(el("p", "giant", nf.format(W.minutes)), el("p", "big", "Minuten gehört"));
+  const days = W.minutes / 1440;
+  let line = days >= 1 ? `Das sind ${days.toLocaleString("de-DE", {maximumFractionDigits: 1})} Tage Musik am Stück.` : `Das sind ${hm(T.ms)}.`;
+  if (W.change != null && Math.abs(W.change) >= 0.02) line += ` Pro Tag ${pct(Math.abs(W.change))} ${W.change > 0 ? "mehr" : "weniger"} als im Zeitraum davor.`;
+  p.append(el("p", "line", line)); S.append(p);
+
+  // 2 · Hörtyp
+  if (W.traits.length) {
+    p = panel("blue", "Dein Hörtyp");
+    p.append(el("p", "huge", W.type));
+    const tr = el("div", "traits");
+    // Bei nur einem Merkmal steht der Name schon groß darüber
+    W.traits.forEach(t => { const d = el("div"); if (W.traits.length > 1) d.append(el("b", null, t.name)); d.append(el("span", null, t.text)); tr.append(d); });
+    p.append(tr); S.append(p);
+  }
+
+  // 3 · Top-Song
+  if (W.top_tracks.length) {
+    const t = W.top_tracks[0];
+    p = panel("plain", "Dein Song Nummer 1");
+    p.append(el("p", "huge", t.title), el("p", "line", `${t.artist}, ${nf.format(t.plays)}-mal gehört.`));
+    p.append(rankList(W.top_tracks.slice(1).map(x => [x.title, x.artist, `${x.plays}×`])));
+    S.append(p);
+  }
+
+  // 4 · Top-Künstler
+  if (W.top_artists.length) {
+    const a = W.top_artists[0];
+    p = panel("ochre", "Am meisten gehört");
+    p.append(el("p", "huge", a.artist), el("p", "line", `${hm(a.ms)}, das ist ${pct(W.top_artist_share)} deiner Musik.`));
+    p.append(rankList(W.top_artists.slice(1).map(x => [x.artist, x.genre || "", hm(x.ms)])));
+    S.append(p);
+  }
+
+  // 5 · Genres
+  if (W.genres.length) {
+    p = panel("plain", "Deine Genres");
+    p.append(el("p", "huge", W.genres[0].name), el("p", "line", `${pct(W.genres[0].share)} deiner Musik mit bekanntem Genre.`));
+    const gb = el("div", "gbars"); const mx = W.genres[0].share;
+    W.genres.forEach(g => { const r = el("div"); const h = el("div", "h"); h.append(el("span", null, g.name), el("span", null, pct(g.share)));
+      const t = el("div", "t"); const f = el("div", "f"); f.style.width = (g.share / mx * 100).toFixed(1) + "%"; t.append(f); r.append(h, t); gb.append(r); });
+    p.append(gb); S.append(p);
+  }
+
+  // 6 · Momente
+  p = panel("inv", "Momente");
+  const ul = el("ul", "moments");
+  const add = (k, v) => { if (!v) return; const li = el("li"); li.append(el("b", null, k), document.createTextNode(v)); ul.append(li); };
+  if (W.first) add("Dein erster Song", `„${W.first.title}“ von ${W.first.artist}, am ${new Date(W.first.started_at * 1000).toLocaleDateString("de-DE", {day: "numeric", month: "long"})}.`);
+  if (W.repeat) add("Auf Dauerschleife", `„${W.repeat.title}“ lief am ${W.repeat.day} ${W.repeat.n}-mal.`);
+  if (W.peak) add(`Stärkster ${{day: "Tag", month: "Monat", year: "Jahr"}[P.unit]}`, `${W.peak.label} mit ${hm(W.peak.ms)}.`);
+  if (W.streak.longest > 1) add("Längste Serie", `${W.streak.longest} Tage am Stück mit Musik.`);
+  if (W.best_hour != null) add("Deine Zeit", `Am liebsten ${W.best_weekday}s, zwischen ${W.best_hour} und ${W.best_hour + 1} Uhr.`);
+  if (W.new_artists || W.discoveries) {
+    const parts = [W.discoveries ? `${nf.format(W.discoveries)} ${W.discoveries === 1 ? "Song" : "Songs"}` : null,
+                   W.new_artists ? `${nf.format(W.new_artists)} ${W.new_artists === 1 ? "Künstler" : "Künstler"}` : null].filter(Boolean);
+    add("Neu für dich", `${parts.join(" und ")} zum ersten Mal gehört.`);
+  }
+  p.append(ul); S.append(p);
+
+  // 7 · Podcasts
+  if (W.top_shows.length && T.podcast_ms > 0) {
+    const s = W.top_shows[0];
+    p = panel("blue", "Dein Podcast");
+    p.append(el("p", "huge", s.show), el("p", "line", `${hm(s.ms)} mit ${s.episodes} ${s.episodes === 1 ? "Folge" : "Folgen"}. Podcasts insgesamt: ${hm(T.podcast_ms)}.`));
+    if (W.top_shows.length > 1) p.append(rankList(W.top_shows.slice(1).map(x => [x.show, `${x.episodes} Folgen`, hm(x.ms)])));
+    S.append(p);
+  }
+
+  // 8 · Teilen
+  p = panel("inv wide", "Behalten & teilen");
+  p.append(el("p", "big", `Nimm ${word()} mit.`));
+  const sh = el("div", "share");
+  const b1 = el("button", "btn", "Als Bild teilen"); b1.type = "button"; b1.onclick = shareImage;
+  const b2 = el("button", "btn secondary", "Top 50 als Playlist speichern"); b2.type = "button";
+  b2.onclick = async () => {
+    b2.disabled = true;
+    try { const r = await fetch("/api/wrapped/playlist", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({range, offset})});
+      const d = await r.json(); if (!r.ok) throw new Error(d.error); toast(`Playlist „${d.name}“ mit ${d.count} Songs angelegt`); }
+    catch (e) { toast(e.message); }
+    b2.disabled = false;
+  };
+  sh.append(b1, b2); p.append(sh); S.append(p);
+}
+
+/* ---------- Teilbares Bild (1080 × 1350) ---------- */
+async function shareImage() {
+  await document.fonts.ready;
+  const c = $("cv"), x = c.getContext("2d"), P = W.period, F = '"Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif';
+  const fit = (txt, size, weight, maxW) => { let s = size; do { x.font = `${weight} ${s}px ${F}`; s -= 2; } while (x.measureText(txt).width > maxW && s > 20); return txt; };
+  const clip = (txt, maxW) => { if (x.measureText(txt).width <= maxW) return txt; while (txt && x.measureText(txt + "…").width > maxW) txt = txt.slice(0, -1); return txt + "…"; };
+  x.fillStyle = "#EDEEEA"; x.fillRect(0, 0, 1080, 1350);
+  x.fillStyle = "#000"; x.fillRect(0, 0, 1080, 520);
+  x.fillStyle = "#EDEEEA"; x.font = `700 44px ${F}`; x.fillText(titleFor(P), 72, 120);
+  fit(nf.format(W.minutes), 230, 800, 936); x.fillText(nf.format(W.minutes), 66, 330);
+  x.font = `800 60px ${F}`; x.fillText("Minuten gehört", 72, 430);
+  if (W.type) { x.fillStyle = "#2E5AAC"; x.fillRect(0, 520, 1080, 150); x.fillStyle = "#fff"; fit(W.type, 62, 800, 936); x.fillText(W.type, 72, 615); }
+  const col = (title, rows, x0) => {
+    x.fillStyle = "#000"; x.font = `700 34px ${F}`; x.fillText(title, x0, 760);
+    rows.slice(0, 5).forEach((r, i) => {
+      const y = 830 + i * 92;
+      x.font = `800 38px ${F}`; x.fillStyle = "#55574F"; x.fillText(String(i + 1), x0, y);
+      x.fillStyle = "#000"; x.font = `700 36px ${F}`; x.fillText(clip(r[0], 420), x0 + 46, y);
+      x.font = `400 28px ${F}`; x.fillStyle = "#55574F"; x.fillText(clip(r[1], 420), x0 + 46, y + 38);
+    });
+  };
+  col("Top-Songs", W.top_tracks.map(t => [t.title, t.artist]), 72);
+  col("Top-Künstler", W.top_artists.map(a => [a.artist, hm(a.ms)]), 572);
+  x.fillStyle = "#AD6C14"; x.fillRect(0, 1270, 1080, 80);
+  x.fillStyle = "#000"; x.font = `700 32px ${F}`;
+  x.fillText(clip(W.genres[0] ? `Top-Genre: ${W.genres[0].name}` : "", 600), 72, 1322);
+  x.font = `400 28px ${F}`; x.textAlign = "right"; x.fillText("Spotify-Display", 1008, 1322); x.textAlign = "left";
+  const blob = await new Promise(r => c.toBlob(r, "image/png"));
+  const file = new File([blob], `rueckblick-${P.label.replace(/[^\wäöüÄÖÜ-]+/g, "-")}.png`, {type: "image/png"});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: titleFor(P)}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast("Bild gespeichert");
+}
+
+document.querySelectorAll("#ranges button").forEach(b => b.onclick = () => { range = b.dataset.r; offset = 0; history.replaceState(null, "", `?range=${range}`); load(); });
+$("prev").onclick = () => { offset--; load(); };
+$("next").onclick = () => { offset = Math.min(0, offset + 1); load(); };
+load();
+</script>
+</body>
+</html>

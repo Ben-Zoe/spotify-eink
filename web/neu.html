@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Neu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.filters { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 14px 0 0; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chips button { border: 1.5px solid var(--rule); background: none; padding: 6px 12px; font-size: 15px; font-weight: 700; color: var(--ink-soft); }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--btn-ink); }
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
+.bucket { font-size: 15px; font-weight: 800; color: var(--ink-soft); margin: 22px 0 10px; }
+
+.grid { display: grid; gap: 22px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 980px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.card { min-width: 0; }
+.cover { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; background: var(--track); cursor: pointer; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover .playov { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border-radius: 50%;
+                 background: var(--ink); color: var(--btn-ink); display: grid; place-items: center; }
+.cover .playov svg { width: 18px; height: 18px; }
+.newtag { position: absolute; left: 8px; top: 8px; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; padding: 2px 8px; }
+.card h3 { font-size: 16px; margin: 8px 0 0; line-height: 1.25; overflow-wrap: anywhere; }
+.card .by { color: var(--ink-soft); font-size: 15px; margin: 2px 0 0; overflow-wrap: anywhere; }
+.card .meta { color: var(--ink-soft); font-size: 13px; margin: 3px 0 0; }
+.card .acts { display: flex; gap: 14px; margin-top: 6px; font-size: 14px; }
+.linkbtn { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.linkbtn:disabled { color: var(--ink-soft); text-decoration: none; }
+a.linkbtn { display: inline-block; }
+
+.eps { list-style: none; margin: 0; padding: 0; }
+.ep { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); align-items: start; }
+.ep img, .ep .ph { width: 64px; height: 64px; object-fit: cover; background: var(--track); }
+.ep .show { font-size: 14px; color: var(--ink-soft); }
+.ep h3 { font-size: 16px; margin: 1px 0 3px; line-height: 1.3; overflow-wrap: anywhere; }
+.ep .meta { font-size: 14px; color: var(--ink-soft); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ep .bar { width: 80px; height: 4px; background: var(--track); display: inline-block; }
+.ep .bar span { display: block; height: 100%; background: var(--c-podcast); }
+.tag { font-size: 12px; font-weight: 800; padding: 1px 7px; border: 1.5px solid currentColor; }
+.tag.new { background: var(--red); border-color: var(--red); color: #fff; }
+.ep .acts { display: flex; gap: 4px; }
+.ib { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); }
+.ib svg { width: 22px; height: 22px; }
+.ib.play { background: var(--ink); color: var(--btn-ink); border-radius: 50%; width: 40px; height: 40px; }
+.ib.play svg { width: 16px; height: 16px; }
+.empty { color: var(--ink-soft); padding: 6px 0; }
+.status { font-size: 15px; color: var(--ink-soft); margin: 4px 0 0; }
+.status b { color: var(--ink); }
+.busy { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; color: var(--ink-soft); }
+.busy::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c-music); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }
+.toggle-line { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+
+/* Für dich von Spotify */
+.mixhead { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 14px 0 6px; }
+.mixhead select { padding: 8px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
+.mixmeta { font-size: 14px; color: var(--ink-soft); margin: 4px 0 10px; }
+.mixacts { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
+.tracks { list-style: none; margin: 0; padding: 0; columns: 1; }
+@media (min-width: 980px) { .tracks { columns: 2; column-gap: 40px; } }
+.tracks li { break-inside: avoid; }
+.tracks button { width: 100%; display: grid; grid-template-columns: 26px 44px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+                 padding: 7px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; }
+.tracks .n { font-weight: 800; color: var(--ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
+.tracks img, .tracks .ph { width: 44px; height: 44px; object-fit: cover; background: var(--track); }
+.tracks .t { min-width: 0; }
+.tracks .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tracks .t span { display: block; font-size: 14px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup { border: 2px solid var(--ink); padding: 16px; margin-top: 12px; }
+.setup ol { margin: 6px 0 12px; padding-left: 1.3em; font-size: 15px; color: var(--ink-soft); }
+.setup .row input[type=text] { width: 100%; max-width: 360px; padding: 8px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
+.setup .row input[type=time] { padding: 6px 8px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
+details.mixset { margin-top: 14px; }
+details.mixset summary { cursor: pointer; color: var(--ink-soft); font-size: 15px; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap">
+  <h1 class="page-title">Neu</h1>
+  <p class="lede" id="lede">Wird geladen …</p>
+
+  <div class="filters" role="group" aria-label="Filter">
+    <div class="seg" id="days">
+      <button type="button" data-d="7" aria-pressed="false">7 Tage</button>
+      <button type="button" data-d="30" aria-pressed="true">30 Tage</button>
+      <button type="button" data-d="90" aria-pressed="false">90 Tage</button>
+    </div>
+  </div>
+
+  <section aria-labelledby="hMusic">
+    <h2 id="hMusic">Neue Musik</h2>
+    <p class="hint">Von Künstlern aus deinen Lieblingssongs, denen du folgst oder die du viel hörst.</p>
+    <div class="chips" id="types" role="group" aria-label="Art">
+      <button type="button" data-t="all" aria-pressed="true">Alles</button>
+      <button type="button" data-t="album" aria-pressed="false">Alben</button>
+      <button type="button" data-t="single" aria-pressed="false">Singles & EPs</button>
+    </div>
+    <div id="music"></div>
+  </section>
+
+  <section aria-labelledby="hMix">
+    <h2 id="hMix">Für dich von Spotify</h2>
+    <p class="hint">Discover Weekly (montags neu) und Release Radar (freitags neu), jede Woche gesichert. So geht keine Woche verloren.</p>
+    <div class="seg" id="mixTabs" role="group" aria-label="Playlist">
+      <button type="button" data-k="dw" aria-pressed="true">Discover Weekly</button>
+      <button type="button" data-k="rr" aria-pressed="false">Release Radar</button>
+    </div>
+    <div id="mix"></div>
+    <details class="mixset" id="mixSetDetails">
+      <summary>Einrichtung</summary>
+      <form class="setup" id="mixForm">
+        <p style="margin:0 0 4px;font-weight:700">So kommen die Links:</p>
+        <ol>
+          <li>Spotify-App öffnen, „Discover Weekly“ bzw. „Release Radar“ suchen</li>
+          <li>⋯ → Teilen → Link kopieren</li>
+          <li>Hier einfügen (die Links ändern sich nie, nur der Inhalt)</li>
+        </ol>
+        <div class="row"><label for="m_dw">Link zu Discover Weekly</label><input id="m_dw" type="text" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></div>
+        <div class="row"><label for="m_rr">Link zu Release Radar</label><input id="m_rr" type="text" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></div>
+        <div class="row"><label for="m_auto">Automatisch abrufen<small>Mo bzw. Fr nachts, stumm über den Pi-Lautsprecher, nur wenn gerade nichts läuft</small></label><input class="switch" id="m_auto" type="checkbox"></div>
+        <div class="row"><label for="m_time">Ab</label><input id="m_time" type="time"></div>
+        <div class="row"><label for="m_dev">Name des Pi-Lautsprechers<small>wie in setup_connect.sh vergeben</small></label><input id="m_dev" type="text" autocomplete="off"></div>
+        <div class="row"><label for="m_save">Jede Woche als Playlist sichern<small>legt z. B. „Discover Weekly KW 42 2026“ in deinem Konto an</small></label><input class="switch" id="m_save" type="checkbox"></div>
+        <div style="margin-top:12px"><button class="btn" type="submit">Speichern</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="hEps">
+    <h2 id="hEps">Neue Folgen</h2>
+    <p class="hint">Aus den Podcasts, die du in Spotify abonniert hast.</p>
+    <label class="toggle-line"><input class="switch" type="checkbox" id="hideDone" checked> Gehörte Folgen ausblenden</label>
+    <ul class="eps" id="eps"></ul>
+  </section>
+
+  <section aria-labelledby="hSrc">
+    <h2 id="hSrc">Quellen</h2>
+    <p class="status" id="status"></p>
+    <div id="busy"></div>
+    <form id="src">
+      <div class="row"><label for="r_liked">Künstler aus deinen Lieblingssongs</label><input class="switch" id="r_liked" type="checkbox"></div>
+      <div class="row"><label for="r_min">Ab so vielen Lieblingssongs<small>höher = weniger, aber treffsicherer</small></label><span class="num"><input id="r_min" type="number" min="1" max="20"></span></div>
+      <div class="row"><label for="r_feat">Auch Gastauftritte zählen<small>„feat.“-Künstler eines Songs</small></label><input class="switch" id="r_feat" type="checkbox"></div>
+      <div class="row"><label for="r_follow">Künstler, denen du folgst</label><input class="switch" id="r_follow" type="checkbox"></div>
+      <div class="row"><label for="r_hist">Deine 30 meistgehörten Künstler<small>aus dem Verlauf der letzten 90 Tage</small></label><input class="switch" id="r_hist" type="checkbox"></div>
+      <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn" type="submit">Speichern</button>
+        <button class="btn secondary" type="button" id="refresh">Jetzt neu prüfen</button>
+      </div>
+    </form>
+    <p class="note muted" style="font-size:14px;margin-top:12px">Spotify erlaubt eigenen Apps nur wenige Anfragen. Deshalb prüft der Pi die Künstler verteilt über den Tag, etwa einen alle 4 Sekunden, und jeden einmal täglich. Die Playlist <a href="/musik">„Neuheiten“</a> sammelt die neuen Songs automatisch.</p>
+  </section>
+</div>
+<div class="notice" id="notice" role="alert" hidden style="position:fixed;left:16px;right:16px;bottom:96px;z-index:25;background:var(--paper)"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (d, fill) => `<svg viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
+const PLAY = svg('<path d="M7 4.5v15L20 12z"/>', true), QUEUE = svg('<path d="M4 6h11M4 12h11M4 18h7M18 15v6M15 18h6"/>');
+const fmt = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`; };
+const mins = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} Std ${m % 60} Min` : `${m} Min`; };
+function age(iso) {
+  const d = new Date(iso + "T00:00:00"), t = new Date(); t.setHours(0, 0, 0, 0);
+  const n = Math.round((t - d) / 86400000);
+  if (n <= 0) return "heute"; if (n === 1) return "gestern"; if (n < 7) return `vor ${n} Tagen`;
+  return d.toLocaleDateString("de-DE", {day: "numeric", month: "short"});
+}
+function bucketOf(iso) {
+  const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso + "T00:00:00")) / 86400000);
+  return n < 7 ? "Diese Woche" : n < 14 ? "Letzte Woche" : n < 31 ? "Diesen Monat" : "Davor";
+}
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200); }
+function notice(m) { const n = $("notice"); n.textContent = m || ""; n.hidden = !m; clearTimeout(notice.t); if (m) notice.t = setTimeout(() => n.hidden = true, 6000); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`); return d;
+}
+async function play(uri, name, opts = {}) {
+  try { await api("/api/play", {uri, ...opts}); toast(opts.queue ? `„${name}“ kommt als Nächstes` : `Spielt „${name}“`); }
+  catch (e) { notice(e.message); }
+}
+
+let days = 30, type = "all", D = null, firstLoad = true, seenAt = null;
+
+async function load() {
+  try { D = await api(`/api/neu?days=${days}&type=${type}` + (seenAt != null ? `&seen=${seenAt}` : "")); seenAt ??= D.seen_at; render(); }
+  catch (e) { $("lede").textContent = e.message; return; }
+  if (firstLoad) { firstLoad = false; setTimeout(() => api("/api/neu/seen", {}).catch(() => {}), 3000); }
+}
+
+function render() {
+  const R = D.releases, E = D.episodes;
+  const nr = R.filter(r => r.new).length, ne = E.filter(e => e.new).length;
+  if (firstLoad) $("lede").textContent = !D.status.artists && !D.status.library_at
+    ? "Der Pi liest gerade deine Bibliothek ein. Die ersten Neuheiten erscheinen in ein paar Minuten."
+    : (nr || ne) ? `Seit deinem letzten Besuch: ${[nr ? `${nr} ${nr === 1 ? "neuer Release" : "neue Releases"}` : "", ne ? `${ne} ${ne === 1 ? "neue Folge" : "neue Folgen"}` : ""].filter(Boolean).join(" und ")}.`
+    : "Nichts Neues seit deinem letzten Besuch.";
+
+  // Musik
+  const box = $("music"); box.replaceChildren();
+  if (!R.length) box.append(el("p", "empty", D.status.scanned < D.status.artists ? "Noch nichts gefunden, die Prüfung läuft noch." : `Keine neuen Releases in den letzten ${days} Tagen.`));
+  let cur = null, grid = null;
+  for (const r of R) {
+    const b = bucketOf(r.release_date);
+    if (b !== cur) { cur = b; box.append(el("h3", "bucket", b)); grid = el("div", "grid"); box.append(grid); }
+    const c = el("article", "card");
+    const cov = el("button", "cover"); cov.type = "button"; cov.setAttribute("aria-label", `${r.name} abspielen`);
+    if (r.image) { const img = el("img"); img.src = r.image; img.alt = ""; img.loading = "lazy"; cov.append(img); }
+    if (r.new) cov.append(el("span", "newtag", "Neu"));
+    const ov = el("span", "playov"); ov.innerHTML = PLAY; cov.append(ov);
+    cov.onclick = () => play(r.uri, r.name);
+    const kind = r.album_type === "album" ? `Album, ${r.total_tracks} Songs` : r.total_tracks > 1 ? `EP, ${r.total_tracks} Songs` : "Single";
+    c.append(cov, el("h3", null, r.name), el("p", "by", r.artists), el("p", "meta", `${kind}, ${age(r.release_date)}`));
+    const acts = el("div", "acts");
+    const save = el("button", "linkbtn", "Merken"); save.type = "button";
+    save.onclick = async () => { try { await api("/api/library/save", {uri: r.uri}); save.textContent = "Gemerkt"; save.disabled = true; toast(`„${r.name}“ in deiner Bibliothek`); } catch (e) { notice(e.message); } };
+    const open = el("a", "linkbtn", "Spotify"); open.href = `https://open.spotify.com/album/${r.album_id}`; open.target = "_blank"; open.rel = "noopener";
+    acts.append(save, open); c.append(acts); grid.append(c);
+  }
+
+  // Folgen
+  const ul = $("eps"); ul.replaceChildren();
+  const list = $("hideDone").checked ? E.filter(e => !e.finished) : E;
+  if (!list.length) ul.append(el("li", "empty", D.status.shows ? `Keine ${$("hideDone").checked ? "ungehörten " : ""}Folgen in den letzten ${days} Tagen.` : "Du hast in Spotify noch keine Podcasts abonniert."));
+  for (const e of list) {
+    const li = el("li", "ep");
+    if (e.image) { const img = el("img"); img.src = e.image; img.alt = ""; img.loading = "lazy"; li.append(img); } else li.append(el("span", "ph"));
+    const mid = el("div"); mid.append(el("div", "show", e.show_name), el("h3", null, e.name));
+    const meta = el("div", "meta"); meta.append(el("span", null, `${age(e.release_date)}, ${mins(e.duration_ms)}`));
+    if (e.finished) meta.append(el("span", "tag", "gehört"));
+    else if (e.position_ms > 0) { const bar = el("span", "bar"); const f = el("span"); f.style.width = (100 * e.position_ms / e.duration_ms).toFixed(1) + "%"; bar.append(f);
+      meta.append(bar, el("span", null, `bei ${fmt(e.position_ms)}`)); }
+    else if (e.new) meta.append(el("span", "tag new", "Neu"));
+    mid.append(meta);
+    const acts = el("div", "acts");
+    const q = el("button", "ib"); q.type = "button"; q.innerHTML = QUEUE; q.setAttribute("aria-label", `${e.name} als Nächstes`);
+    q.onclick = () => play(e.uri, e.name, {queue: true});
+    const p = el("button", "ib play"); p.type = "button"; p.innerHTML = PLAY;
+    const resume = !e.finished && e.position_ms > 0;
+    p.setAttribute("aria-label", resume ? `${e.name} ab ${fmt(e.position_ms)} weiterhören` : `${e.name} abspielen`);
+    p.onclick = () => play(e.uri, e.name, resume ? {position_ms: e.position_ms} : {});
+    acts.append(q, p);
+    li.append(mid, acts); ul.append(li);
+  }
+
+  // Quellen
+  const S = D.status, set = D.settings;
+  const parts = [`<b>${S.artists}</b> Künstler werden beobachtet`, `<b>${S.scanned}</b> davon in den letzten 24 Stunden geprüft`, `<b>${S.shows}</b> Podcasts abonniert`];
+  $("status").innerHTML = parts.join(", ") + ".";
+  $("busy").replaceChildren(); if (S.busy) $("busy").append(el("span", "busy", S.busy));
+  $("r_liked").checked = set.use_liked; $("r_min").value = set.min_liked; $("r_feat").checked = set.include_features;
+  $("r_follow").checked = set.use_followed; $("r_hist").checked = set.use_history;
+}
+
+document.querySelectorAll("#days button").forEach(b => b.onclick = () => { days = +b.dataset.d;
+  document.querySelectorAll("#days button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); load(); });
+document.querySelectorAll("#types button").forEach(b => b.onclick = () => { type = b.dataset.t;
+  document.querySelectorAll("#types button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); load(); });
+$("hideDone").onchange = render;
+$("src").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api("/api/settings", {releases: {use_liked: $("r_liked").checked, min_liked: +$("r_min").value,
+          include_features: $("r_feat").checked, use_followed: $("r_follow").checked, use_history: $("r_hist").checked}});
+    await api("/api/neu/refresh", {}); toast("Gespeichert, Bibliothek wird neu eingelesen"); setTimeout(load, 1500); }
+  catch (err) { notice(err.message); }
+};
+$("refresh").onclick = async () => { try { await api("/api/neu/refresh", {}); toast("Prüfung gestartet"); setTimeout(load, 1500); } catch (e) { notice(e.message); } };
+/* ---------- Für dich von Spotify ---------- */
+let mixKind = "dw", M = null, mixWeek = {dw: null, rr: null};
+async function loadMix() {
+  try {
+    const q = Object.entries(mixWeek).filter(([, w]) => w).map(([k, w]) => `${k}_week=${w}`).join("&");
+    M = await api("/api/mixes" + (q ? "?" + q : "")); renderMix();
+  } catch (e) { $("mix").replaceChildren(el("p", "empty", e.message)); }
+}
+function renderMix() {
+  const box = $("mix"), X = M[mixKind], set = M.settings; box.replaceChildren();
+  $("m_dw").value = set.dw_url; $("m_rr").value = set.rr_url; $("m_auto").checked = set.auto_capture;
+  $("m_time").value = set.capture_time; $("m_dev").value = set.device_name; $("m_save").checked = set.auto_save;
+  if (!X.uri) {
+    const raw = set[`${mixKind}_url`];
+    box.append(el("p", "empty", raw ? `Der Link zu ${X.name} wurde nicht erkannt. Bitte den Teilen-Link aus der Spotify-App einfügen.`
+                                    : `Noch kein Link zu ${X.name} hinterlegt. Unten unter „Einrichtung“ einfügen, dauert eine Minute.`));
+    $("mixSetDetails").open = true; return;
+  }
+  const head = el("div", "mixhead");
+  if (X.weeks.length > 1 || (X.weeks.length && !X.current)) {
+    const sel = el("select"); sel.setAttribute("aria-label", "Woche");
+    const weeks = X.weeks.some(w => w.week === X.week) ? X.weeks : [{week: X.week, label: X.label, count: 0}, ...X.weeks];
+    weeks.forEach(w => { const o = el("option", null, `${w.label} (${w.count})`); o.value = w.week; o.selected = w.week === X.week; sel.append(o); });
+    sel.onchange = () => { mixWeek[mixKind] = sel.value; loadMix(); };
+    head.append(sel);
+  } else head.append(el("b", null, X.label));
+  box.append(head);
+  const heard = X.tracks.filter(t => t.heard).length;
+  let meta;
+  if (!X.tracks.length) meta = X.current ? "Für diese Woche ist noch nichts gesichert." : "Für diese Woche gibt es keine Songs.";
+  else if (X.complete) meta = `${X.tracks.length} Songs, gesichert ${new Date(X.captured_at * 1000).toLocaleString("de-DE", {weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}. ${heard} davon gehört.`;
+  else meta = `${X.tracks.length} Songs mitgehört. Vollständig nach dem nächsten automatischen Abruf.`;
+  if (X.last && !X.last.ok && X.current && !X.complete) meta += ` Letzter Versuch: ${X.last.message}`;
+  box.append(el("p", "mixmeta", meta));
+  const acts = el("div", "mixacts");
+  if (X.current) { const p = el("button", "btn small", "Abspielen"); p.type = "button"; p.onclick = () => play(X.uri, X.name); acts.append(p); }
+  else if (X.tracks.length) { const p = el("button", "btn small", "Diese Woche abspielen"); p.type = "button";
+    p.onclick = () => play(X.tracks[0].uri, `${X.name} ${X.label}`, {uris: X.tracks.map(t => t.uri)}); acts.append(p); }
+  if (X.tracks.length) {
+    if (X.saved_playlist) { const a = el("a", "btn small secondary", "In Spotify gesichert, öffnen"); a.href = `https://open.spotify.com/playlist/${X.saved_playlist}`;
+      a.target = "_blank"; a.rel = "noopener"; a.style.textDecoration = "none"; acts.append(a); }
+    else { const sv = el("button", "btn small secondary", "In Spotify sichern"); sv.type = "button";
+      sv.onclick = async () => { sv.disabled = true; try { const r = await api("/api/mixes/save", {kind: mixKind, week: X.week}); toast(`Playlist „${r.name}“ angelegt`); loadMix(); }
+        catch (e) { notice(e.message); sv.disabled = false; } }; acts.append(sv); }
+  }
+  if (X.current && !X.complete) { const c = el("button", "btn small secondary", "Jetzt abrufen"); c.type = "button";
+    c.onclick = async () => { c.disabled = true; c.textContent = "Wird abgerufen …";
+      try { const r = await api("/api/mixes/capture", {kind: mixKind}); toast(r.message); } catch (e) { notice(e.message); }
+      loadMix(); }; acts.append(c); }
+  box.append(acts);
+  const ul = el("ol", "tracks");
+  X.tracks.forEach((t, i) => {
+    const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("aria-label", `${t.title} von ${t.artist} abspielen`);
+    b.append(el("span", "n", String(i + 1)));
+    if (t.image) { const img = el("img"); img.src = t.image; img.alt = ""; img.loading = "lazy"; b.append(img); } else b.append(el("span", "ph"));
+    const tx = el("span", "t"); tx.append(el("b", null, t.title), el("span", null, t.artist)); b.append(tx);
+    b.append(t.heard ? el("span", "tag", "gehört") : el("span"));
+    b.onclick = () => X.current ? play(t.uri, t.title, {context: X.uri}) : play(t.uri, t.title, {uris: X.tracks.slice(i).map(x => x.uri)});
+    li.append(b); ul.append(li);
+  });
+  box.append(ul);
+}
+document.querySelectorAll("#mixTabs button").forEach(b => b.onclick = () => { mixKind = b.dataset.k;
+  document.querySelectorAll("#mixTabs button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); renderMix(); });
+$("mixForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try { const r = await api("/api/settings", {mixes: {dw_url: $("m_dw").value.trim(), rr_url: $("m_rr").value.trim(), auto_capture: $("m_auto").checked,
+            capture_time: $("m_time").value, device_name: $("m_dev").value.trim(), auto_save: $("m_save").checked}});
+    if (r.errors) throw new Error(r.errors.join(", ")); toast("Gespeichert"); loadMix(); }
+  catch (err) { notice(err.message); }
+};
+loadMix();
+load();
+setInterval(() => { if (D && D.status.busy) load(); }, 5000);
+</script>
+</body>
+</html>

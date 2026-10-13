@@ -1,0 +1,343 @@
+"""Spotify Web API: Wiedergabestatus, Warteschlange, Steuerung und Spotify-Connect-Geräte."""
+from __future__ import annotations
+
+import logging
+import threading
+
+import spotipy
+from spotipy.cache_handler import CacheFileHandler
+from spotipy.oauth2 import SpotifyOAuth
+
+from model import Device, NowPlaying, QueueItem
+
+log = logging.getLogger(__name__)
+
+# Nach einer Änderung der Scopes muss auth.py einmal neu ausgeführt werden.
+SCOPES = ("user-read-currently-playing user-read-playback-state user-modify-playback-state "
+          "user-read-recently-played playlist-read-private playlist-modify-private playlist-modify-public "
+          "user-library-read user-library-modify user-follow-read user-read-playback-position")
+
+
+def make_auth(cfg: dict) -> SpotifyOAuth:
+    s = cfg["spotify"]
+    return SpotifyOAuth(
+        client_id=s["client_id"],
+        client_secret=s["client_secret"],
+        redirect_uri=s["redirect_uri"],
+        scope=SCOPES,
+        cache_handler=CacheFileHandler(cache_path=s["cache_path"]),
+        open_browser=False,
+    )
+
+
+def _pick_image(images: list[dict] | None) -> str | None:
+    """Kleinstes Bild, das noch >= 110 px ist (spart Download auf dem Pi Zero)."""
+    if not images:
+        return None
+    ok = [i for i in images if (i.get("width") or 0) >= 110]
+    best = min(ok, key=lambda i: i["width"]) if ok else images[0]
+    return best.get("url")
+
+
+def _artists(item: dict) -> str:
+    return ", ".join(a.get("name", "") for a in item.get("artists") or [])
+
+
+def _image(images: list[dict] | None, want: int = 64) -> str | None:
+    images = [i for i in images or [] if i and i.get("url")]
+    if not images:
+        return None
+    ok = [i for i in images if (i.get("width") or want) >= want]
+    return (min(ok, key=lambda i: i.get("width") or 0) if ok else images[0])["url"]
+
+
+def _search_item(kind: str, it: dict) -> dict | None:
+    """Einheitliches Format für Suchergebnisse."""
+    if not it or not it.get("uri"):
+        return None
+    if kind == "track":
+        alb = it.get("album") or {}
+        return dict(type="track", uri=it["uri"], name=it.get("name", ""), sub=_artists(it),
+                    detail=alb.get("name", ""), image=_image(alb.get("images")), duration_ms=it.get("duration_ms"))
+    if kind == "artist":
+        return dict(type="artist", uri=it["uri"], name=it.get("name", ""), sub="Künstler", image=_image(it.get("images")))
+    if kind == "album":
+        year = (it.get("release_date") or "")[:4]
+        return dict(type="album", uri=it["uri"], name=it.get("name", ""), sub=_artists(it),
+                    detail=f"Album {year}".strip(), image=_image(it.get("images")))
+    if kind == "playlist":
+        owner = (it.get("owner") or {}).get("display_name") or ""
+        return dict(type="playlist", uri=it["uri"], name=it.get("name", ""), sub=f"Playlist von {owner}" if owner else "Playlist",
+                    image=_image(it.get("images")))
+    if kind == "show":
+        return dict(type="show", uri=it["uri"], name=it.get("name", ""), sub="Podcast", image=_image(it.get("images")))
+    if kind == "episode":
+        return dict(type="episode", uri=it["uri"], name=it.get("name", ""), sub=(it.get("show") or {}).get("name") or "Folge",
+                    detail=(it.get("release_date") or ""), image=_image(it.get("images")), duration_ms=it.get("duration_ms"))
+    return None
+
+
+def _artist_list(item: dict) -> list[tuple[str, str]]:
+    return [(a.get("id") or "", a.get("name", "")) for a in item.get("artists") or [] if a.get("name")]
+
+
+def _queue_item(item: dict) -> QueueItem:
+    if item.get("type") == "episode":
+        return QueueItem(item.get("name", ""), (item.get("show") or {}).get("name", ""), "episode")
+    return QueueItem(item.get("name", ""), _artists(item), "track")
+
+
+def parse_playback(data: dict | None) -> NowPlaying | None:
+    """None = gar nichts aktiv (kein Gerät / nichts geladen)."""
+    if not data:
+        return None
+    dev = data.get("device") or {}
+    common = dict(
+        progress_ms=data.get("progress_ms") or 0,
+        is_playing=bool(data.get("is_playing")),
+        device=dev.get("name", ""),
+        device_id=dev.get("id") or "",
+        volume=dev.get("volume_percent"),
+        shuffle=bool(data.get("shuffle_state")),
+        context_uri=(data.get("context") or {}).get("uri") or "",
+    )
+    item = data.get("item")
+    if data.get("currently_playing_type") == "ad" or (item is None and data.get("is_playing")):
+        return NowPlaying("ad", "ad", "Werbung", "Gleich geht's weiter", "", duration_ms=0, **common)
+    if not item:
+        return None
+
+    if item.get("type") == "episode":
+        show = item.get("show") or {}
+        return NowPlaying(
+            kind="episode",
+            item_id=item.get("id") or item.get("uri", ""),
+            title=item.get("name", ""),
+            subtitle=show.get("name", ""),
+            album="",
+            duration_ms=item.get("duration_ms") or 0,
+            cover_url=_pick_image(item.get("images") or show.get("images")),
+            uri=item.get("uri", ""),
+            **common,
+        )
+    album = item.get("album") or {}
+    return NowPlaying(
+        kind="track",
+        item_id=item.get("id") or item.get("uri", ""),
+        title=item.get("name", ""),
+        subtitle=_artists(item),
+        album=album.get("name", ""),
+        duration_ms=item.get("duration_ms") or 0,
+        cover_url=_pick_image(album.get("images")),
+        uri=item.get("uri", ""),
+        artists=_artist_list(item),
+        **common,
+    )
+
+
+class SpotifyClient:
+    """Wird von Display-Schleife und Webapp gleichzeitig benutzt -> alle Aufrufe hinter einem Lock."""
+
+    def __init__(self, cfg: dict):
+        self.sp = spotipy.Spotify(auth_manager=make_auth(cfg), requests_timeout=10, retries=2)
+        self.lock = threading.Lock()
+
+    def _call(self, fn, *args, **kwargs):
+        with self.lock:
+            return fn(*args, **kwargs)
+
+    # ---- lesen
+    def playback(self) -> NowPlaying | None:
+        return parse_playback(self._call(self.sp.current_playback, additional_types="episode"))
+
+    def queue(self, n: int = 3) -> list[QueueItem]:
+        try:
+            data = self._call(self.sp.queue) or {}
+        except Exception as e:  # Warteschlange ist "nice to have"
+            log.warning("Warteschlange nicht abrufbar: %s", e)
+            return []
+        return [_queue_item(i) for i in (data.get("queue") or [])[:n] if i]
+
+    def devices(self) -> list[Device]:
+        data = self._call(self.sp.devices) or {}
+        return [Device(d.get("id") or "", d.get("name", "?"), d.get("type", ""),
+                       bool(d.get("is_active")), d.get("volume_percent"))
+                for d in data.get("devices") or [] if d.get("id")]
+
+    def recently_played(self, limit: int = 50) -> list[dict]:
+        """Zuletzt gespielte Songs (nur Songs, max. 50) – füllt Lücken, wenn der Pi aus war."""
+        data = self._call(self.sp.current_user_recently_played, limit=limit) or {}
+        out = []
+        for it in data.get("items") or []:
+            tr = it.get("track") or {}
+            if not tr.get("name"):
+                continue
+            out.append(dict(played_at=it.get("played_at"), item_id=tr.get("id") or tr.get("uri"),
+                            uri=tr.get("uri", ""), title=tr["name"], artists=_artist_list(tr),
+                            album=(tr.get("album") or {}).get("name", ""),
+                            duration_ms=tr.get("duration_ms") or 0))
+        return out
+
+    def artist_genres(self, artist_id: str) -> list[str]:
+        return list((self._call(self.sp.artist, artist_id) or {}).get("genres") or [])
+
+    def track_artists(self, track_id: str) -> list[tuple[str, str]]:
+        return _artist_list(self._call(self.sp.track, track_id) or {})
+
+    # ---- steuern (Spotify Premium nötig)
+    def start(self, uri: str, position_ms: int = 0, device_id: str | None = None):
+        """Bestimmten Song/Folge ab Position starten (z. B. Podcast weiterhören)."""
+        self._call(self.sp.start_playback, device_id=device_id, uris=[uri], position_ms=max(0, int(position_ms)))
+
+    def add_to_queue(self, uri: str):
+        self._call(self.sp.add_to_queue, uri)
+
+    def start_context(self, context_uri: str, device_id: str | None = None, offset: int | str | None = None,
+                      position_ms: int | None = None):
+        """Album, Playlist, Künstler oder Podcast abspielen (optional ab Position oder Song-URI)."""
+        off = None if offset is None else ({"uri": offset} if isinstance(offset, str) else {"position": int(offset)})
+        self._call(self.sp.start_playback, device_id=device_id, context_uri=context_uri, offset=off,
+                   position_ms=position_ms)
+
+    def start_uris(self, uris: list[str], device_id: str | None = None):
+        """Eine Liste von Songs abspielen (z. B. ein gespeicherter Wochen-Schnappschuss)."""
+        self._call(self.sp.start_playback, device_id=device_id, uris=uris[:100])
+
+    def queue_tracks(self) -> list[dict]:
+        """Aktueller Song + Warteschlange als Liste (für den Discover-Weekly-Schnappschuss)."""
+        data = self._call(self.sp.queue) or {}
+        items = [data.get("currently_playing")] + list(data.get("queue") or [])
+        out = []
+        for t in items:
+            if not t or t.get("type") != "track" or not t.get("uri"):
+                continue
+            alb = t.get("album") or {}
+            out.append(dict(uri=t["uri"], id=t.get("id") or "", title=t.get("name", ""), artist=_artists(t),
+                            album=alb.get("name", ""), image=_image(alb.get("images"), 64),
+                            duration_ms=t.get("duration_ms") or 0))
+        return out
+
+    # ---- Suche & Playlists
+    SEARCH_TYPES = ("track", "artist", "album", "playlist", "show", "episode")
+
+    def search(self, q: str, types: tuple[str, ...] = SEARCH_TYPES, limit: int = 10) -> dict:
+        # Im Development Mode liefert Spotify höchstens 10 Treffer pro Typ
+        data = self._call(self.sp.search, q=q, limit=min(10, limit), type=",".join(types), market="from_token") or {}
+        out = {}
+        for t in types:
+            items = (data.get(t + "s") or {}).get("items") or []
+            out[t] = [x for x in (_search_item(t, it) for it in items) if x]
+        return out
+
+    def my_playlists(self, limit: int = 50) -> list[dict]:
+        data = self._call(self.sp.current_user_playlists, limit=limit) or {}
+        out = []
+        for p in data.get("items") or []:
+            if not p:
+                continue
+            total = ((p.get("items") or p.get("tracks") or {}) or {}).get("total")
+            out.append(dict(id=p.get("id"), uri=p.get("uri"), name=p.get("name", ""), total=total,
+                            owner=(p.get("owner") or {}).get("display_name") or "", image=_image(p.get("images"))))
+        return out
+
+    def create_playlist(self, name: str, description: str = "", public: bool = False) -> str:
+        """Neue Playlist im eigenen Konto (POST /me/playlists – der neue Pfad für Development-Mode-Apps)."""
+        data = self._call(self.sp._post, "me/playlists",
+                          payload={"name": name[:100], "description": description[:300], "public": public})
+        return data["id"]
+
+    def update_playlist(self, playlist_id: str, name: str | None = None, description: str | None = None):
+        payload = {k: v for k, v in (("name", name), ("description", description)) if v is not None}
+        if payload:
+            self._call(self.sp._put, f"playlists/{playlist_id}", payload=payload)
+
+    # ---- Bibliothek & Neuheiten (normalisierte Rückgaben, damit die Simulation dasselbe liefern kann)
+    def saved_tracks_page(self, offset: int = 0, limit: int = 50) -> tuple[list[dict], int]:
+        data = self._call(self.sp.current_user_saved_tracks, limit=limit, offset=offset, market="from_token") or {}
+        items = [dict(added_at=it.get("added_at"), artists=_artist_list(it.get("track") or {}))
+                 for it in data.get("items") or [] if it and it.get("track")]
+        return items, int(data.get("total") or 0)
+
+    def followed_artists(self) -> list[tuple[str, str]]:
+        out, after = [], None
+        while True:
+            data = (self._call(self.sp.current_user_followed_artists, limit=50, after=after) or {}).get("artists") or {}
+            out += [(a["id"], a.get("name", "")) for a in data.get("items") or [] if a and a.get("id")]
+            after = (data.get("cursors") or {}).get("after")
+            if not after or not data.get("next"):
+                return out
+
+    def artist_releases(self, artist_id: str) -> list[dict]:
+        data = self._call(self.sp._get, f"artists/{artist_id}/albums", include_groups="album,single",
+                          market="from_token", limit=20) or {}
+        out = []
+        for a in data.get("items") or []:
+            if not a or not a.get("id"):
+                continue
+            out.append(dict(id=a["id"], uri=a.get("uri"), name=a.get("name", ""), album_type=a.get("album_type", "album"),
+                            release_date=a.get("release_date") or "", precision=a.get("release_date_precision") or "day",
+                            total_tracks=a.get("total_tracks") or 0, image=_image(a.get("images"), 300),
+                            artists=[x.get("name", "") for x in a.get("artists") or []]))
+        return out
+
+    def album_tracks(self, album_id: str, limit: int = 10) -> list[dict]:
+        data = self._call(self.sp.album_tracks, album_id, limit=limit, market="from_token") or {}
+        return [dict(uri=t.get("uri"), name=t.get("name", "")) for t in data.get("items") or [] if t and t.get("uri")]
+
+    def saved_shows(self) -> list[dict]:
+        out, offset = [], 0
+        while True:
+            data = self._call(self.sp.current_user_saved_shows, limit=50, offset=offset, market="from_token") or {}
+            items = data.get("items") or []
+            for it in items:
+                sh = (it or {}).get("show") or {}
+                if sh.get("id"):
+                    out.append(dict(id=sh["id"], uri=sh.get("uri"), name=sh.get("name", ""), image=_image(sh.get("images"), 300)))
+            offset += len(items)
+            if not items or not data.get("next"):
+                return out
+
+    def show_episodes(self, show_id: str, limit: int = 10) -> list[dict]:
+        data = self._call(self.sp.show_episodes, show_id, limit=limit, market="from_token") or {}
+        out = []
+        for e in data.get("items") or []:
+            if not e or not e.get("id"):
+                continue
+            rp = e.get("resume_point") or {}
+            out.append(dict(id=e["id"], uri=e.get("uri"), name=e.get("name", ""), release_date=e.get("release_date") or "",
+                            duration_ms=e.get("duration_ms") or 0, image=_image(e.get("images"), 300),
+                            resume_ms=rp.get("resume_position_ms"), fully_played=bool(rp.get("fully_played")),
+                            description=(e.get("description") or "")[:400]))
+        return out
+
+    def save_to_library(self, uris: list[str]):
+        """PUT /me/library – der neue, einheitliche Speicher-Endpunkt (URIs als Query-Parameter, max. 40)."""
+        self._call(self.sp._put, "me/library", uris=",".join(uris[:40]))
+
+    def replace_playlist_items(self, playlist_id: str, uris: list[str]):
+        """Inhalt ersetzen (PUT/POST /playlists/{id}/items, höchstens 100 pro Aufruf)."""
+        self._call(self.sp._put, f"playlists/{playlist_id}/items", payload={"uris": uris[:100]})
+        for i in range(100, len(uris), 100):
+            self._call(self.sp._post, f"playlists/{playlist_id}/items", payload={"uris": uris[i:i + 100]})
+
+    def play(self):
+        self._call(self.sp.start_playback)
+
+    def pause(self, device_id: str | None = None):
+        self._call(self.sp.pause_playback, device_id=device_id)
+
+    def next(self):
+        self._call(self.sp.next_track)
+
+    def previous(self):
+        self._call(self.sp.previous_track)
+
+    def volume(self, percent: int, device_id: str | None = None):
+        self._call(self.sp.volume, max(0, min(100, int(percent))), device_id=device_id)
+
+    def shuffle(self, state: bool):
+        self._call(self.sp.shuffle, bool(state))
+
+    def transfer(self, device_id: str, play: bool = True):
+        """Spotify Connect: Wiedergabe auf ein anderes Gerät verschieben."""
+        self._call(self.sp.transfer_playback, device_id, force_play=play)

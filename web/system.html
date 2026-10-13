@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.cols { display: grid; gap: 0 56px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 32px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--rule); margin-top: 16px; }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--rule); }
+.tile .v { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.tile .l { font-size: 14px; color: var(--ink-soft); margin-top: 4px; }
+.tile .s { font-size: 13px; color: var(--ink-soft); }
+.warn { border-left: 4px solid var(--red); padding: 10px 12px; margin-top: 16px; background: color-mix(in srgb, var(--red) 9%, transparent); }
+.ok-line { display: flex; gap: 8px; align-items: center; margin-top: 14px; color: var(--ink-soft); font-size: 15px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-music); flex: none; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-soft); font-size: 12px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.facts { list-style: none; padding: 0; margin: 10px 0 0; }
+.facts li { padding: 9px 0; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 16px; font-size: 15px; }
+.facts li span:first-child { color: var(--ink-soft); }
+.facts li span:last-child { text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+fieldset { border: 0; padding: 0; margin: 22px 0 0; }
+legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
+.row input[type=time], .row input[type=text], .row input[type=password], .row select {
+  padding: 8px; border: 2px solid var(--ink); background: transparent; border-radius: 0; color: var(--ink); max-width: 220px; width: 100%;
+}
+.row input[type=time] { width: auto; }
+.row select { width: auto; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.msg { margin-top: 10px; font-weight: 700; }
+.msg.err { color: var(--red); }
+.danger { border-color: var(--red) !important; color: var(--red) !important; background: transparent !important; }
+.log { font-size: 12.5px; line-height: 1.45; max-height: 380px; overflow: auto; background: color-mix(in srgb, var(--ink) 5%, transparent);
+       padding: 10px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.log .w { color: var(--red); }
+.blist { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
+.blist li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.blist li span:first-child { overflow-wrap: anywhere; }
+.target-smb, .target-folder { display: contents; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap">
+  <h1 class="page-title">System</h1>
+  <p class="lede" id="lede">Wird geladen …</p>
+  <div class="tiles" id="tiles"></div>
+  <div id="power"></div>
+
+  <div class="cols">
+    <section aria-labelledby="hTemp">
+      <h2 id="hTemp">CPU-Temperatur</h2>
+      <p class="hint" id="tempSub">Verlauf der letzten 24 Stunden.</p>
+      <div class="chart" id="tempChart"></div>
+    </section>
+    <section aria-labelledby="hApp">
+      <h2 id="hApp">Spotify-Display</h2>
+      <ul class="facts" id="appFacts"></ul>
+    </section>
+  </div>
+
+  <section aria-labelledby="hSet" id="einstellungen">
+    <h2 id="hSet">Einstellungen</h2>
+    <p class="hint">Gelten sofort und bleiben nach einem Neustart erhalten.</p>
+    <form id="settings">
+      <div class="cols">
+        <div>
+          <fieldset><legend>Display</legend>
+            <div class="row"><label for="b_sleep">Sleep-Bildschirm<small>nach so vielen Minuten ohne Musik</small></label><span class="num"><input id="b_sleep" type="number" min="1" max="240"> Min</span></div>
+            <div class="row"><label for="b_refresh">Fortschritt neu zeichnen<small>Songwechsel erscheinen trotzdem sofort</small></label><span class="num">alle <input id="b_refresh" type="number" min="30" max="600"> s</span></div>
+            <div class="row"><label for="b_queue">Titel unter „Als Nächstes“</label><span class="num"><input id="b_queue" type="number" min="0" max="3"></span></div>
+            <div class="row"><label for="b_cover">Albumcover zeigen</label><input class="switch" id="b_cover" type="checkbox"></div>
+            <div class="row"><label for="b_style">Cover-Darstellung<small>Atkinson: klare Konturen; Floyd-Steinberg: mehr Graustufen</small></label>
+              <select id="b_style"><option value="atkinson">Atkinson</option><option value="floyd">Floyd-Steinberg</option></select></div>
+            <div class="row"><label for="b_qr">QR-Code zur Webapp im Sleep-Bildschirm</label><input class="switch" id="b_qr" type="checkbox"></div>
+            <div class="row"><label for="d_partial">Ohne Flackern aktualisieren<small>Teil-Refresh; bei Bildfehlern ausschalten</small></label><input class="switch" id="d_partial" type="checkbox"></div>
+            <div class="row"><label for="d_full">Komplett neu zeichnen<small>gegen Geisterbilder, tagsüber</small></label><span class="num">nach <input id="d_full" type="number" min="1" max="60"></span></div>
+            <div class="row"><label for="d_rotate">Display um 180° drehen</label><input class="switch" id="d_rotate" type="checkbox"></div>
+          </fieldset>
+        </div>
+        <div>
+          <fieldset><legend>Nachtmodus</legend>
+            <div class="row"><label for="n_on">Nachts nur die Uhrzeit zeigen<small>ohne Flackern, ein Voll-Refresh pro Stunde</small></label><input class="switch" id="n_on" type="checkbox"></div>
+            <div class="row"><label for="n_start">Von</label><input id="n_start" type="time"></div>
+            <div class="row"><label for="n_end">Bis</label><input id="n_end" type="time"></div>
+            <div class="row"><label for="n_music">Laufenden Titel klein unter der Uhr<small>sonst auch bei Musik nur die Uhrzeit</small></label><input class="switch" id="n_music" type="checkbox"></div>
+          </fieldset>
+          <fieldset><legend>Wochen-Rückblick auf dem Display</legend>
+            <div class="row"><label for="w_on">Statt Sleep-Bildschirm zeigen<small>wenn gerade keine Musik läuft</small></label><input class="switch" id="w_on" type="checkbox"></div>
+            <div class="row"><label for="w_day">Tag</label>
+              <select id="w_day"><option value="0">Montag</option><option value="1">Dienstag</option><option value="2">Mittwoch</option><option value="3">Donnerstag</option><option value="4">Freitag</option><option value="5">Samstag</option><option value="6">Sonntag</option></select></div>
+            <div class="row"><label for="w_start">Ab</label><input id="w_start" type="time"></div>
+            <div class="row"><label for="w_end">Bis</label><input id="w_end" type="time"></div>
+          </fieldset>
+        </div>
+      </div>
+      <div class="actions"><button class="btn" type="submit">Einstellungen speichern</button></div>
+      <p class="msg" id="setMsg" role="status"></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="hBackup">
+    <h2 id="hBackup">Backup</h2>
+    <p class="hint">Sichert Verlauf, Einstellungen und Spotify-Anmeldung als ZIP auf dein NAS.</p>
+    <ul class="facts" id="backupFacts"></ul>
+    <form id="backupForm">
+      <div class="cols">
+        <div>
+          <fieldset><legend>Ziel</legend>
+            <div class="seg" role="group" aria-label="Ziel" id="bTarget" style="margin:6px 0 8px">
+              <button type="button" data-v="smb" aria-pressed="true">NAS (Netzwerkfreigabe)</button>
+              <button type="button" data-v="folder" aria-pressed="false">Ordner</button>
+            </div>
+            <div class="target-smb">
+              <div class="row"><label for="k_host">NAS-Adresse<small>z. B. 192.168.178.20 oder nas.local</small></label><input id="k_host" type="text" autocomplete="off"></div>
+              <div class="row"><label for="k_share">Freigabe<small>z. B. backup oder home</small></label><input id="k_share" type="text" autocomplete="off"></div>
+              <div class="row"><label for="k_path">Unterordner</label><input id="k_path" type="text" autocomplete="off"></div>
+              <div class="row"><label for="k_user">Benutzer</label><input id="k_user" type="text" autocomplete="username"></div>
+              <div class="row"><label for="k_pw">Passwort<small id="pwHint"></small></label><input id="k_pw" type="password" autocomplete="new-password"></div>
+            </div>
+            <div class="target-folder" hidden>
+              <div class="row"><label for="k_folder">Ordner auf dem Pi<small>z. B. ein per NFS eingehängtes NAS</small></label><input id="k_folder" type="text" autocomplete="off"></div>
+            </div>
+          </fieldset>
+        </div>
+        <div>
+          <fieldset><legend>Automatisch</legend>
+            <div class="row"><label for="k_on">Einmal im Monat sichern<small>verpasste Termine werden nachgeholt</small></label><input class="switch" id="k_on" type="checkbox"></div>
+            <div class="row"><label for="k_day">Am Tag</label><span class="num"><input id="k_day" type="number" min="1" max="28"> des Monats</span></div>
+            <div class="row"><label for="k_time">Um</label><input id="k_time" type="time"></div>
+            <div class="row"><label for="k_keep">Backups behalten</label><span class="num">die letzten <input id="k_keep" type="number" min="1" max="120"></span></div>
+          </fieldset>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="submit">Backup-Einstellungen speichern</button>
+        <button class="btn secondary" type="button" id="bTest">Verbindung testen</button>
+        <button class="btn secondary" type="button" id="bRun">Jetzt sichern</button>
+      </div>
+      <p class="msg" id="bMsg" role="status"></p>
+    </form>
+    <details style="margin-top:12px"><summary>Vorhandene Backups anzeigen</summary><ul class="blist" id="bList"><li>…</li></ul></details>
+  </section>
+
+  <section aria-labelledby="hDev">
+    <h2 id="hDev">Gerät</h2>
+    <div class="actions">
+      <button class="btn secondary" type="button" data-act="redraw">Display neu zeichnen</button>
+      <button class="btn secondary" type="button" data-act="restart">App neu starten</button>
+      <button class="btn secondary" type="button" data-act="reboot">Pi neu starten</button>
+      <button class="btn secondary danger" type="button" data-act="poweroff">Herunterfahren</button>
+    </div>
+    <p class="msg" id="devMsg" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hLog">
+    <h2 id="hLog">Protokoll</h2>
+    <div class="actions" style="margin-top:6px">
+      <label class="row" style="border:0;padding:0;gap:10px"><input class="switch" type="checkbox" id="onlyWarn"> nur Warnungen und Fehler</label>
+    </div>
+    <div class="log" id="log" tabindex="0" aria-label="Protokoll"></div>
+  </section>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const SVG = "http://www.w3.org/2000/svg";
+const sv = (tag, a) => { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const gb = (b) => b == null ? "–" : b >= 1e9 ? `${(b / 1e9).toLocaleString("de-DE", {maximumFractionDigits: 1})} GB` : `${Math.round(b / 1e6)} MB`;
+const dur = (s) => { if (s == null) return "–"; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} T ${h} Std` : h ? `${h} Std ${m} Min` : `${m} Min`; };
+const ago = (ts) => { if (!ts) return "noch nie"; const s = Date.now() / 1000 - ts; return s < 60 ? "gerade eben" : s < 3600 ? `vor ${Math.round(s / 60)} Min` : s < 86400 ? `vor ${Math.round(s / 3600)} Std` : new Date(ts * 1000).toLocaleString("de-DE", {day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit"}); };
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2500); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
+  return d;
+}
+const MODE = {playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", start: "startet"};
+
+/* ---------- Systemwerte ---------- */
+async function loadSystem() {
+  let d;
+  try { d = await api("/api/system"); } catch (e) { $("lede").textContent = "Der Pi antwortet nicht."; return; }
+  const S = d.system, A = d.app;
+  $("lede").textContent = [S.model, S.os, `läuft seit ${dur(S.uptime)}`].filter(Boolean).join(", ") + ".";
+  const memUsed = S.mem_total ? 1 - S.mem_available / S.mem_total : null;
+  const tiles = [
+    [S.cpu_temp != null ? `${S.cpu_temp.toLocaleString("de-DE")} °C` : "–", "CPU-Temperatur", S.cpu_mhz ? `${S.cpu_mhz} MHz` : ""],
+    [S.load ? S.load[0].toLocaleString("de-DE", {maximumFractionDigits: 2}) : "–", "CPU-Last (1 Min)", S.cpus ? `${S.cpus} Kerne` : ""],
+    [memUsed != null ? `${Math.round(memUsed * 100)} %` : "–", "Arbeitsspeicher belegt", `${gb(S.mem_available)} frei von ${gb(S.mem_total)}`],
+    [`${Math.round((1 - S.disk_free / S.disk_total) * 100)} %`, "SD-Karte belegt", `${gb(S.disk_free)} frei`],
+    [S.wifi ? `${S.wifi.quality} %` : "–", "WLAN-Signal", S.wifi ? `${S.wifi.dbm} dBm${S.wifi.ssid ? ", " + S.wifi.ssid : ""}` : "kein WLAN gefunden"],
+    [S.hostname, "Name im Netz", A.webapp_url.replace(/^https?:\/\//, "")],
+    [gb(S.app_rss), "Speicher der App", `Python ${S.python}`],
+    [S.raspotify === "active" ? "läuft" : S.raspotify ? S.raspotify : "–", "Spotify Connect", "raspotify"],
+  ];
+  $("tiles").replaceChildren(...tiles.map(([v, l, s]) => { const t = el("div", "tile"); t.append(el("div", "v", v), el("div", "l", l)); if (s) t.append(el("div", "s", s)); return t; }));
+
+  const pw = $("power"); pw.replaceChildren();
+  if (S.throttled && !S.throttled.ok) {
+    const w = el("div", "warn"); w.append(el("b", null, "Stromversorgung oder Temperatur prüfen: "), document.createTextNode(S.throttled.issues.join(", ") + ". Ein stärkeres Netzteil (5 V, 2,5 A) und ein kurzes Kabel helfen meist."));
+    pw.append(w);
+  } else if (S.throttled) {
+    const o = el("div", "ok-line"); o.append(el("span", "dot"), document.createTextNode("Stromversorgung und Temperatur in Ordnung, keine Drosselung seit dem Start."));
+    pw.append(o);
+  }
+
+  const f = $("appFacts"); f.replaceChildren();
+  const add = (ul, k, v) => { const li = el("li"); li.append(el("span", null, k), el("span", null, v)); ul.append(li); };
+  add(f, "Display zeigt", MODE[A.mode] || A.mode);
+  add(f, "Zuletzt gezeichnet", ago(A.image_time));
+  add(f, "Refreshs seit Start", `${A.refreshes.full} komplett, ${A.refreshes.partial} ohne Flackern`);
+  add(f, "Spotify erreichbar", A.error ? `Fehler: ${A.error.slice(0, 80)}` : `zuletzt ${ago(A.last_ok)}`);
+  add(f, "App läuft seit", dur(Date.now() / 1000 - A.started));
+  if (d.db) {
+    add(f, "Verlauf", `${d.db.plays.toLocaleString("de-DE")} Einträge, ${gb(d.db.size)}`);
+    if (d.db.first) add(f, "Aufzeichnung seit", new Date(d.db.first * 1000).toLocaleDateString("de-DE", {day: "numeric", month: "long", year: "numeric"}));
+    add(f, "Genres", d.db.genres_pending ? `${d.db.genres_pending} Künstler werden noch nachgeschlagen` : `alle ${d.db.artists} Künstler nachgeschlagen`);
+  }
+  add(f, "Playlists aktualisiert", d.playlists_last_day ? new Date(d.playlists_last_day).toLocaleDateString("de-DE", {day: "numeric", month: "long"}) : "noch nie");
+
+  renderTemps(d.temps);
+  renderBackupFacts(d.backup);
+}
+
+function renderTemps(T) {
+  const box = $("tempChart"); box.replaceChildren();
+  if (!T.length) { box.append(el("p", "muted", "Noch keine Messwerte. Die Temperatur wird jede Minute erfasst, auf normalen PCs gibt es keinen Sensor.")); return; }
+  const W = Math.max(300, box.clientWidth), H = 180, pl = 40, pb = 24, pt = 10, pw = W - pl - 4, ph = H - pt - pb;
+  const t0 = T[0][0], t1 = T[T.length - 1][0] || t0 + 1;
+  const vals = T.map(v => v[1]); let lo = Math.floor(Math.min(...vals) - 2), hi = Math.ceil(Math.max(...vals) + 2);
+  const step = hi - lo > 20 ? 10 : 5; lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = (t) => pl + (t - t0) / Math.max(1, t1 - t0) * pw, y = (v) => pt + ph - (v - lo) / (hi - lo) * ph;
+  const s = sv("svg", {viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": `CPU-Temperatur, zuletzt ${vals[vals.length - 1]} Grad`});
+  for (let v = lo; v <= hi; v += step) {
+    s.append(sv("line", {x1: pl, x2: W, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}));
+    const t = sv("text", {x: pl - 6, y: y(v) + 4, "text-anchor": "end"}); t.textContent = `${v}°`; s.append(t);
+  }
+  for (let i = 0; i <= 3; i++) {
+    const tt = t0 + (t1 - t0) * i / 3, t = sv("text", {x: x(tt), y: H - 6, "text-anchor": i === 0 ? "start" : i === 3 ? "end" : "middle"});
+    t.textContent = new Date(tt * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}); s.append(t);
+  }
+  s.append(sv("path", {d: T.map((v, i) => `${i ? "L" : "M"}${x(v[0]).toFixed(1)},${y(v[1]).toFixed(1)}`).join(""), fill: "none",
+                       stroke: css("--c-music"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}));
+  const last = T[T.length - 1];
+  s.append(sv("circle", {cx: x(last[0]), cy: y(last[1]), r: 4, fill: css("--c-music"), stroke: css("--paper"), "stroke-width": 2}));
+  // Fadenkreuz + Tooltip
+  const cross = sv("line", {y1: pt, y2: pt + ph, stroke: css("--ink-soft"), "stroke-width": 1, opacity: 0});
+  const hit = sv("rect", {x: pl, y: pt, width: pw, height: ph, fill: "transparent"});
+  s.append(cross, hit);
+  const tip = $("tip");
+  hit.addEventListener("pointermove", (ev) => {
+    const r = s.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+    const tt = t0 + (px - pl) / pw * (t1 - t0); let best = T[0];
+    for (const v of T) if (Math.abs(v[0] - tt) < Math.abs(best[0] - tt)) best = v;
+    cross.setAttribute("x1", x(best[0])); cross.setAttribute("x2", x(best[0])); cross.setAttribute("opacity", 1);
+    tip.replaceChildren(el("b", null, `${best[1].toLocaleString("de-DE")} °C`), el("div", null, new Date(best[0] * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})));
+    tip.classList.add("show"); tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 12) + "px"; tip.style.top = (ev.clientY - tip.offsetHeight - 12) + "px";
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("opacity", 0); tip.classList.remove("show"); });
+  box.append(s);
+  $("tempSub").textContent = `Verlauf seit ${new Date(t0 * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})} Uhr, höchster Wert ${Math.max(...vals).toLocaleString("de-DE")} °C.`;
+}
+
+/* ---------- Einstellungen ---------- */
+let S = null;
+const F = {
+  behaviour: {sleep_after_minutes: ["b_sleep", "n"], refresh_seconds: ["b_refresh", "n"], queue_length: ["b_queue", "n"], show_cover: ["b_cover", "c"], show_qr: ["b_qr", "c"], cover_style: ["b_style", "v"]},
+  display: {partial_refresh: ["d_partial", "c"], full_refresh_every: ["d_full", "n"], rotate: ["d_rotate", "rot"]},
+  night: {enabled: ["n_on", "c"], start: ["n_start", "v"], end: ["n_end", "v"], show_music: ["n_music", "c"]},
+  weekly: {enabled: ["w_on", "c"], weekday: ["w_day", "n"], start: ["w_start", "v"], end: ["w_end", "v"]},
+  backup: {host: ["k_host", "v"], share: ["k_share", "v"], path: ["k_path", "v"], user: ["k_user", "v"], folder: ["k_folder", "v"],
+           enabled: ["k_on", "c"], day: ["k_day", "n"], time: ["k_time", "v"], keep: ["k_keep", "n"]},
+};
+function fill(sections) {
+  for (const sec of sections) for (const [k, [id, t]] of Object.entries(F[sec])) {
+    const e = $(id), v = S[sec][k];
+    if (t === "c") e.checked = !!v; else if (t === "rot") e.checked = v === 180; else e.value = v ?? "";
+  }
+  setTarget(S.backup.target);
+  $("k_pw").value = ""; $("k_pw").placeholder = S.backup.has_password ? "gespeichert" : "";
+  $("pwHint").textContent = S.backup.has_password ? "leer lassen, um es zu behalten" : "";
+}
+function collect(sections) {
+  const out = {};
+  for (const sec of sections) { out[sec] = {};
+    for (const [k, [id, t]] of Object.entries(F[sec])) { const e = $(id);
+      out[sec][k] = t === "c" ? e.checked : t === "rot" ? (e.checked ? 180 : 0) : t === "n" ? +e.value : e.value; } }
+  return out;
+}
+async function loadSettings() { S = await api("/api/settings"); fill(["behaviour", "display", "night", "weekly", "backup"]); }
+$("settings").onsubmit = async (e) => {
+  e.preventDefault();
+  try { const r = await api("/api/settings", collect(["behaviour", "display", "night", "weekly"]));
+    $("setMsg").className = "msg" + (r.errors ? " err" : ""); $("setMsg").textContent = r.errors ? r.errors.join(", ") : "Gespeichert. Das Display zeichnet gleich neu.";
+    S = {...S, ...r}; }
+  catch (err) { $("setMsg").className = "msg err"; $("setMsg").textContent = err.message; }
+};
+
+/* ---------- Backup ---------- */
+let target = "smb";
+function setTarget(t) {
+  target = t;
+  document.querySelectorAll("#bTarget button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === t)));
+  document.querySelector(".target-smb").hidden = t !== "smb"; document.querySelector(".target-folder").hidden = t !== "folder";
+}
+document.querySelectorAll("#bTarget button").forEach(b => b.onclick = () => setTarget(b.dataset.v));
+function bmsg(text, err) { $("bMsg").className = "msg" + (err ? " err" : ""); $("bMsg").textContent = text; }
+async function saveBackup() {
+  const body = collect(["backup"]); body.backup.target = target;
+  if ($("k_pw").value) body.backup.password = $("k_pw").value;
+  const r = await api("/api/settings", body); S = {...S, ...r}; fill(["backup"]);
+  if (r.errors) throw new Error(r.errors.join(", "));
+}
+$("backupForm").onsubmit = async (e) => { e.preventDefault(); try { await saveBackup(); bmsg("Gespeichert."); loadSystem(); } catch (err) { bmsg(err.message, true); } };
+$("bTest").onclick = async () => {
+  bmsg("Teste Verbindung …");
+  try { await saveBackup(); const r = await api("/api/backup/test", {}); bmsg(r.message, !r.ok); } catch (err) { bmsg(err.message, true); }
+};
+$("bRun").onclick = async () => {
+  try { await saveBackup(); await api("/api/backup/run", {}); bmsg("Backup läuft …"); pollBackup(); } catch (err) { bmsg(err.message, true); }
+};
+async function pollBackup() {
+  const d = await api("/api/system");
+  if (d.backup.running) { setTimeout(pollBackup, 1500); return; }
+  const l = d.backup.last; bmsg(l ? l.message : "", l && !l.ok); renderBackupFacts(d.backup); loadList();
+}
+function renderBackupFacts(B) {
+  const ul = $("backupFacts"); ul.replaceChildren();
+  const add = (k, v) => { const li = el("li"); li.append(el("span", null, k), el("span", null, v)); ul.append(li); };
+  if (B.last_ok) add("Letztes Backup", `${ago(B.last_ok.time)}, ${(B.last_ok.size / 1e6).toLocaleString("de-DE", {maximumFractionDigits: 1})} MB`);
+  else add("Letztes Backup", "noch keins");
+  if (B.last && !B.last.ok) add("Letzter Versuch", `${ago(B.last.time)}: ${B.last.message}`);
+  add("Nächstes automatisches", B.next || "aus");
+}
+async function loadList() {
+  const ul = $("bList");
+  try { const {items} = await api("/api/backup/list"); ul.replaceChildren();
+    if (!items.length) ul.append(el("li", null, "Noch keine Backups am Ziel."));
+    items.forEach(b => { const li = el("li"); li.append(el("span", null, b.name), el("span", "tnum", `${(b.size / 1e6).toLocaleString("de-DE", {maximumFractionDigits: 1})} MB`)); ul.append(li); }); }
+  catch (e) { ul.replaceChildren(el("li", null, e.message)); }
+}
+document.querySelector("details").addEventListener("toggle", (e) => { if (e.target.open) loadList(); });
+
+/* ---------- Gerät ---------- */
+const CONFIRM = {restart: "App jetzt neu starten?", reboot: "Den Pi jetzt neu starten? Das dauert etwa eine Minute.",
+                 poweroff: "Den Pi wirklich herunterfahren? Danach musst du kurz den Strom trennen, um ihn wieder einzuschalten."};
+document.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+  const a = b.dataset.act;
+  if (a === "redraw") { await api("/api/refresh", {}); toast("Display wird neu gezeichnet"); return; }
+  if (!confirm(CONFIRM[a])) return;
+  try { const r = await api("/api/system/action", {action: a}); $("devMsg").className = "msg"; $("devMsg").textContent = r.message;
+    if (a === "restart") setTimeout(() => location.reload(), 6000); }
+  catch (e) { $("devMsg").className = "msg err"; $("devMsg").textContent = e.message; }
+});
+
+/* ---------- Protokoll ---------- */
+async function loadLog() {
+  try { const {lines} = await api("/api/logs" + ($("onlyWarn").checked ? "?level=warn" : "")); const box = $("log");
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+    box.replaceChildren(...lines.map(l => el("div", / (WARNING|ERROR) /.test(l) ? "w" : "", l)));
+    if (!lines.length) box.append(el("div", null, "Keine Einträge."));
+    if (atBottom) box.scrollTop = box.scrollHeight; } catch {}
+}
+$("onlyWarn").onchange = loadLog;
+
+loadSystem(); loadSettings(); loadLog();
+setInterval(loadSystem, 10000); setInterval(loadLog, 10000);
+if (location.hash === "#einstellungen") setTimeout(() => $("einstellungen").scrollIntoView(), 300);
+</script>
+</body>
+</html>

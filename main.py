@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Spotify -> Waveshare 4.2" E-Ink, mit Webapp.
+
+  python main.py                       # normaler Betrieb (Display + Webapp auf Port 8080)
+  python main.py --preview out.png     # PNG statt Display (zum Testen am PC)
+  python main.py --fake --preview x.png  # ohne Spotify-Konto: simulierte Wiedergabe
+  python main.py --demo music          # Demo-Bild aufs Display (Verkabelung testen)
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import signal
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+APP_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(APP_DIR / "lib"))  # waveshare_epd liegt in ./lib
+
+from model import NowPlaying, QueueItem  # noqa: E402
+import render  # noqa: E402
+from core import RING, Shared, is_night, is_weekly_time, load_config, present, webapp_url  # noqa: E402
+from stats import weekly_recap  # noqa: E402
+
+log = logging.getLogger("spotify-eink")
+
+# ------------------------------------------------------------------- Demo-Daten
+def demo_state(name: str) -> NowPlaying | None:
+    if name == "podcast":
+        return NowPlaying("episode", "demo-ep", "Folge 214: Warum E-Ink-Displays so entspannt sind",
+                          "Technik für Feierabend", "", 23 * 60_000, 68 * 60_000, True, "Küche",
+                          queue=[QueueItem("Folge 215: Raspberry Pi im Alltag", "Technik für Feierabend", "episode"),
+                                 QueueItem("Bohemian Rhapsody", "Queen")])
+    if name in ("music", "paused"):
+        return NowPlaying("track", "demo", "Das Beste was es gibt auf der ganzen Welt",
+                          "Beispiel-Band feat. Gastsängerin", "Ein ganz langer Albumtitel (Deluxe Edition)",
+                          83_000, 225_000, name == "music", "Wohnzimmer",
+                          queue=[QueueItem("Nächster Song", "Interpret A"),
+                                 QueueItem("Ein Lied mit sehr, sehr langem Titel, der abgeschnitten wird", "Interpret B"),
+                                 QueueItem("Dritter Titel", "Interpret C, Interpret D")])
+    return None
+
+
+# ---------------------------------------------------------------- Hauptschleife
+class _Stop(Exception):
+    pass
+
+
+def _on_signal(*_):
+    raise _Stop
+
+
+def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
+    cfg = shared.cfg
+    last_active = -1e9           # Beim Start gilt: "lange nichts gespielt"
+    last_active_wall = None
+    last_title = None
+    last_key = None
+    last_render = 0.0
+    idle_key = None
+    errors = 0
+    tracker = shared.tracker
+    next_backfill = 0.0
+    recap_cache: tuple[float, dict | None] = (0.0, None)
+
+    while True:
+        b = cfg["behaviour"]     # jedes Mal neu lesen -> Webapp-Änderungen wirken sofort
+        poll, refresh = b["poll_seconds"], b["refresh_seconds"]
+        sleep_after = b["sleep_after_minutes"] * 60
+        if hasattr(disp, "apply"):
+            disp.apply(cfg)
+        render.COVER_STYLE["style"] = b.get("cover_style", "atkinson")
+        redraw, shared.force_redraw = shared.force_redraw, False
+        t = time.monotonic()
+        now = clock()
+
+        try:
+            pb = sp.playback()
+            errors, shared.error, shared.last_ok = 0, "", time.time()
+        except Exception as e:
+            errors += 1
+            shared.error = str(e)
+            log.warning("Spotify-Abfrage fehlgeschlagen (%d): %s", errors, e)
+            if errors == 10 and shared.mode not in ("sleep", "night", "weekly"):
+                present(shared, disp, render.render_message(
+                    "Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …"))
+                disp.sleep()
+                shared.mode = "error"
+            shared.wake.wait(poll)
+            shared.wake.clear()
+            continue
+
+        shared.playback, shared.playback_time = pb, time.time()
+        if tracker:
+            try:
+                tracker.poll = poll
+                tracker.update(pb)
+                if shared.mixes:
+                    shared.mixes.record(pb)          # Discover Weekly / Release Radar nebenbei mitschreiben
+                if t >= next_backfill:   # Lücken füllen (Pi war aus) – alle 30 Min
+                    next_backfill = t + 1800
+                    shared.history.backfill_recent(sp.recently_played())
+            except Exception:
+                log.exception("Verlauf konnte nicht geschrieben werden")
+        if pb and pb.is_playing:
+            last_active, last_active_wall = t, time.time()
+            last_title = pb.title
+        idle = (t - last_active) >= sleep_after and (pb is None or not pb.is_playing)
+        # Uhr-Bildschirme: jede Minute neu (Teil-Refresh); ohne Teil-Refresh nur alle 10 Min
+        step = 60 if getattr(disp, "partial_ok", True) else 600
+        tick = int(now.timestamp() // step)
+
+        if is_night(cfg, now):
+            music = ((pb.title, pb.subtitle) if pb and pb.is_playing and cfg["night"]["show_music"] else None)
+            key = ("night", tick, music)
+            if key != idle_key or redraw:
+                if shared.mode != "night":
+                    log.info("Nachtmodus")
+                present(shared, disp, render.render_night(now, music),
+                        force_full=redraw or shared.mode != "night", quiet=True)
+                idle_key, shared.mode = key, "night"
+        elif idle:
+            kind = "weekly" if is_weekly_time(cfg, now) and shared.stats else "sleep"
+            key = (kind, tick)
+            if key != idle_key or redraw:
+                if kind != shared.mode:
+                    log.info("Leerlauf: %s", "Wochen-Rückblick" if kind == "weekly" else "Sleep")
+                if kind == "weekly":
+                    if time.time() - recap_cache[0] > 600 or redraw or shared.mode != "weekly":
+                        recap_cache = (time.time(), weekly_recap(shared.stats))
+                    img = render.render_weekly(recap_cache[1], now)
+                else:
+                    qr = webapp_url(cfg) if b.get("show_qr") and cfg["web"]["enabled"] else None
+                    news = None
+                    if shared.releases and cfg["releases"]["enabled"]:
+                        try:
+                            news = shared.releases.unseen()
+                        except Exception:
+                            news = None
+                    img = render.render_sleep(last_title, last_active_wall,
+                                              shared.history.today_ms() if shared.history else None, qr, now, news)
+                present(shared, disp, img, force_full=redraw or shared.mode != kind)
+                idle_key, shared.mode = key, kind
+        elif pb is not None:
+            key = (pb.item_id, pb.is_playing, pb.device)
+            changed = key != last_key or shared.mode != "playing"
+            if changed or redraw or (t - last_render) >= refresh:
+                shared.queue = pb.queue = sp.queue(b["queue_length"])
+                cover = render.load_cover(pb.cover_url) if b["show_cover"] else None
+                img = render.render_now_playing(pb, b["show_cover"], cover)
+                new_item = pb.item_id != (last_key or (None,))[0]
+                present(shared, disp, img, force_full=new_item or redraw or shared.mode != "playing")
+                log.info("%s: %s – %s (%s/%s)", "▶" if pb.is_playing else "❚❚", pb.title, pb.subtitle,
+                         render.fmt_ms(pb.progress_ms), render.fmt_ms(pb.duration_ms))
+                last_key, last_render, shared.mode, idle_key = key, t, "playing", None
+        # pb is None, aber noch in der Frist: Bild stehen lassen
+
+        shared.wake.wait(poll)
+        shared.wake.clear()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", default=str(APP_DIR / "config.toml"))
+    ap.add_argument("--preview", metavar="PNG", help="PNG schreiben statt Display ansteuern")
+    ap.add_argument("--fake", action="store_true", help="Simuliertes Spotify (zum Ausprobieren ohne Konto)")
+    ap.add_argument("--no-web", action="store_true", help="Webapp nicht starten")
+    ap.add_argument("--demo", choices=["music", "podcast", "paused", "sleep", "night", "weekly", "error"],
+                    help="Ein Demo-Bild anzeigen und beenden (ohne Spotify)")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args()
+
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    logging.getLogger("smbprotocol").setLevel(logging.WARNING)
+    logging.getLogger().addHandler(RING)
+    cfg = load_config(Path(args.config))
+
+    if args.preview:
+        from display import PreviewDisplay
+        disp = PreviewDisplay(args.preview)
+    else:
+        from display import EinkDisplay
+        disp = EinkDisplay(cfg)
+
+    signal.signal(signal.SIGTERM, _on_signal)
+    shared = Shared(cfg)
+    try:
+        if args.demo:
+            if args.demo == "sleep":
+                img = render.render_sleep("Das Beste was es gibt", time.time() - 300, 8_040_000,
+                                          webapp_url(cfg) if cfg["behaviour"]["show_qr"] else None, news=(3, 2))
+            elif args.demo == "night":
+                img = render.render_night()
+            elif args.demo == "weekly":
+                img = render.render_weekly(dict(week=datetime.now().isocalendar()[1], ms=67_200_000, plays=312,
+                                                unique=141, skip_rate=0.11, delta=0.12,
+                                                days=list(zip(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+                                                              [9e6, 12e6, 7e6, 11e6, 8e6, 13e6, 7.2e6])),
+                                                top_track="Feuer über uns – Nordlicht Kollektiv (14×)",
+                                                top_artist="Nordlicht Kollektiv (3,2 Std)",
+                                                top_genre="Indie & Alternative (26 %)",
+                                                discoveries="9 Songs zum ersten Mal gehört"))
+            elif args.demo == "error":
+                img = render.render_message("Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …")
+            else:
+                img = render.render_now_playing(demo_state(args.demo), cfg["behaviour"]["show_cover"])
+            disp.show(img, force_full=True)
+            return
+
+        if args.fake:
+            from fake_spotify import FakeSpotify
+            sp = FakeSpotify()
+        else:
+            if not cfg["spotify"].get("client_id"):
+                disp.show(render.render_message("Nicht eingerichtet",
+                                                "Bitte config.toml ausfüllen und auth.py ausführen."))
+                sys.exit("config.toml: client_id fehlt")
+            from spotify_client import SpotifyClient
+            sp = SpotifyClient(cfg)
+
+        if cfg["history"]["enabled"]:
+            from genres import Enricher
+            from history import History, Tracker
+            from stats import Stats
+            db = APP_DIR / ("history-demo.db" if args.fake else cfg["history"]["file"])
+            shared.history = History(db)
+            if args.fake:
+                from fake_spotify import seed_history
+                seed_history(shared.history)
+            shared.tracker = Tracker(shared.history, cfg["behaviour"]["poll_seconds"])
+            shared.stats = Stats(shared.history)
+            shared.enricher = Enricher(shared.history, sp,
+                                       mb_lookup=None if args.fake else musicbrainz_or_none(cfg))
+            shared.enricher.start()
+            from backup import Backup
+            from playlists import AutoPlaylists
+            shared.playlists = AutoPlaylists(shared.history, shared.stats, sp, cfg)
+            shared.backup = Backup(cfg, shared.history, APP_DIR)
+            from releases import ReleaseWatcher
+            shared.releases = ReleaseWatcher(shared.history, sp, cfg, interval=0.3 if args.fake else 4.0)
+            shared.releases.start()
+            from mixes import Mixes
+            if args.fake and not cfg["mixes"]["dw_url"]:      # Demo: erfundene Playlist-Links
+                cfg["mixes"].update(dw_url="spotify:playlist:37i9dQZEVXcDEMOdiscover", rr_url="spotify:playlist:37i9dQZEVXbDEMOradar")
+            shared.mixes = Mixes(shared.history, sp, cfg)
+
+        shared.sp = sp
+        from scheduler import Scheduler
+        shared.scheduler = Scheduler(shared)
+        shared.scheduler.start()
+
+        if cfg["web"]["enabled"] and not args.no_web:
+            from webapp import start_web
+            start_web(shared, sp, cfg["web"]["host"], int(cfg["web"]["port"]))
+        run(shared, sp, disp)
+    except (KeyboardInterrupt, _Stop):
+        log.info("Beende …")
+    finally:
+        if shared.tracker:
+            shared.tracker.flush()
+        disp.close()
+
+
+def musicbrainz_or_none(cfg: dict):
+    if not cfg["history"].get("musicbrainz", True):
+        return None
+    from genres import musicbrainz_genres
+    return musicbrainz_genres
+
+
+if __name__ == "__main__":
+    main()

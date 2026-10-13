@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Spotify Display</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="page">
+
+  <div class="stage">
+    <div class="device">
+      <div class="screen" id="screen">
+        <div class="screen-empty" id="screenEmpty">Das Display hat noch nichts gezeichnet.</div>
+        <img id="screenImg" alt="Aktuelles Bild auf dem E-Ink-Display" hidden>
+      </div>
+    </div>
+    <div class="device-meta">
+      <span id="drawnAt">Noch nicht gezeichnet</span>
+      <button class="link-btn" id="redraw" type="button">Display neu zeichnen</button>
+    </div>
+
+    <div class="now" id="now">
+      <h1 id="title">Gerade läuft nichts</h1>
+      <p class="by" id="by">Starte Musik in der Spotify-App oder wähle einen Lautsprecher aus.</p>
+      <p class="where" id="where" hidden></p>
+
+      <div class="progress" id="progress" hidden>
+        <div class="bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100" id="bar"><span id="barFill"></span></div>
+        <div class="times"><span id="pos">0:00</span><span id="rest"></span><span id="dur">0:00</span></div>
+      </div>
+
+      <div class="transport">
+        <button class="icon-btn toggle" id="shuffle" type="button" aria-pressed="false" aria-label="Zufallswiedergabe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        </button>
+        <button class="icon-btn" id="prev" type="button" aria-label="Vorheriger Titel">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
+        </button>
+        <button class="icon-btn main" id="playpause" type="button" aria-label="Abspielen">
+          <svg id="icoPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15L20 12z"/></svg>
+          <svg id="icoPause" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>
+        </button>
+        <button class="icon-btn" id="next" type="button" aria-label="Nächster Titel">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
+        </button>
+        <span class="icon-btn toggle" aria-hidden="true"></span>
+      </div>
+
+      <div class="volume">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7" stroke-linecap="round"/></svg>
+        <label class="sr" for="vol">Lautstärke</label>
+        <input type="range" id="vol" min="0" max="100" step="1" value="50">
+        <output id="volOut" for="vol">50</output>
+      </div>
+
+      <div class="notice" id="notice" role="alert" hidden></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <section aria-labelledby="hDevices">
+      <h2 id="hDevices">Lautsprecher</h2>
+      <p class="hint">Tippe auf ein Gerät, um die Wiedergabe dorthin zu verschieben.</p>
+      <ul class="devices" id="devices"><li class="empty">Geräte werden geladen …</li></ul>
+    </section>
+
+    <section aria-labelledby="hQueue">
+      <h2 id="hQueue">Als Nächstes</h2>
+      <ol class="queue" id="queue"><li class="empty" style="display:block">Die Warteschlange ist leer.</li></ol>
+    </section>
+
+    <section aria-labelledby="hSettings">
+      <h2 id="hSettings">Display</h2>
+      <p class="hint">Nachtmodus, Sonntags-Rückblick, Refresh und alle anderen Einstellungen findest du unter <a href="/system#einstellungen">System</a>.</p>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null, stateAt = 0, imageTime = 0, volBusy = false, volTimer = null;
+
+const ICONS = {
+  Computer: '<path d="M3 5h18v11H3zM8 20h8M12 16v4"/>',
+  Smartphone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
+  Speaker: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7" r="1"/>',
+  TV: '<rect x="2.5" y="4" width="19" height="13" rx="1"/><path d="M8 21h8"/>',
+};
+const icon = (t) => `<svg class="dicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICONS[t] || ICONS.Speaker}</svg>`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+  return h ? `${h}:${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}` : `${m}:${String(r).padStart(2,"0")}`;
+};
+const clock = (t) => new Date(t * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800);
+}
+function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Fehler ${r.status}`);
+  return data;
+}
+
+/* ---------- Zustand ---------- */
+async function loadState() {
+  try {
+    state = await api("/api/state"); stateAt = Date.now();
+    notice(state.error ? "Spotify ist gerade nicht erreichbar. Das Display versucht es weiter." : "");
+    renderState();
+  } catch { notice("Der Pi antwortet nicht. Ist er eingeschaltet und im selben WLAN?"); }
+}
+
+function renderState() {
+  const pb = state.playback;
+  if (state.image_time && state.image_time !== imageTime) {
+    const first = !imageTime; imageTime = state.image_time;
+    const img = $("screenImg");
+    img.onload = () => {
+      img.hidden = false; $("screenEmpty").hidden = true;
+      if (!first) { const s = $("screen"); s.classList.remove("flash"); void s.offsetWidth; s.classList.add("flash"); }
+    };
+    img.src = "/display.png?t=" + imageTime;
+    $("drawnAt").textContent = "Gezeichnet um " + clock(imageTime);
+  }
+
+  const has = !!pb;
+  $("title").textContent = has ? pb.title : (state.mode === "sleep" ? "Das Display schläft" : "Gerade läuft nichts");
+  $("by").textContent = has ? (pb.kind === "episode" ? `Podcast: ${pb.subtitle}` : [pb.subtitle, pb.album].filter(Boolean).join(", "))
+                            : "Starte Musik in der Spotify-App oder wähle einen Lautsprecher aus.";
+  $("where").hidden = !has || !pb.device;
+  if (has) $("where").innerHTML = `${pb.is_playing ? "Läuft auf" : "Pausiert auf"} <b>${esc(pb.device)}</b>`;
+  $("progress").hidden = !has || !pb.duration_ms;
+
+  $("icoPlay").toggleAttribute("hidden", has && pb.is_playing);
+  $("icoPause").toggleAttribute("hidden", !(has && pb.is_playing));
+  $("playpause").setAttribute("aria-label", has && pb.is_playing ? "Pausieren" : "Abspielen");
+  $("shuffle").setAttribute("aria-pressed", String(has && pb.shuffle));
+  for (const id of ["prev", "next", "shuffle"]) $(id).disabled = !has;
+
+  const volOk = has && pb.volume !== null && pb.volume !== undefined;
+  $("vol").disabled = !volOk;
+  if (volOk && !volBusy) { $("vol").value = pb.volume; $("volOut").textContent = pb.volume; }
+  if (!volOk) $("volOut").textContent = "–";
+
+  const q = has ? pb.queue : [];
+  $("queue").innerHTML = q.length
+    ? q.map(i => `<li><div><b>${esc(i.title)}</b><span>${esc(i.subtitle)}</span></div></li>`).join("")
+    : `<li class="empty" style="display:block">Die Warteschlange ist leer.</li>`;
+  tick();
+}
+
+function tick() {
+  const pb = state && state.playback;
+  if (!pb || !pb.duration_ms) return;
+  const pos = Math.min(pb.duration_ms, pb.progress_ms + (pb.is_playing ? Date.now() - stateAt : 0));
+  const pct = 100 * pos / pb.duration_ms;
+  $("barFill").style.width = pct.toFixed(2) + "%";
+  $("bar").setAttribute("aria-valuenow", Math.round(pct));
+  $("pos").textContent = fmt(pos);
+  $("dur").textContent = fmt(pb.duration_ms);
+  const rest = pb.duration_ms - pos;
+  $("rest").textContent = rest >= 60000 ? `noch ${Math.round(rest / 60000)} Min` : "unter 1 Min";
+}
+
+/* ---------- Steuerung ---------- */
+async function control(action, value) {
+  try { await api("/api/control", {action, value}); setTimeout(loadState, 1200); }
+  catch (e) { notice(e.message); }
+}
+$("playpause").onclick = () => {
+  const playing = state?.playback?.is_playing;
+  if (state?.playback) { state.playback.is_playing = !playing; state.playback.progress_ms += Date.now() - stateAt; stateAt = Date.now(); renderState(); }
+  control(playing ? "pause" : "play");
+};
+$("next").onclick = () => control("next");
+$("prev").onclick = () => control("previous");
+$("shuffle").onclick = () => control("shuffle", !(state?.playback?.shuffle));
+$("vol").oninput = (e) => {
+  volBusy = true; $("volOut").textContent = e.target.value;
+  clearTimeout(volTimer);
+  volTimer = setTimeout(async () => { await control("volume", +e.target.value); volBusy = false; }, 250);
+};
+
+/* ---------- Spotify Connect ---------- */
+async function loadDevices() {
+  try {
+    const {devices} = await api("/api/devices");
+    $("devices").innerHTML = devices.length ? devices.map(d => `
+      <li><button type="button" data-id="${esc(d.id)}" aria-current="${d.is_active}">
+        ${icon(d.type)}
+        <span class="name">${esc(d.name)}<span class="sub">${d.is_active ? "Spielt gerade" : "Hier abspielen"}</span></span>
+        <span class="ring" aria-hidden="true"></span>
+      </button></li>`).join("")
+      : `<li class="empty">Kein Gerät gefunden. Öffne Spotify auf einem Gerät im WLAN, dann erscheint es hier.</li>`;
+  } catch (e) { $("devices").innerHTML = `<li class="empty">${esc(e.message)}</li>`; }
+}
+$("devices").onclick = async (e) => {
+  const b = e.target.closest("button[data-id]");
+  if (!b || b.getAttribute("aria-current") === "true") return;
+  const name = b.querySelector(".name").firstChild.textContent.trim();
+  b.querySelector(".sub").textContent = "Wird verschoben …";
+  try {
+    await api("/api/transfer", {id: b.dataset.id});
+    toast(`Läuft jetzt auf ${name}`);
+    setTimeout(() => { loadDevices(); loadState(); }, 1600);
+  } catch (err) { notice(err.message); loadDevices(); }
+};
+
+$("redraw").onclick = async () => {
+  await api("/api/refresh", {}).catch(e => notice(e.message));
+  toast("Display wird neu gezeichnet");
+  setTimeout(loadState, 4000);
+};
+
+loadState(); loadDevices();
+setInterval(loadState, 4000);
+setInterval(tick, 1000);
+setInterval(loadDevices, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadState(); loadDevices(); } });
+</script>
+</body>
+</html>

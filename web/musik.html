@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Musik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.searchbox { position: relative; margin-top: 12px; }
+.searchbox svg { position: absolute; left: 14px; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); color: var(--ink-soft); pointer-events: none; }
+.searchbox input { width: 100%; font-size: 19px; padding: 14px 14px 14px 46px; border: 2px solid var(--ink); background: transparent; border-radius: 0; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+.chips button { border: 1.5px solid var(--rule); background: none; padding: 6px 12px; font-size: 15px; font-weight: 700; color: var(--ink-soft); }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--btn-ink); }
+
+.group h3 { font-size: 15px; font-weight: 800; margin: 22px 0 2px; color: var(--ink-soft); }
+.items { list-style: none; margin: 0; padding: 0; }
+.item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+        padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.item .art { width: 48px; height: 48px; background: var(--track); object-fit: cover; display: grid; place-items: center; color: var(--ink-soft); }
+.item .art.round { border-radius: 50%; }
+.item .art svg { width: 22px; height: 22px; }
+.item .txt { min-width: 0; }
+.item .name { font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .sub { color: var(--ink-soft); font-size: 15px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .acts { display: flex; gap: 4px; }
+.ib { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); }
+.ib svg { width: 24px; height: 24px; }
+.ib.play { background: var(--ink); color: var(--btn-ink); border-radius: 50%; width: 40px; height: 40px; }
+.ib.play svg { width: 18px; height: 18px; }
+
+.cols { display: grid; gap: 0 56px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 32px; }
+
+.auto { list-style: none; margin: 0; padding: 0; }
+.auto > li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.auto .top { display: flex; gap: 14px; align-items: flex-start; }
+.auto .top > div { flex: 1; min-width: 0; }
+.auto h3 { margin: 0; font-size: 18px; }
+.auto p { margin: 2px 0 0; color: var(--ink-soft); font-size: 15px; }
+.auto .state { font-size: 14px; margin-top: 6px; color: var(--ink-soft); }
+.auto .state.err { color: var(--red); }
+.auto .row-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.auto details { margin-top: 8px; font-size: 15px; }
+.auto details summary { cursor: pointer; color: var(--ink-soft); }
+.auto details ol { margin: 6px 0 0; padding-left: 1.4em; }
+.opts { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin: 12px 0 4px; font-size: 15px; }
+.opts label { display: flex; align-items: center; gap: 10px; }
+.opts input[type=time], .opts input[type=number] { padding: 6px 8px; border: 2px solid var(--ink); background: transparent; border-radius: 0; }
+.opts input[type=number] { width: 4.5em; }
+a.textlink { color: var(--ink); }
+.empty { color: var(--ink-soft); padding: 8px 0; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap">
+  <h1 class="page-title">Musik</h1>
+
+  <form class="searchbox" id="searchForm" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    <label class="sr" for="q">Spotify durchsuchen</label>
+    <input id="q" type="search" placeholder="Song, Künstler, Album, Podcast …" autocomplete="off" enterkeyhint="search">
+  </form>
+  <div class="chips" id="chips" role="group" aria-label="Suchen nach">
+    <button type="button" data-t="all" aria-pressed="true">Alles</button>
+    <button type="button" data-t="track" aria-pressed="false">Songs</button>
+    <button type="button" data-t="artist" aria-pressed="false">Künstler</button>
+    <button type="button" data-t="album" aria-pressed="false">Alben</button>
+    <button type="button" data-t="playlist" aria-pressed="false">Playlists</button>
+    <button type="button" data-t="show,episode" aria-pressed="false">Podcasts</button>
+  </div>
+  <div id="results" aria-live="polite"></div>
+
+  <div class="cols">
+    <section aria-labelledby="hAuto">
+      <h2 id="hAuto">Automatische Playlists</h2>
+      <p class="hint">Aus deinem Verlauf berechnet und in deinem Spotify-Konto gepflegt. Ausschalten stoppt nur das Aktualisieren, die Playlist bleibt in Spotify.</p>
+      <div class="opts">
+        <label><input class="switch" type="checkbox" id="autoSync"> Täglich aktualisieren um</label>
+        <input type="time" id="syncTime" aria-label="Uhrzeit für die tägliche Aktualisierung">
+        <label>Songs pro Playlist <input type="number" id="size" min="10" max="100" step="5"></label>
+      </div>
+      <div class="row-acts" style="margin-bottom:6px"><button class="btn small" type="button" id="syncAll">Alle jetzt aktualisieren</button></div>
+      <ul class="auto" id="auto"><li class="empty">Wird geladen …</li></ul>
+    </section>
+
+    <section aria-labelledby="hMine">
+      <h2 id="hMine">Deine Playlists</h2>
+      <ul class="items" id="mine"><li class="empty">Wird geladen …</li></ul>
+    </section>
+  </div>
+</div>
+<div class="notice" id="notice" role="alert" hidden style="position:fixed;left:16px;right:16px;bottom:96px;z-index:25;background:var(--paper)"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (d, fill) => `<svg viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
+const I = {
+  play: svg('<path d="M7 4.5v15L20 12z"/>', true),
+  queue: svg('<path d="M4 6h11M4 12h11M4 18h7M18 15v6M15 18h6"/>'),
+  track: svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  artist: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
+  album: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>'),
+  playlist: svg('<path d="M4 6h12M4 11h12M4 16h7"/><path d="M17 20V12l4-1"/>'),
+  show: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  episode: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+};
+const LABEL = {track: "Songs", artist: "Künstler", album: "Alben", playlist: "Playlists", show: "Podcasts", episode: "Folgen"};
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2200); }
+function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; clearTimeout(notice.t); if (msg) notice.t = setTimeout(() => n.hidden = true, 6000); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
+  return d;
+}
+async function play(uri, name, queue) {
+  try { await api("/api/play", {uri, queue}); toast(queue ? `„${name}“ kommt als Nächstes` : `Spielt „${name}“`); }
+  catch (e) { notice(e.message); }
+}
+
+function itemRow(it) {
+  const li = el("li", "item");
+  let art;
+  if (it.image) { art = el("img", "art" + (it.type === "artist" ? " round" : "")); art.src = it.image; art.alt = ""; art.loading = "lazy"; }
+  else { art = el("span", "art" + (it.type === "artist" ? " round" : "")); art.innerHTML = I[it.type] || I.track; }
+  const txt = el("span", "txt");
+  txt.append(el("span", "name", it.name), el("span", "sub", [it.sub, it.detail].filter(Boolean).join(", ")));
+  const acts = el("span", "acts");
+  if (it.type === "track" || it.type === "episode") {
+    const q = el("button", "ib"); q.type = "button"; q.innerHTML = I.queue; q.setAttribute("aria-label", `${it.name} als Nächstes`);
+    q.onclick = () => play(it.uri, it.name, true); acts.append(q);
+  }
+  const p = el("button", "ib play"); p.type = "button"; p.innerHTML = I.play; p.setAttribute("aria-label", `${it.name} abspielen`);
+  p.onclick = () => play(it.uri, it.name, false); acts.append(p);
+  li.append(art, txt, acts);
+  return li;
+}
+
+/* ---------- Suche ---------- */
+let type = "all", st, seq = 0;
+async function search() {
+  const q = $("q").value.trim(), box = $("results"), my = ++seq;
+  if (q.length < 2) { box.replaceChildren(); return; }
+  box.style.opacity = ".5";
+  try {
+    const {results} = await api(`/api/search?q=${encodeURIComponent(q)}&type=${type}`);
+    if (my !== seq) return;
+    box.replaceChildren();
+    const order = ["track", "artist", "album", "playlist", "show", "episode"];
+    let any = false;
+    for (const t of order) {
+      const list = (results[t] || []).slice(0, type === "all" ? 4 : 10);
+      if (!list.length) continue;
+      any = true;
+      const g = el("div", "group"); g.append(el("h3", null, LABEL[t]));
+      const ul = el("ul", "items"); list.forEach(it => ul.append(itemRow(it))); g.append(ul); box.append(g);
+    }
+    if (!any) box.append(el("p", "empty", `Nichts gefunden für „${q}“.`));
+  } catch (e) { box.replaceChildren(el("p", "empty", e.message)); }
+  box.style.opacity = "";
+}
+$("q").oninput = () => { clearTimeout(st); st = setTimeout(search, 350); };
+$("searchForm").onsubmit = (e) => { e.preventDefault(); clearTimeout(st); search(); $("q").blur(); };
+document.querySelectorAll("#chips button").forEach(b => b.onclick = () => {
+  type = b.dataset.t; document.querySelectorAll("#chips button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); search();
+});
+
+/* ---------- Automatische Playlists ---------- */
+let settings = null;
+const when = (ts) => {
+  if (!ts) return "";
+  const d = new Date(ts * 1000), today = new Date();
+  const t = d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+  if (d.toDateString() === today.toDateString()) return `heute ${t}`;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return `gestern ${t}`;
+  return d.toLocaleDateString("de-DE", {day: "numeric", month: "long"}) + ` ${t}`;
+};
+async function saveSettings(patch) {
+  try { const s = await api("/api/settings", {playlists: patch}); settings = s.playlists; }
+  catch (e) { notice(e.message); }
+}
+async function loadAuto() {
+  try {
+    const d = await api("/api/auto-playlists"); settings = d.settings;
+    $("autoSync").checked = settings.auto_sync; $("syncTime").value = settings.sync_time; $("size").value = settings.size;
+    const ul = $("auto"); ul.replaceChildren();
+    for (const p of d.items) {
+      const li = el("li"); const top = el("div", "top");
+      const sw = el("input", "switch"); sw.type = "checkbox"; sw.checked = p.enabled; sw.setAttribute("aria-label", `${p.name} automatisch pflegen`);
+      sw.onchange = async () => {
+        const en = new Set(settings.enabled); sw.checked ? en.add(p.key) : en.delete(p.key);
+        await saveSettings({enabled: [...en]}); toast(sw.checked ? `${p.name}: wird gepflegt` : `${p.name}: Aktualisierung aus`);
+      };
+      const info = el("div"); info.append(el("h3", null, p.name), el("p", null, p.description));
+      let stateTxt, err = false;
+      if (p.error) { stateTxt = p.error; err = true; }
+      else if (p.playlist_id) stateTxt = `${p.count} Songs in Spotify, aktualisiert ${when(p.updated_at)}`;
+      else stateTxt = p.available ? `${p.available} Songs bereit, noch nicht in Spotify angelegt` : "Noch zu wenig Daten";
+      info.append(el("div", "state" + (err ? " err" : ""), stateTxt));
+      if (p.preview.length) {
+        const det = el("details"); det.append(el("summary", null, "Vorschau"));
+        const ol = el("ol"); p.preview.forEach(t => ol.append(el("li", null, `${t.title}, ${t.artist}` + (t.plays ? ` (${t.plays}×)` : "")))); det.append(ol); info.append(det);
+      }
+      const acts = el("div", "row-acts");
+      if (p.playlist_id) {
+        const pl = el("button", "btn small", "Abspielen"); pl.type = "button"; pl.onclick = () => play(`spotify:playlist:${p.playlist_id}`, p.name);
+        const op = el("a", "textlink", "In Spotify öffnen"); op.href = `https://open.spotify.com/playlist/${p.playlist_id}`; op.target = "_blank"; op.rel = "noopener";
+        op.style.alignSelf = "center"; acts.append(pl, op);
+      }
+      const up = el("button", "btn small secondary", p.playlist_id ? "Jetzt aktualisieren" : "In Spotify anlegen"); up.type = "button";
+      up.disabled = !p.available;
+      up.onclick = async () => {
+        up.disabled = true; up.textContent = "Läuft …";
+        try { const {results} = await api("/api/auto-playlists/sync", {key: p.key}); const r = results[0];
+          toast(r.ok ? `${r.name}: ${r.count} Songs` : r.error); }
+        catch (e) { notice(e.message); }
+        loadAuto();
+      };
+      acts.append(up); info.append(acts);
+      top.append(sw, info); li.append(top); ul.append(li);
+    }
+  } catch (e) { $("auto").replaceChildren(el("li", "empty", e.message)); }
+}
+$("autoSync").onchange = (e) => saveSettings({auto_sync: e.target.checked}).then(() => toast(e.target.checked ? "Tägliche Aktualisierung an" : "Tägliche Aktualisierung aus"));
+$("syncTime").onchange = (e) => saveSettings({sync_time: e.target.value}).then(() => toast(`Täglich um ${e.target.value} Uhr`));
+$("size").onchange = (e) => saveSettings({size: +e.target.value}).then(loadAuto);
+$("syncAll").onclick = async () => {
+  const b = $("syncAll"); b.disabled = true; b.textContent = "Wird aktualisiert …";
+  try { const {results} = await api("/api/auto-playlists/sync", {}); const ok = results.filter(r => r.ok).length;
+    toast(`${ok} von ${results.length} Playlists aktualisiert`); }
+  catch (e) { notice(e.message); }
+  b.disabled = false; b.textContent = "Alle jetzt aktualisieren"; loadAuto();
+};
+
+/* ---------- Eigene Playlists ---------- */
+async function loadMine() {
+  try {
+    const {items} = await api("/api/my-playlists"); const ul = $("mine"); ul.replaceChildren();
+    if (!items.length) { ul.append(el("li", "empty", "Keine Playlists gefunden.")); return; }
+    items.forEach(p => ul.append(itemRow({type: "playlist", uri: p.uri, name: p.name, image: p.image,
+      sub: [p.total != null ? `${p.total} Songs` : null, p.owner && p.owner !== "Du" ? `von ${p.owner}` : null].filter(Boolean).join(", ")})));
+  } catch (e) { $("mine").replaceChildren(el("li", "empty", e.message)); }
+}
+loadAuto(); loadMine();
+</script>
+</body>
+</html>

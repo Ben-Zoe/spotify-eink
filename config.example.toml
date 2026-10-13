@@ -1,0 +1,84 @@
+# Kopiere diese Datei nach config.toml (macht install.sh automatisch) und trage deine Daten ein.
+
+[spotify]
+# Von https://developer.spotify.com/dashboard -> deine App -> Settings
+client_id = ""
+client_secret = ""
+# Muss EXAKT so auch im Spotify-Dashboard als Redirect URI eingetragen sein
+redirect_uri = "http://127.0.0.1:8888/callback"
+
+[display]
+# epd4in2_V2  = 4.2" schwarz/weiß, Version 2 (Aufkleber "V2" auf der Rückseite) – kann Teil-Refresh
+# epd4in2     = 4.2" schwarz/weiß, Version 1
+# epd4in2b_V2 = 4.2" schwarz/weiß/rot
+model = "epd4in2_V2"
+rotate = 0                 # 180, falls das Display auf dem Kopf steht
+partial_refresh = true     # Fortschrittsbalken ohne Flackern aktualisieren (nur V2). Bei Bildfehlern: false
+full_refresh_every = 10    # nach so vielen Teil-Updates einmal komplett neu (gegen Geisterbilder)
+
+[behaviour]
+refresh_seconds = 60       # Fortschrittsbalken jede Minute neu zeichnen
+poll_seconds = 15          # so oft wird Spotify gefragt (Songwechsel erscheint fast sofort)
+sleep_after_minutes = 5    # danach "Sleep – Warte auf Musik"
+queue_length = 3           # Anzahl "Als Nächstes"
+show_cover = true          # Albumcover gerastert anzeigen
+show_qr = true             # QR-Code zur Webapp auf dem Sleep-Bildschirm
+cover_style = "atkinson"   # oder "floyd" (mehr Graustufen)
+
+[night]
+enabled = true             # nachts nur die Uhrzeit
+start = "22:00"
+end = "08:00"
+show_music = false         # true = laufenden Titel klein unter der Uhr zeigen
+
+[weekly]
+enabled = true             # Wochen-Rückblick statt Sleep-Bildschirm
+weekday = 6                # 0 = Montag … 6 = Sonntag
+start = "15:00"
+end = "22:00"
+
+[playlists]
+auto_sync = true           # automatische Playlists täglich aktualisieren
+sync_time = "04:00"
+enabled = ["top30", "classics", "forgotten", "new", "releases"]   # außerdem möglich: "genre", "evening"
+size = 50
+
+[releases]                 # Seite "Neu"
+enabled = true
+use_liked = true           # Künstler aus deinen Lieblingssongs
+min_liked = 1              # ab so vielen Lieblingssongs pro Künstler
+include_features = false   # auch Gastauftritte ("feat.") zählen
+use_followed = true        # Künstler, denen du folgst
+use_history = true         # deine 30 meistgehörten Künstler
+
+[mixes]                    # Discover Weekly & Release Radar (bequemer auf der Neu-Seite einzurichten)
+dw_url = ""                # Teilen-Link aus der Spotify-App
+rr_url = ""
+auto_capture = true        # Mo/Fr nachts stumm über den Pi-Lautsprecher abrufen
+device_name = "Spotify Display"   # Name des Pi-Lautsprechers aus setup_connect.sh
+capture_time = "03:30"
+auto_save = false          # jede Woche als eigene Playlist sichern
+
+[backup]                   # bequemer in der Webapp unter System einzurichten
+enabled = false
+target = "smb"             # "smb" = NAS-Freigabe, "folder" = eingehängter Ordner
+host = ""                  # z. B. "192.168.178.20"
+share = ""                 # z. B. "backup"
+path = "spotify-eink"
+user = ""
+password = ""
+folder = ""                # nur bei target = "folder", z. B. "/mnt/nas/backups"
+day = 1                    # Tag im Monat (1–28)
+time = "03:30"
+keep = 12                  # so viele Backups behalten
+
+[web]
+enabled = true             # Webapp: http://<hostname>.local:8080
+host = "0.0.0.0"           # "127.0.0.1" = nur vom Pi selbst erreichbar
+port = 8080
+public_url = ""            # leer = automatisch http://<IP-Adresse>:8080 (für den QR-Code)
+
+[history]
+enabled = true             # Verlauf & Statistik mitschreiben
+file = "history.db"        # SQLite-Datenbank im Programmordner
+musicbrainz = true         # fehlende Genres bei MusicBrainz nachschlagen

@@ -1,0 +1,15 @@
+# Persönliche Daten und Zugangsdaten – gehören nie ins Repository
+config.toml
+settings.json
+.spotify_cache
+history.db*
+history-demo.db*
+
+# Wird bei der Installation erzeugt bzw. heruntergeladen
+.venv/
+lib/
+cache/
+
+# Python
+__pycache__/
+*.pyc

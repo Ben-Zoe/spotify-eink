@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Verlauf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.layout { display: grid; gap: 0 56px; grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "resume" "main" "import"; }
+.resume-box { grid-area: resume; }
+.main { grid-area: main; }
+.import-box { grid-area: import; }
+@media (min-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto 1fr;
+            grid-template-areas: "main resume" "main import"; }
+  .resume-box, .import-box { align-self: start; }
+  .main > section:first-child, .resume-box > section { border-top: 0; }
+}
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 28px; }
+.resume-box > section { border-top: 0; }
+
+/* Weiterhören */
+.resume { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.resume .show { font-size: 14px; color: var(--ink-soft); margin: 0; }
+.resume h3 { font-size: 17px; margin: 2px 0 8px; font-weight: 700; line-height: 1.3; }
+.ep-bar { height: 6px; background: var(--track); }
+.ep-bar span { display: block; height: 100%; background: var(--c-podcast); border-radius: 0 3px 3px 0; }
+.resume .row2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px;
+                font-size: 15px; color: var(--ink-soft); }
+
+/* Filter */
+.filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; margin: 16px 0 4px; }
+
+/* Liste */
+.day { font-size: 15px; font-weight: 800; margin: 26px 0 4px; letter-spacing: 0.01em; }
+.day .muted { font-weight: 400; }
+.plays { list-style: none; margin: 0; padding: 0; }
+.play { border-bottom: 1px solid var(--rule); }
+.play > button {
+  width: 100%; display: grid; grid-template-columns: 52px 1fr auto; gap: 4px 12px; align-items: start;
+  background: none; border: 0; padding: 12px 0; text-align: left;
+}
+.play time { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-size: 15px; padding-top: 1px; }
+.play .t { font-weight: 700; overflow-wrap: anywhere; }
+.play .a { display: block; color: var(--ink-soft); font-size: 15px; }
+.play .meta { text-align: right; font-size: 14px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.play .meta small { display: block; }
+.badge { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 7px; border: 1.5px solid currentColor; }
+.play.skipped .t, .play.skipped .a { color: var(--ink-soft); font-weight: 400; }
+.kind-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.mini-bar { width: 72px; height: 4px; background: var(--track); margin: 6px 0 0 auto; }
+.mini-bar span { display: block; height: 100%; background: var(--c-podcast); }
+.actions-row { display: flex; gap: 10px; flex-wrap: wrap; padding: 0 0 14px 64px; }
+.more { margin: 22px 0; }
+
+/* Import */
+.drop { border: 2px dashed var(--rule); padding: 16px; margin-top: 12px; }
+.drop.over { border-color: var(--ink); }
+.drop input { margin: 10px 0; max-width: 100%; }
+ol.steps { margin: 8px 0 0; padding-left: 1.3em; color: var(--ink-soft); font-size: 15px; }
+ol.steps li { margin: 4px 0; }
+.result { margin-top: 10px; font-weight: 700; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap">
+  <h1 class="page-title">Verlauf</h1>
+  <p class="lede">Alles, was auf deinem Spotify-Konto lief, egal auf welchem Gerät.</p>
+
+  <div class="layout">
+    <aside class="resume-box">
+      <section aria-labelledby="hResume">
+        <h2 id="hResume">Weiterhören</h2>
+        <p class="hint">Angefangene Podcast-Folgen. Tippe, um an der Stelle weiterzumachen.</p>
+        <ul class="resume" id="resume"><li class="muted">Wird geladen …</li></ul>
+      </section>
+    </aside>
+
+    <aside class="import-box">
+      <section aria-labelledby="hImport">
+        <h2 id="hImport">Älteren Verlauf importieren</h2>
+        <p class="hint">Der Pi schreibt erst ab der Einrichtung mit. Deine komplette Vergangenheit bekommst du von Spotify:</p>
+        <ol class="steps">
+          <li>spotify.com → Konto → Datenschutzeinstellungen</li>
+          <li>„Erweiterter Streamingverlauf“ anhaken und anfordern</li>
+          <li>Wenn die Mail kommt (bis zu 30 Tage): ZIP-Datei hier hochladen</li>
+        </ol>
+        <form class="drop" id="importForm">
+          <label for="importFiles">ZIP- oder JSON-Dateien auswählen</label><br>
+          <input id="importFiles" type="file" accept=".zip,.json,application/zip,application/json" multiple>
+          <br><button class="btn small" type="submit">Verlauf importieren</button>
+          <p class="result" id="importResult" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </aside>
+
+    <div class="main">
+      <section aria-labelledby="hList">
+        <h2 id="hList" class="sr">Zuletzt gespielt</h2>
+        <div class="filters">
+          <div class="seg" role="group" aria-label="Art">
+            <button type="button" data-kind="" aria-pressed="true">Alles</button>
+            <button type="button" data-kind="track" aria-pressed="false">Musik</button>
+            <button type="button" data-kind="episode" aria-pressed="false">Podcasts</button>
+          </div>
+          <label class="sr" for="q">Suchen</label>
+          <input class="search" id="q" type="search" placeholder="Titel, Künstler oder Album suchen" autocomplete="off">
+        </div>
+        <div id="list"></div>
+        <button class="btn secondary more" id="more" type="button" hidden>Ältere Einträge laden</button>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="notice" id="notice" role="alert" hidden style="position:fixed;left:16px;right:16px;bottom:96px;z-index:25;background:var(--paper)"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+  return h ? `${h}:${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}` : `${m}:${String(r).padStart(2,"0")}`;
+};
+const mins = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m/60)} Std ${m%60} Min` : `${m} Min`; };
+const DAY = new Intl.DateTimeFormat("de-DE", {weekday: "long", day: "numeric", month: "long"});
+const DAYY = new Intl.DateTimeFormat("de-DE", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+const TIME = new Intl.DateTimeFormat("de-DE", {hour: "2-digit", minute: "2-digit"});
+function dayLabel(d) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const x = new Date(d); x.setHours(0,0,0,0);
+  const diff = Math.round((today - x) / 86400000);
+  if (diff === 0) return "Heute";
+  if (diff === 1) return "Gestern";
+  return (x.getFullYear() === today.getFullYear() ? DAY : DAYY).format(x);
+}
+function ago(ts) {
+  const h = (Date.now() / 1000 - ts) / 3600;
+  if (h < 1) return "gerade eben";
+  if (h < 24) return `vor ${Math.round(h)} Std`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "gestern" : `vor ${d} Tagen`;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2000); }
+function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; clearTimeout(notice.t); if (msg) notice.t = setTimeout(() => n.hidden = true, 6000); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Fehler ${r.status}`);
+  return data;
+}
+async function play(uri, position_ms, queue, label) {
+  try { await api("/api/play", {uri, position_ms, queue}); toast(label); }
+  catch (e) { notice(e.message); }
+}
+
+/* ---------- Weiterhören ---------- */
+async function loadResume() {
+  const box = $("resume");
+  try {
+    const {items} = await api("/api/resume");
+    box.replaceChildren();
+    if (!items.length) { box.append(el("li", "muted", "Keine angefangenen Folgen. Alles fertig gehört.")); return; }
+    for (const it of items) {
+      const li = el("li");
+      li.append(el("p", "show", it.artist), el("h3", null, it.title));
+      const bar = el("div", "ep-bar"); bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", `${Math.round(100 * it.position_ms / it.duration_ms)} Prozent gehört`);
+      const fill = el("span"); fill.style.width = (100 * it.position_ms / it.duration_ms).toFixed(1) + "%"; bar.append(fill);
+      const row = el("div", "row2");
+      row.append(el("span", "tnum", `bei ${fmt(it.position_ms)} von ${fmt(it.duration_ms)}, ${ago(it.ended_at)}`));
+      const b = el("button", "btn small", "Weiterhören"); b.type = "button";
+      b.onclick = () => play(it.uri, it.position_ms, false, `Weiter ab ${fmt(it.position_ms)}`);
+      row.append(b);
+      li.append(bar, row);
+      box.append(li);
+    }
+  } catch (e) { box.replaceChildren(el("li", "muted", e.message)); }
+}
+
+/* ---------- Liste ---------- */
+let kind = "", q = "", oldest = null, lastDay = null, loading = false, openRow = null;
+function row(it) {
+  const li = el("li", "play" + (it.skipped ? " skipped" : ""));
+  const b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", "false");
+  const t = el("time", null, TIME.format(new Date(it.started_at * 1000)));
+  t.dateTime = new Date(it.started_at * 1000).toISOString();
+  const mid = el("span");
+  const title = el("span", "t");
+  const dot = el("span", "kind-dot"); dot.style.background = it.kind === "episode" ? "var(--c-podcast)" : "var(--c-music)";
+  dot.setAttribute("aria-hidden", "true");
+  title.append(dot, document.createTextNode(it.title));
+  mid.append(title, el("span", "a", it.kind === "episode" ? `Podcast: ${it.artist}` : (it.artists || it.artist || "")));
+  const meta = el("span", "meta");
+  if (it.kind === "episode") {
+    if (it.finished) meta.append(el("span", "badge", "fertig"));
+    else if (it.position_ms != null && it.duration_ms) {
+      meta.append(el("span", null, `bis ${fmt(it.position_ms)}`));
+      const mb = el("div", "mini-bar"); const f = el("span"); f.style.width = (100 * it.position_ms / it.duration_ms).toFixed(1) + "%"; mb.append(f);
+      meta.append(mb);
+    } else meta.append(el("span", null, mins(it.listened_ms)));
+  } else if (it.skipped) meta.append(el("span", "badge", "übersprungen"));
+  else meta.append(el("span", null, fmt(it.duration_ms || it.listened_ms)));
+  if (it.device) meta.append(el("small", null, it.device));
+  b.append(t, mid, meta);
+  li.append(b);
+
+  b.onclick = () => {
+    if (openRow && openRow !== li) { openRow.querySelector(".actions-row")?.remove(); openRow.firstChild.setAttribute("aria-expanded", "false"); }
+    const existing = li.querySelector(".actions-row");
+    if (existing) { existing.remove(); b.setAttribute("aria-expanded", "false"); openRow = null; return; }
+    const acts = el("div", "actions-row");
+    if (!it.uri) acts.append(el("span", "muted", "Für diesen Eintrag hat Spotify keine Adresse mitgeliefert."));
+    else if (it.kind === "episode" && !it.finished && it.position_ms) {
+      const r = el("button", "btn small", `Ab ${fmt(it.position_ms)} weiterhören`); r.type = "button";
+      r.onclick = () => play(it.uri, it.position_ms, false, `Weiter ab ${fmt(it.position_ms)}`);
+      const s = el("button", "btn small secondary", "Von vorn"); s.type = "button";
+      s.onclick = () => play(it.uri, 0, false, "Läuft von vorn");
+      acts.append(r, s);
+    } else {
+      const p = el("button", "btn small", "Jetzt abspielen"); p.type = "button";
+      p.onclick = () => play(it.uri, 0, false, `Spielt „${it.title}“`);
+      const qn = el("button", "btn small secondary", "Als Nächstes"); qn.type = "button";
+      qn.onclick = () => play(it.uri, 0, true, "In die Warteschlange gelegt");
+      acts.append(p, qn);
+    }
+    li.append(acts); b.setAttribute("aria-expanded", "true"); openRow = li;
+  };
+  return li;
+}
+async function load(reset) {
+  if (loading) return; loading = true;
+  if (reset) { oldest = null; lastDay = null; $("list").replaceChildren(); }
+  const params = new URLSearchParams({limit: 60, kind, q});
+  if (oldest) params.set("before", oldest);
+  try {
+    const {items} = await api("/api/history?" + params);
+    let ul = $("list").lastElementChild?.tagName === "UL" ? $("list").lastElementChild : null;
+    for (const it of items) {
+      const lbl = dayLabel(it.started_at * 1000);
+      if (lbl !== lastDay) {
+        lastDay = lbl;
+        $("list").append(el("h3", "day", lbl));
+        ul = el("ul", "plays"); $("list").append(ul);
+      }
+      ul.append(row(it));
+      oldest = it.started_at;
+    }
+    if (reset && !items.length) {
+      $("list").append(el("p", "muted", q || kind
+        ? "Dazu gibt es keine Einträge. Probier einen anderen Suchbegriff oder Filter."
+        : "Noch nichts aufgezeichnet. Sobald auf deinem Spotify-Konto etwas läuft, erscheint es hier."));
+    }
+    $("more").hidden = items.length < 60;
+  } catch (e) { notice(e.message); }
+  loading = false;
+}
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  kind = b.dataset.kind; load(true);
+});
+let qt; $("q").oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { q = e.target.value.trim(); load(true); }, 300); };
+$("more").onclick = () => load(false);
+
+/* ---------- Import ---------- */
+const form = $("importForm");
+["dragover", "dragenter"].forEach(ev => form.addEventListener(ev, e => { e.preventDefault(); form.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => form.addEventListener(ev, e => { e.preventDefault(); form.classList.remove("over"); }));
+form.addEventListener("drop", e => { $("importFiles").files = e.dataTransfer.files; });
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  const files = $("importFiles").files;
+  if (!files.length) { $("importResult").textContent = "Bitte zuerst eine Datei auswählen."; return; }
+  const fd = new FormData(); for (const f of files) fd.append("files", f);
+  $("importResult").textContent = "Wird importiert … das kann auf dem Pi eine Minute dauern.";
+  try {
+    const r = await fetch("/api/import", {method: "POST", body: fd});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
+    const y = (t) => new Date(t * 1000).toLocaleDateString("de-DE", {month: "long", year: "numeric"});
+    $("importResult").textContent = `${d.imported.toLocaleString("de-DE")} Einträge importiert` +
+      (d.from ? ` (${y(d.from)} bis ${y(d.to)})` : "") +
+      (d.duplicates ? `, ${d.duplicates.toLocaleString("de-DE")} waren schon da.` : ".");
+    load(true);
+  } catch (err) { $("importResult").textContent = err.message; }
+};
+
+loadResume(); load(true);
+</script>
+</body>
+</html>
