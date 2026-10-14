@@ -37,7 +37,7 @@ Schritt für Schritt, inklusive Einkaufsliste und Spotify-Zugangsdaten: **[docs/
 Kurzfassung für den Pi:
 
 ```bash
-git clone git@github.com:DEIN-NAME/spotify-eink.git ~/spotify-eink   # Deploy Key siehe Anleitung
+git clone git@github.com:Ben-Zoe/spotify-eink.git ~/spotify-eink   # Deploy Key siehe Anleitung
 cd ~/spotify-eink && ./install.sh
 nano config.toml                     # Spotify Client ID + Secret eintragen
 .venv/bin/python auth.py             # einmal bei Spotify anmelden

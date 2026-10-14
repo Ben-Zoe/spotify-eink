@@ -135,10 +135,10 @@ Die ausgegebene Zeile (beginnt mit `ssh-ed25519`) kopieren. Dann auf GitHub:
 1. Dein Repository öffnen → **Settings** → **Deploy keys** → **Add deploy key**
 2. Titel: `Raspberry Pi`, Schlüssel einfügen, **Allow write access** **nicht** anhaken → **Add key**
 
-Wieder auf dem Pi (`DEIN-NAME` durch deinen GitHub-Namen ersetzen):
+Wieder auf dem Pi:
 
 ```bash
-git clone git@github.com:DEIN-NAME/spotify-eink.git ~/spotify-eink
+git clone git@github.com:Ben-Zoe/spotify-eink.git ~/spotify-eink
 ```
 
 Die Frage nach dem Fingerabdruck von github.com mit `yes` beantworten.
