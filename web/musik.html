@@ -80,7 +80,7 @@ a.textlink { color: var(--ink); }
   <div id="results" aria-live="polite"></div>
 
   <div class="cols">
-    <section aria-labelledby="hAuto">
+    <section aria-labelledby="hAuto" id="autoSection">
       <h2 id="hAuto">Automatische Playlists</h2>
       <p class="hint">Aus deinem Verlauf berechnet und in deinem Spotify-Konto gepflegt. Ausschalten stoppt nur das Aktualisieren, die Playlist bleibt in Spotify.</p>
       <div class="opts">
@@ -253,7 +253,10 @@ async function loadMine() {
       sub: [p.total != null ? `${p.total} Songs` : null, p.owner && p.owner !== "Du" ? `von ${p.owner}` : null].filter(Boolean).join(", ")})));
   } catch (e) { $("mine").replaceChildren(el("li", "empty", e.message)); }
 }
-loadAuto(); loadMine();
+window.ME.then(me => {
+  if (me.role === "guest") { $("autoSection").hidden = true; } else loadAuto();
+}).catch(() => loadAuto());
+loadMine();
 </script>
 </body>
 </html>

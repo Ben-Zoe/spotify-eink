@@ -33,6 +33,9 @@ DEFAULTS = {
     "weekly": {"enabled": True, "weekday": 6, "start": "15:00", "end": "22:00"},
     "playlists": {"auto_sync": True, "sync_time": "04:00", "enabled": ["top30", "classics", "forgotten", "new", "releases"],
                   "size": 50},
+    "dns": {"enabled": False, "upstream": "quad9", "custom_upstream": "", "pi_name": "spotify.home",
+            "blocking": True, "lists": ["hagezi-multi"], "custom_lists": [], "allow": [], "hosts": [],
+            "forward_local": True, "port": 53},
     "mixes": {"dw_url": "", "rr_url": "", "auto_capture": True, "device_name": "Spotify Display",
               "capture_time": "03:30", "auto_save": False},
     "releases": {"enabled": True, "use_liked": True, "use_followed": True, "use_history": True, "min_liked": 1,
@@ -57,6 +60,10 @@ EDITABLE = {
                "end": ("time", None, None)},
     "playlists": {"auto_sync": (bool, None, None), "sync_time": ("time", None, None),
                   "enabled": ("list", None, None), "size": (int, 10, 100)},
+    "dns": {"enabled": (bool, None, None), "upstream": (("choice", "quad9", "cloudflare", "google", "custom"), None, None),
+            "custom_upstream": (str, None, 200), "pi_name": (str, None, 63), "blocking": (bool, None, None),
+            "lists": ("list", None, None), "custom_lists": ("list", None, None), "allow": ("list", None, None),
+            "hosts": ("raw", None, None), "forward_local": (bool, None, None)},
     "mixes": {"dw_url": (str, None, 300), "rr_url": (str, None, 300), "auto_capture": (bool, None, None),
               "device_name": (str, None, 100), "capture_time": ("time", None, None), "auto_save": (bool, None, None)},
     "releases": {"enabled": (bool, None, None), "use_liked": (bool, None, None), "use_followed": (bool, None, None),
@@ -119,7 +126,9 @@ def apply_settings(cfg: dict, new: dict) -> dict:
                 h, m = str(val).split(":")
                 val = f"{int(h):02d}:{m}"
             elif typ == "list":
-                val = [str(x) for x in (val or [])][:20]
+                val = [str(x).strip() for x in (val or []) if str(x).strip()][:500]
+            elif typ == "raw":                        # vom Aufrufer geprüft (z. B. DNS-Namen)
+                val = val if isinstance(val, list) else []
             elif isinstance(typ, tuple) and typ[0] == "choice":
                 if val not in typ[1:]:
                     errors.append(f"{section}.{key}: ungültig")
@@ -140,6 +149,18 @@ def apply_settings(cfg: dict, new: dict) -> dict:
     if errors:
         result["errors"] = errors
     return result
+
+
+# ------------------------------------------------------------------- Version
+def version() -> str:
+    v = (APP_DIR / "VERSION").read_text().strip() if (APP_DIR / "VERSION").exists() else "dev"
+    try:
+        import subprocess
+        h = subprocess.run(["git", "-C", str(APP_DIR), "rev-parse", "--short", "HEAD"], capture_output=True,
+                           text=True, timeout=3).stdout.strip()
+        return f"{v} ({h})" if h else v
+    except Exception:
+        return v
 
 
 # ------------------------------------------------------------------- Zeiten
@@ -228,6 +249,7 @@ class Shared:
         self.backup = None
         self.releases = None
         self.mixes = None
+        self.dns = None
         self.scheduler = None
         self.sp = None
 

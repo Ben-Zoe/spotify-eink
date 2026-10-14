@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Benutzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.narrow { max-width: 760px; }
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
+.ulist { list-style: none; padding: 0; margin: 10px 0 0; }
+.ulist > li { border-bottom: 1px solid var(--rule); padding: 12px 0; }
+.urow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; }
+.urow b { font-size: 18px; }
+.urow .meta { font-size: 14px; color: var(--ink-soft); }
+.urow select, .addf select { padding: 8px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
+.uacts { display: flex; gap: 14px; margin-top: 6px; font-size: 15px; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.link.danger { color: var(--red); }
+.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.narrow input[type=text], .narrow input[type=password] { padding: 10px; font-size: 16px; border: 2px solid var(--ink); background: transparent; border-radius: 0; color: var(--ink); min-width: 0; }
+.addf { display: grid; gap: 10px; grid-template-columns: 1fr; max-width: 420px; }
+.addf label { font-weight: 700; display: block; margin-bottom: 4px; }
+.addf input { width: 100%; }
+.msg { margin-top: 10px; font-weight: 700; min-height: 1.4em; }
+.msg.err { color: var(--red); }
+.roles { font-size: 15px; color: var(--ink-soft); margin: 8px 0 0; padding-left: 1.2em; }
+.roles b { color: var(--ink); }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap narrow">
+  <h1 class="page-title">Benutzer</h1>
+  <div id="sysnav"></div>
+  <ul class="roles">
+    <li><b>Admin</b>: alles, inklusive System, Backup, DNS und Benutzer</li>
+    <li><b>Mitglied</b>: steuern, Musik, Neu, Verlauf, Statistik und Rückblick</li>
+    <li><b>Gast</b>: nur die Jetzt-Seite und die Musiksuche</li>
+  </ul>
+  <ul class="ulist" id="list"><li class="muted">Wird geladen …</li></ul>
+  <p class="msg" id="listMsg" role="status"></p>
+
+  <section aria-labelledby="hAdd">
+    <h2 id="hAdd">Benutzer hinzufügen</h2>
+    <form class="addf" id="add">
+      <div><label for="a_name">Name</label><input id="a_name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+      <div><label for="a_pw">Passwort <small class="muted">mindestens 8 Zeichen, gibst du der Person weiter</small></label><input id="a_pw" type="password" autocomplete="new-password"></div>
+      <div><label for="a_role">Rolle</label>
+        <select id="a_role"><option value="member">Mitglied</option><option value="guest">Gast</option><option value="admin">Admin</option></select></div>
+      <div><button class="btn" type="submit">Hinzufügen</button></div>
+      <p class="msg" id="addMsg" role="status"></p>
+    </form>
+  </section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`); return d;
+}
+const when = (ts) => ts ? new Date(ts * 1000).toLocaleString("de-DE", {day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit"}) : "noch nie";
+function msg(id, t, err) { $(id).className = "msg" + (err ? " err" : ""); $(id).textContent = t; }
+
+async function load() {
+  const d = await api("/api/users"); const ul = $("list"); ul.replaceChildren();
+  for (const u of d.items) {
+    const li = el("li"), row = el("div", "urow");
+    const left = el("div"); left.append(el("b", null, u.name + (u.id === d.me ? " (du)" : "")), el("div", "meta", `Zuletzt angemeldet: ${when(u.last_login)}`));
+    const sel = el("select"); sel.setAttribute("aria-label", `Rolle von ${u.name}`);
+    for (const [v, l] of Object.entries(d.roles)) { const o = el("option", null, l); o.value = v; o.selected = v === u.role; sel.append(o); }
+    sel.onchange = async () => { try { await api(`/api/users/${u.id}`, {role: sel.value}); msg("listMsg", `${u.name} ist jetzt ${d.roles[sel.value]}.`); }
+      catch (e) { msg("listMsg", e.message, true); load(); } };
+    row.append(left, sel);
+    const acts = el("div", "uacts");
+    const pw = el("button", "link", "Passwort neu setzen"); pw.type = "button";
+    pw.onclick = () => {
+      if (li.querySelector(".inline")) return;
+      const f = el("form", "inline"); const inp = el("input"); inp.type = "password"; inp.placeholder = "Neues Passwort"; inp.autocomplete = "new-password";
+      inp.setAttribute("aria-label", `Neues Passwort für ${u.name}`);
+      const ok = el("button", "btn small", "Speichern"); ok.type = "submit";
+      f.onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/users/${u.id}`, {password: inp.value}); f.remove();
+        msg("listMsg", `Passwort für ${u.name} geändert. Alle Geräte von ${u.name} sind abgemeldet.`); } catch (ex) { msg("listMsg", ex.message, true); } };
+      f.append(inp, ok); li.append(f); inp.focus();
+    };
+    acts.append(pw);
+    if (u.id !== d.me) {
+      const del = el("button", "link danger", "Löschen"); del.type = "button";
+      del.onclick = async () => { if (!confirm(`${u.name} wirklich löschen?`)) return;
+        try { await api(`/api/users/${u.id}`, {delete: true}); msg("listMsg", `${u.name} gelöscht.`); load(); } catch (e) { msg("listMsg", e.message, true); } };
+      acts.append(del);
+    }
+    li.append(row, acts); ul.append(li);
+  }
+}
+$("add").onsubmit = async (e) => {
+  e.preventDefault();
+  try { const u = await api("/api/users", {name: $("a_name").value.trim(), password: $("a_pw").value, role: $("a_role").value});
+    msg("addMsg", `${u.name} angelegt (${u.role_label}).`); e.target.reset(); load(); }
+  catch (ex) { msg("addMsg", ex.message, true); }
+};
+load().catch(e => $("list").replaceChildren(el("li", "muted", e.message)));
+</script>
+</body>
+</html>

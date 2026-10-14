@@ -1,5 +1,7 @@
 # Spotify E-Ink Display (Raspberry Pi Zero + Waveshare 4.2")
 
+**Version 1.0.0-beta.1** · [Änderungen](CHANGELOG.md) · [Installation](docs/INSTALLATION.md)
+
 ![Display: Musik, Podcast, Cover](docs/bilder/display-musik.png)
 ![Display: Sleep, Wochen-Rückblick, Nachtmodus](docs/bilder/display-leerlauf.png)
 
@@ -23,6 +25,8 @@ Funktionen:
 - **Neu**: neue Alben und Singles der Künstler aus deinen Lieblingssongs, neue Folgen deiner Podcasts, Playlist „Neuheiten“, dazu **Discover Weekly und Release Radar jede Woche gesichert** (mit Archiv)
 - **Display-Extras**: Nachtmodus (nur Uhrzeit), Sleep-Bildschirm mit Uhr, Hörzeit heute und QR-Code zur Webapp, Wochen-Rückblick am Sonntag
 - **System**: Pi-Werte (Temperatur, Speicher, WLAN, Stromversorgung), alle Einstellungen, Backup aufs NAS (per Knopf und monatlich), Neustart, Protokoll
+- **Login**: mehrere Benutzer mit Rollen (Admin, Mitglied, Gast)
+- **DNS-Server** für das Heimnetz: eigene Namen wie `spotify.home`, Werbeblocker, Statistik pro Gerät
 
 Songwechsel erscheinen nach spätestens 15 Sekunden. Alle Werte sind in `config.toml` einstellbar.
 
@@ -49,7 +53,21 @@ Läuft automatisch mit: **http://eink.local:8080** (Hostname aus der Installatio
 - Lautsprecher-Liste = deine Spotify-Connect-Geräte. Antippen verschiebt die Wiedergabe dorthin.
 - Einstellungen wirken sofort und werden in `settings.json` gespeichert (überschreiben `config.toml`).
 - Steuern, Verlauf, Playlists und Neuheiten brauchen zusätzliche Spotify-Berechtigungen. Hast du `auth.py` schon vor diesem Update ausgeführt: `.spotify_cache` löschen und `auth.py` erneut ausführen.
-- Die Webapp hat kein Passwort. Sie ist nur im Heimnetz erreichbar; nicht per Portfreigabe ins Internet stellen.
+- Beim ersten Öffnen legst du ein **Admin-Konto** an. Weitere Benutzer unter System → Benutzer.
+- Die Webapp läuft ohne HTTPS und ist fürs Heimnetz gedacht: nicht per Portfreigabe ins Internet stellen.
+
+### Benutzer & Rollen
+
+| Rolle | Darf |
+|---|---|
+| **Admin** | alles, inklusive System, Backup, DNS und Benutzerverwaltung |
+| **Mitglied** | steuern, Musik, Neu, Verlauf, Statistik, Rückblick, Playlist-Einstellungen |
+| **Gast** | Jetzt-Seite ansehen und steuern, Musik suchen und abspielen |
+
+- Angemeldet bleiben: 30 Tage pro Gerät. Nach 5 falschen Passwörtern in 10 Minuten ist die Adresse 5 Minuten gesperrt.
+- Passwort ändern und „auf allen Geräten abmelden“ unter **Konto**. Ändert ein Admin ein Passwort, sind alle Geräte dieses Benutzers abgemeldet.
+- **Admin-Passwort vergessen:** per SSH auf dem Pi `cd ~/spotify-eink && .venv/bin/python users.py passwd NAME` (auch `list`, `add NAME --role admin`, `delete NAME`).
+- Passwörter werden nur als Hash (scrypt) in `users.json` gespeichert.
 
 ## Pi als Spotify-Connect-Lautsprecher
 
@@ -123,6 +141,20 @@ Gut zu wissen: Der Abruf startet die Playlist für einen Sekundenbruchteil. Das 
 
 Das Album- bzw. Podcast-Cover wird geladen, auf 110×110 Pixel verkleinert, für E-Ink aufbereitet (Kontrast, Mitteltöne, Schärfe) und gerastert. Standard ist **Atkinson** (klare Konturen), alternativ **Floyd-Steinberg** (mehr Graustufen), umschaltbar unter System → Einstellungen. Cover werden in `cache/covers` zwischengespeichert (max. 300). Das Noten- bzw. Mikrofon-Symbol erscheint nur, wenn kein Cover geladen werden kann (z. B. ohne Internet).
 
+## DNS-Server
+
+Unter **System → DNS** (nur Admin). Der Pi beantwortet dann die DNS-Anfragen deines Heimnetzes.
+
+- **Eigene Namen**: `spotify.home` zeigt immer auf den Pi (Webapp unter `http://spotify.home:8080`), dazu beliebige weitere wie `nas.home → 192.168.178.20`. Namen aus dem Router (z. B. `nas.fritz.box`) funktionieren weiter.
+- **Werbeblocker**: HaGeZi Light/Normal/Pro oder StevenBlack, eigene Listen, „Immer erlauben“, 10 Minuten pausieren. Listen werden wöchentlich aktualisiert. Unterdomains werden mitgesperrt, 160.000 Einträge brauchen rund 15 MB Speicher.
+- **Statistik** der letzten 24 Stunden: Anfragen, blockiert, Geräte, häufigste Domains; blockierte Domains mit einem Tipp erlauben.
+- **Weiterleitung** an Quad9 (Standard), Cloudflare, Google oder eigene Server.
+- **Im Router eintragen**: Die Seite erklärt zwei Varianten für die Fritz!Box. Variante A (ausfallsicher): Router fragt den Pi, mit öffentlichem DNS als Ersatz. Variante B: Router verteilt den Pi an alle Geräte, dafür Statistik pro Gerät.
+![DNS-Seite](docs/bilder/webapp-dns.png)
+
+- Technik: dnsmasq; die Webapp erzeugt nur Dateien, übernommen werden sie von einem kleinen Hilfsprogramm (`dnsctl.py`, per sudo), das jede Zeile gegen eine Positivliste prüft.
+- **Webapp ohne `:8080`**: in `config.toml` unter `[web]` `port = 80` setzen und neu starten.
+
 ## Rückblick
 
 Woche, Monat oder Jahr, mit Pfeilen durchblätterbar: Minuten gehört, Hörtyp (z. B. „Nachteule & Entdecker“, abgeleitet aus Uhrzeiten, neuen Songs, Podcasts und Skips), Top-Song, Top-Künstler, Genres, Momente (erster Song, Dauerschleife, stärkster Tag, Serie) und Podcasts.
@@ -144,7 +176,7 @@ Woche, Monat oder Jahr, mit Pfeilen durchblätterbar: Minuten gehört, Hörtyp (
 Am PC (Python ≥ 3.11, `pip install pillow spotipy flask`):
 
 ```bash
-python main.py --fake --preview live.png   # Webapp auf http://localhost:8080, simulierte Wiedergabe + 14 Monate Demo-Verlauf
+python main.py --fake --preview live.png   # Webapp auf http://localhost:8080 (beim ersten Öffnen Admin anlegen), simulierte Wiedergabe, Demo-Verlauf und Demo-DNS
 python main.py --demo music   --preview music.png
 python main.py --demo podcast --preview podcast.png
 python main.py --demo sleep   --preview sleep.png
@@ -174,6 +206,9 @@ python main.py --preview live.png          # echte Spotify-Daten, schreibt alle 
 | Statt Cover nur ein Symbol | Pi hat kein Internet oder Spotify liefert kein Bild; Log prüfen („Cover konnte nicht geladen werden“) |
 | Playlists: „Fehlende Berechtigung" | `.spotify_cache` löschen, `auth.py` neu ausführen (neue Rechte für Playlists) |
 | Neustart-Knopf: „Dafür fehlen Rechte" | `install.sh` erneut ausführen (legt `/etc/sudoers.d/spotify-eink` an) |
+| Admin-Passwort vergessen | `.venv/bin/python users.py passwd NAME` per SSH |
+| DNS: „Startet nicht“ | `journalctl -u dnsmasq -n 30`; läuft auf dem Pi schon ein anderer DNS-Dienst (z. B. Pi-hole) auf Port 53? |
+| Geräte haben kein Internet, wenn der Pi aus ist | Variante A im Router nutzen (Pi plus öffentlicher Ersatz-DNS) |
 | Knacksen bei Musik | Display-Refresh kostet kurz CPU; `refresh_seconds` erhöhen oder Bitrate in `/etc/raspotify/conf` auf 160 |
 
 ## Dateien
@@ -185,13 +220,15 @@ python main.py --preview live.png          # echte Spotify-Daten, schreibt alle 
 | `render.py` | Layout aller Bildschirme |
 | `display.py` | Waveshare-Treiber, Teil-/Voll-Refresh, PNG-Vorschau |
 | `core.py` | Konfiguration, Einstellungen, gemeinsamer Zustand |
-| `webapp.py`, `web/*.html`, `web/style.css` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System |
+| `webapp.py`, `web/*.html`, `web/style.css` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System, DNS, Benutzer, Konto, Login |
 | `history.py` | Mitschreiben, Lücken füllen, Import des Spotify-Datenexports |
 | `stats.py` | Auswertungen für Verlauf & Statistik |
 | `genres.py` | Hauptgenre-Zuordnung, Nachladen über Spotify/MusicBrainz |
 | `playlists.py` | Automatische Playlists |
 | `releases.py` | Neuheiten: Bibliothek lesen, Künstler prüfen, neue Podcast-Folgen |
 | `mixes.py` | Discover Weekly & Release Radar wöchentlich sichern |
+| `users.py` | Benutzer, Rollen, Passwörter; auch als Kommandozeile |
+| `dns.py`, `dnsctl.py` | DNS-Server: Konfiguration, Blocklisten, Statistik; Root-Hilfsprogramm mit Positivliste |
 | `backup.py` | Backup auf NAS (SMB) oder Ordner |
 | `scheduler.py` | Zeitplaner: tägliche Playlists, monatliches Backup, Temperatur-Verlauf |
 | `sysinfo.py` | Systemwerte des Pi |
@@ -202,3 +239,10 @@ python main.py --preview live.png          # echte Spotify-Daten, schreibt alle 
 | `update.sh` | Neueste Version holen und neu starten |
 | `docs/INSTALLATION.md` | Ausführliche Installationsanleitung |
 | `setup_connect.sh` | Spotify-Connect-Lautsprecher (raspotify + USB-Soundkarte) |
+
+## Mitwirkende
+
+| | Wer | Beitrag |
+|---|---|---|
+| <img src="https://github.com/Ben-Zoe.png" width="40" alt=""> | [**Ben-Zoe**](https://github.com/Ben-Zoe) | Idee, Anforderungen, Hardware, Tests |
+| <img src="https://github.com/anthropics.png" width="40" alt=""> | **Claude** (Anthropic) | Code, Design der Webapp, Dokumentation |

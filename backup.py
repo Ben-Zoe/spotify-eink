@@ -1,6 +1,6 @@
 """Backup auf ein NAS (SMB/Windows-Freigabe) oder in einen eingehängten Ordner.
 
-Gesichert werden: Verlauf (history.db), config.toml, settings.json und die Spotify-Anmeldung.
+Gesichert werden: Verlauf (history.db), config.toml, settings.json, Benutzer (users.json) und die Spotify-Anmeldung.
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ class Backup:
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
                 if dbcopy.exists():
                     z.write(dbcopy, "history.db")
-                for f in ("config.toml", "settings.json", ".spotify_cache"):
+                for f in ("config.toml", "settings.json", ".spotify_cache", "users.json"):
                     if (self.app_dir / f).exists():
                         z.write(self.app_dir / f, f)
                 z.writestr("WIEDERHERSTELLEN.txt", RESTORE_TXT)

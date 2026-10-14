@@ -177,6 +177,8 @@ def main() -> None:
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     logging.getLogger("smbprotocol").setLevel(logging.WARNING)
     logging.getLogger().addHandler(RING)
+    from core import version
+    log.info("Spotify-Display %s startet", version())
     cfg = load_config(Path(args.config))
 
     if args.preview:
@@ -247,6 +249,14 @@ def main() -> None:
             if args.fake and not cfg["mixes"]["dw_url"]:      # Demo: erfundene Playlist-Links
                 cfg["mixes"].update(dw_url="spotify:playlist:37i9dQZEVXcDEMOdiscover", rr_url="spotify:playlist:37i9dQZEVXbDEMOradar")
             shared.mixes = Mixes(shared.history, sp, cfg)
+            import dns
+            if args.fake:
+                cfg["dns"]["enabled"] = True
+                shared.dns = dns.DemoDns(cfg, shared.history)
+                shared.dns.seed()
+            else:
+                shared.dns = dns.DnsManager(cfg, shared.history, port=int(cfg["dns"].get("port", 53)))
+            shared.dns.start()
 
         shared.sp = sp
         from scheduler import Scheduler

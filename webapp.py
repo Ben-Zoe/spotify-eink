@@ -12,12 +12,38 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from flask import Flask, Response, jsonify, request, send_file, send_from_directory
+from datetime import timedelta
+from urllib.parse import urlparse
+
+from flask import Flask, Response, g, jsonify, redirect, request, send_file, send_from_directory, session
 
 import core
+from users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
 
 log = logging.getLogger(__name__)
 WEB_DIR = Path(__file__).resolve().parent / "web"
+
+# ---------------------------------------------------------------- Zugriffsregeln
+# Alles, was hier nicht steht, braucht mindestens die Rolle "member".
+PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup"}
+PUBLIC_PREFIX = ("/static/", "/demo-cover/")
+GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
+         "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/logout",
+         "/api/auth/password", "/api/auth/logout-all"}
+ADMIN = {"/system", "/dns", "/benutzer", "/api/system", "/api/logs", "/api/system/action"}
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users")
+# Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
+MEMBER_SETTINGS = ("playlists", "releases", "mixes")
+
+
+def required_role(path: str, method: str) -> str | None:
+    if path in PUBLIC or path.startswith(PUBLIC_PREFIX):
+        return None
+    if path in ADMIN or path.startswith(ADMIN_PREFIX) or (path == "/api/settings" and method == "GET"):
+        return "admin"
+    if path in GUEST:
+        return "guest"
+    return "member"
 
 
 def _error_message(e: Exception) -> tuple[str, int]:
@@ -32,9 +58,268 @@ def _error_message(e: Exception) -> tuple[str, int]:
     return msg, status if 400 <= status < 600 else 500
 
 
-def create_app(shared: core.Shared, sp) -> Flask:
+def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     app = Flask(__name__, static_folder=str(WEB_DIR), static_url_path="/static")
-    app.config["MAX_CONTENT_LENGTH"] = 300 * 1024 * 1024   # Spotify-Datenexport kann groß sein
+    app.config.update(
+        MAX_CONTENT_LENGTH=300 * 1024 * 1024,           # Spotify-Datenexport kann groß sein
+        SECRET_KEY=secret_key(),
+        SESSION_COOKIE_NAME="eink_session",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    )
+    users = users or Users()
+    throttle = Throttle()
+
+    # ------------------------------------------------ Anmeldung
+    def current_user() -> dict | None:
+        u = users.get(session.get("uid"))
+        if u and session.get("ver") == u["ver"]:   # Passwort geändert / abgemeldet -> Sitzung ungültig
+            return u
+        return None
+
+    @app.before_request
+    def guard():
+        path, method = request.path.rstrip("/") or "/", request.method
+        # Formulare von fremden Seiten abweisen (Schutz vor CSRF)
+        if method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("Origin")
+            if origin and urlparse(origin).netloc != request.host:
+                return jsonify(error="Anfrage von fremder Seite abgelehnt."), 403
+        need = required_role(path, method)
+        if need is None:
+            return None
+        if users.empty():                           # Erst-Einrichtung: Admin anlegen
+            return (jsonify(error="Noch kein Benutzer angelegt.", setup=True), 401) if path.startswith("/api/") \
+                else redirect("/setup")
+        g.user = current_user()
+        if not g.user:
+            if path.startswith("/api/"):
+                return jsonify(error="Bitte anmelden.", login=True), 401
+            return redirect("/login" + (f"?next={request.full_path.rstrip('?')}" if path != "/" else ""))
+        if ROLES[g.user["role"]] < ROLES[need]:
+            if path.startswith("/api/"):
+                return jsonify(error="Dafür fehlen dir die Rechte."), 403
+            return redirect("/" if g.user["role"] == "guest" else "/konto")
+        return None
+
+    @app.get("/login")
+    def page_login():
+        return redirect("/setup") if users.empty() else send_file(WEB_DIR / "login.html")
+
+    @app.get("/setup")
+    def page_setup():
+        return send_file(WEB_DIR / "login.html") if users.empty() else redirect("/login")
+
+    @app.get("/api/auth/status")
+    def auth_status():
+        u = current_user()
+        return jsonify(setup=users.empty(), user=Users.public(u) if u else None)
+
+    def _login(u: dict, remember: bool) -> None:
+        session.clear()
+        session.permanent = bool(remember)
+        session["uid"], session["ver"] = u["id"], u["ver"]
+
+    @app.post("/api/auth/setup")
+    def auth_setup():
+        if not users.empty():
+            return jsonify(error="Es gibt schon einen Admin. Bitte anmelden."), 409
+        b = request.get_json(silent=True) or {}
+        try:
+            u = users.add(b.get("name", ""), b.get("password", ""), "admin")
+        except UserError as e:
+            return jsonify(error=str(e)), 400
+        _login(users.get(u["id"]), True)
+        log.info("Erster Admin angelegt: %s", u["name"])
+        return jsonify(ok=True, user=u)
+
+    @app.post("/api/auth/login")
+    def auth_login():
+        ip = request.remote_addr or "?"
+        wait = throttle.wait(ip)
+        if wait:
+            return jsonify(error=f"Zu viele Fehlversuche. Bitte in {wait // 60 + 1} Minuten erneut versuchen."), 429
+        b = request.get_json(silent=True) or {}
+        u = users.verify(b.get("name", ""), b.get("password", ""))
+        if not u:
+            throttle.fail(ip)
+            time.sleep(0.5)
+            log.warning("Fehlgeschlagene Anmeldung für „%s“ von %s", str(b.get("name", ""))[:32], ip)
+            return jsonify(error="Name oder Passwort stimmt nicht."), 401
+        throttle.ok(ip)
+        _login(u, b.get("remember", True))
+        return jsonify(ok=True, user=Users.public(u))
+
+    @app.post("/api/auth/logout")
+    def auth_logout():
+        session.clear()
+        return jsonify(ok=True)
+
+    @app.get("/api/auth/me")
+    def auth_me():
+        return jsonify(Users.public(g.user))
+
+    @app.post("/api/auth/password")
+    def auth_password():
+        b = request.get_json(silent=True) or {}
+        if not users.verify(g.user["name"], b.get("old", "")):
+            return jsonify(error="Das bisherige Passwort stimmt nicht."), 400
+        try:
+            users.set_password(g.user["id"], b.get("new", ""))
+        except UserError as e:
+            return jsonify(error=str(e)), 400
+        _login(users.get(g.user["id"]), session.permanent)   # dieses Gerät bleibt angemeldet
+        return jsonify(ok=True)
+
+    @app.post("/api/auth/logout-all")
+    def auth_logout_all():
+        users.logout_everywhere(g.user["id"])
+        _login(users.get(g.user["id"]), session.permanent)
+        return jsonify(ok=True)
+
+    # ------------------------------------------------ Benutzerverwaltung (Admin)
+    @app.get("/api/users")
+    def users_list():
+        return jsonify(items=users.all(), me=g.user["id"], roles=ROLE_LABEL)
+
+    @app.post("/api/users")
+    def users_add():
+        b = request.get_json(silent=True) or {}
+        try:
+            u = users.add(b.get("name", ""), b.get("password", ""), b.get("role", "member"))
+        except UserError as e:
+            return jsonify(error=str(e)), 400
+        log.info("%s hat Benutzer %s angelegt (%s)", g.user["name"], u["name"], u["role"])
+        return jsonify(u)
+
+    @app.post("/api/users/<uid>")
+    def users_change(uid):
+        b = request.get_json(silent=True) or {}
+        try:
+            if "role" in b:
+                users.set_role(uid, b["role"])
+            if b.get("password"):
+                users.set_password(uid, b["password"])
+            if b.get("delete"):
+                users.delete(uid)
+        except UserError as e:
+            return jsonify(error=str(e)), 400
+        return jsonify(ok=True)
+
+    # ------------------------------------------------ DNS (Admin)
+    @app.get("/dns")
+    def page_dns():
+        return send_file(WEB_DIR / "dns.html")
+
+    def need_dns():
+        if not shared.dns:
+            return jsonify(error="DNS braucht den Verlauf ([history] enabled = true)."), 404
+        return None
+
+    @app.get("/api/dns")
+    def dns_get():
+        if (r := need_dns()):
+            return r
+        import dns as dnsmod
+        return jsonify(settings=core.editable_settings(shared.cfg)["dns"], status=shared.dns.status(),
+                       stats=shared.dns.stats(),
+                       upstreams=[{"key": k, "name": v[0], "hint": v[1], "ips": v[2]} for k, v in dnsmod.UPSTREAMS.items()],
+                       blocklists=[{"key": k, "name": v[0], "hint": v[1]} for k, v in dnsmod.BLOCKLISTS.items()])
+
+    @app.post("/api/dns/settings")
+    def dns_settings():
+        if (r := need_dns()):
+            return r
+        import dns as dnsmod
+        b = request.get_json(silent=True) or {}
+        if "hosts" in b:
+            hosts = []
+            for hst in b["hosts"][:100]:
+                n, ip = str(hst.get("name", "")).strip().lower(), str(hst.get("ip", "")).strip()
+                if not dnsmod.LABEL_RE.match(n):
+                    return jsonify(error=f"„{n}“ ist kein gültiger Name (z. B. nas.home)."), 400
+                try:
+                    import ipaddress
+                    ipaddress.ip_address(ip)
+                except ValueError:
+                    return jsonify(error=f"„{ip}“ ist keine gültige IP-Adresse."), 400
+                hosts.append({"name": n, "ip": ip})
+            b["hosts"] = hosts
+        if "pi_name" in b and b["pi_name"] and not dnsmod.LABEL_RE.match(b["pi_name"].strip().lower()):
+            return jsonify(error="Der Name für den Pi braucht einen Punkt, z. B. spotify.home."), 400
+        for key in ("allow",):
+            if key in b:
+                bad = [d for d in b[key] if d.strip() and not dnsmod.DOMAIN_RE.match(d.strip().lower())]
+                if bad:
+                    return jsonify(error=f"Keine gültige Domain: {bad[0]}"), 400
+        if "custom_lists" in b:
+            bad = [u for u in b["custom_lists"] if u.strip() and not u.strip().startswith("https://")]
+            if bad:
+                return jsonify(error="Eigene Listen müssen mit https:// beginnen."), 400
+        lists_before = (list(shared.cfg["dns"]["lists"]), list(shared.cfg["dns"]["custom_lists"]))
+        new = core.apply_settings(shared.cfg, {"dns": b})
+        if new.get("errors"):
+            return jsonify(error=", ".join(new["errors"])), 400
+        lists_changed = lists_before != (shared.cfg["dns"]["lists"], shared.cfg["dns"]["custom_lists"])
+        need_lists = shared.cfg["dns"]["blocking"] and (lists_changed or not (shared.history.get("dns_lists") or {}).get("_total"))
+        if need_lists:                       # Listen laden dauert – im Hintergrund
+            def job():
+                shared.dns.update_lists()
+                shared.dns.apply()
+            threading.Thread(target=job, daemon=True).start()
+            return jsonify(ok=True, background=True)
+        res = shared.dns.apply()
+        if not res.get("ok"):
+            return jsonify(error=res.get("error") or "Übernehmen fehlgeschlagen"), 500
+        return jsonify(ok=True)
+
+    @app.post("/api/dns/lists")
+    def dns_lists():
+        if (r := need_dns()):
+            return r
+        def job():
+            shared.dns.update_lists()
+            shared.dns.apply()
+        threading.Thread(target=job, daemon=True).start()
+        return jsonify(ok=True)
+
+    @app.post("/api/dns/pause")
+    def dns_pause():
+        if (r := need_dns()):
+            return r
+        minutes = max(0, min(240, int((request.get_json(silent=True) or {}).get("minutes", 10))))
+        res = shared.dns.pause(minutes)
+        return jsonify(res), (200 if res.get("ok") else 500)
+
+    @app.post("/api/dns/check")
+    def dns_check():
+        if (r := need_dns()):
+            return r
+        return jsonify(shared.dns.check())
+
+    @app.post("/api/dns/allow")
+    def dns_allow():
+        if (r := need_dns()):
+            return r
+        import dns as dnsmod
+        d = str((request.get_json(silent=True) or {}).get("domain", "")).strip().lower()
+        if not dnsmod.DOMAIN_RE.match(d):
+            return jsonify(error="Keine gültige Domain."), 400
+        allow = list(shared.cfg["dns"]["allow"])
+        if d not in allow:
+            allow.append(d)
+        core.apply_settings(shared.cfg, {"dns": {"allow": allow}})
+        res = shared.dns.apply()
+        return jsonify(res), (200 if res.get("ok") else 500)
+
+    @app.get("/konto")
+    def page_account():
+        return send_file(WEB_DIR / "konto.html")
+
+    @app.get("/benutzer")
+    def page_users():
+        return send_file(WEB_DIR / "benutzer.html")
 
     @app.get("/")
     def index():
@@ -145,8 +430,14 @@ def create_app(shared: core.Shared, sp) -> Flask:
 
     @app.post("/api/settings")
     def set_settings():
-        new = core.apply_settings(shared.cfg, request.get_json(silent=True) or {})
+        body = request.get_json(silent=True) or {}
+        if g.user["role"] != "admin":           # Mitglieder: nur Musik- und Neu-Einstellungen
+            if set(body) - set(MEMBER_SETTINGS):
+                return jsonify(error="Diese Einstellungen darf nur ein Admin ändern."), 403
+        new = core.apply_settings(shared.cfg, body)
         shared.poke(redraw=True)
+        if g.user["role"] != "admin":
+            new = {k: v for k, v in new.items() if k in MEMBER_SETTINGS or k == "errors"}
         return jsonify(new)
 
     # ------------------------------------------------ Verlauf & Statistik
@@ -388,7 +679,7 @@ def create_app(shared: core.Shared, sp) -> Flask:
         sch = shared.scheduler
         return jsonify(
             system=sysinfo.collect(core.APP_DIR),
-            app=dict(started=shared.started, mode=shared.mode, refreshes=shared.refreshes, image_time=shared.image_time,
+            app=dict(version=core.version(), started=shared.started, mode=shared.mode, refreshes=shared.refreshes, image_time=shared.image_time,
                      last_ok=shared.last_ok, error=shared.error, webapp_url=core.webapp_url(shared.cfg),
                      night=core.is_night(shared.cfg), weekly=core.is_weekly_time(shared.cfg)),
             db=db, temps=list(sch.temps) if sch else [],

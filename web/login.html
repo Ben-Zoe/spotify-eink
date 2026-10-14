@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Anmelden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+body { padding-bottom: 32px; }
+.auth { max-width: 380px; margin: 0 auto; padding-top: clamp(32px, 12vh, 120px); }
+.mark { display: flex; align-items: center; gap: 12px; margin-bottom: 34px; }
+.mark .frame { width: 54px; height: 42px; background: var(--bezel); border-radius: 5px; padding: 5px 5px 9px; flex: none; }
+.mark .frame span { display: block; height: 100%; background: #F4F4F0; border-radius: 1px; position: relative; }
+.mark .frame span::after { content: ""; position: absolute; left: 4px; right: 12px; top: 5px; height: 4px; background: #000; box-shadow: 0 7px 0 -1px #000, 0 13px 0 -1px #000; }
+.mark b { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+h1 { font-size: clamp(32px, 9vw, 42px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; margin: 0 0 8px; }
+.auth p.lede { margin-bottom: 26px; }
+label.f { display: block; font-weight: 700; margin: 16px 0 6px; }
+label.f small { font-weight: 400; color: var(--ink-soft); margin-left: 6px; }
+.auth input[type=text], .auth input[type=password] {
+  width: 100%; padding: 13px 12px; font-size: 18px; border: 2px solid var(--ink); background: transparent; border-radius: 0; color: var(--ink);
+}
+.check { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; font-size: 16px; }
+.check input { width: 20px; height: 20px; accent-color: var(--ink); }
+.auth .btn { width: 100%; margin-top: 24px; padding: 14px; font-size: 18px; }
+.err { color: var(--red); font-weight: 700; margin: 14px 0 0; min-height: 1.4em; }
+.foot { margin-top: 28px; font-size: 14px; color: var(--ink-soft); }
+.foot code { font-size: 13px; }
+</style>
+</head>
+<body>
+<main class="auth">
+  <div class="mark" aria-hidden="true"><span class="frame"><span></span></span><b>Spotify Display</b></div>
+  <h1 id="title">Anmelden</h1>
+  <p class="lede" id="lede">Melde dich an, um das Display zu steuern.</p>
+  <form id="f" novalidate>
+    <label class="f" for="name">Name</label>
+    <input id="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label class="f" for="pw">Passwort <small id="pwHint"></small></label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <div id="repeatBox" hidden>
+      <label class="f" for="pw2">Passwort wiederholen</label>
+      <input id="pw2" type="password" autocomplete="new-password">
+    </div>
+    <label class="check" id="rememberBox"><input type="checkbox" id="remember" checked> Auf diesem Gerät angemeldet bleiben</label>
+    <button class="btn" type="submit" id="go">Anmelden</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+  <p class="foot" id="foot">Passwort vergessen? Auf dem Pi per SSH: <code>.venv/bin/python users.py passwd NAME</code></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const next = (() => { const n = params.get("next") || "/"; return n.startsWith("/") && !n.startsWith("//") ? n : "/"; })();
+let setup = location.pathname.startsWith("/setup");
+
+function mode() {
+  if (!setup) return;
+  $("title").textContent = "Willkommen";
+  $("lede").textContent = "Lege das Admin-Konto an. Damit verwaltest du später alle weiteren Benutzer.";
+  $("pwHint").textContent = "mindestens 8 Zeichen";
+  $("pw").autocomplete = "new-password";
+  $("repeatBox").hidden = false;
+  $("rememberBox").hidden = true;
+  $("go").textContent = "Admin anlegen";
+  $("foot").hidden = true;
+  document.title = "Einrichten";
+}
+
+fetch("/api/auth/status").then(r => r.json()).then(s => {
+  if (s.user) { location.replace(next); return; }
+  if (s.setup !== setup) { location.replace(s.setup ? "/setup" : "/login"); return; }
+  mode();
+}).catch(() => mode());
+
+$("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const err = $("err"); err.textContent = "";
+  const name = $("name").value.trim(), password = $("pw").value;
+  if (!name || !password) { err.textContent = "Bitte Name und Passwort eingeben."; return; }
+  if (setup && password !== $("pw2").value) { err.textContent = "Die Passwörter stimmen nicht überein."; return; }
+  $("go").disabled = true;
+  try {
+    const r = await fetch(setup ? "/api/auth/setup" : "/api/auth/login", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name, password, remember: $("remember").checked})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
+    location.replace(setup ? "/" : next);
+  } catch (ex) {
+    err.textContent = ex.message; $("go").disabled = false;
+    if (!setup) { $("pw").value = ""; $("pw").focus(); }
+  }
+};
+</script>
+</body>
+</html>

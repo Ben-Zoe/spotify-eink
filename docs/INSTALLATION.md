@@ -197,6 +197,8 @@ Spiel jetzt irgendwo Musik auf deinem Spotify-Konto ab. Nach spätestens 15 Seku
 
 **Webapp:** am Handy `http://eink.local:8080` öffnen (oder den QR-Code auf dem Sleep-Bildschirm scannen) und über „Zum Startbildschirm hinzufügen“ wie eine App ablegen.
 
+**Erstes Öffnen:** Die Webapp fragt nach einem Namen und Passwort für das **Admin-Konto**. Lege es gleich an, bevor jemand anderes im WLAN die Seite öffnet. Weitere Personen fügst du unter **System → Benutzer** als „Mitglied“ oder „Gast“ hinzu.
+
 ---
 
 ## 9. Optional: Pi als Spotify-Lautsprecher
@@ -225,6 +227,10 @@ Funktioniert mit Synology, QNAP, Fritz!Box-NAS und Windows-Freigaben (SMB 2/3). 
 
 ---
 
+## 10b. Optional: Pi als DNS-Server fürs Heimnetz
+
+In der Webapp unter **System → DNS** einschalten, Werbeblocker-Liste wählen, speichern. Danach den Pi im Router als DNS-Server eintragen. Die Seite zeigt die genauen Schritte für die Fritz!Box (Variante A: ausfallsicher, Variante B: Statistik pro Gerät). Voraussetzung: Der Pi hat im Router eine feste IP-Adresse (siehe Tipp in Abschnitt 3).
+
 ## 11. Updates einspielen
 
 ```bash
@@ -232,7 +238,13 @@ cd ~/spotify-eink
 ./update.sh
 ```
 
-Holt die neueste Version aus dem Repository, aktualisiert Python-Pakete und startet das Display neu. Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben erhalten, weil sie nicht im Repository liegen.
+Holt die neueste Version aus dem Repository, aktualisiert Python-Pakete, Dienst und DNS-Hilfsprogramm und startet das Display neu.
+
+**Eine bestimmte Version** (z. B. die Beta) statt der neuesten:
+
+```bash
+git fetch --tags && git checkout v1.0.0-beta.1 && ./install.sh --system && sudo systemctl restart spotify-eink
+``` Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben erhalten, weil sie nicht im Repository liegen.
 
 ---
 
@@ -248,5 +260,7 @@ Holt die neueste Version aus dem Repository, aktualisiert Python-Pakete und star
 | „403“ oder „user may not be registered“ | Das Konto, mit dem du dich anmeldest, muss der App-Besitzer sein oder unter **User Management** stehen; Premium nötig |
 | Webapp meldet „Fehlende Berechtigung“ | `rm .spotify_cache` und `auth.py` erneut ausführen |
 | Pi startet neu oder hängt | Netzteil prüfen, System-Seite zeigt Unterspannung an |
+| Admin-Passwort vergessen | `.venv/bin/python users.py passwd NAME` |
+| Nach DNS-Umstellung kein Internet | Im Router zurück auf automatische DNS-Server stellen, dann auf der DNS-Seite die Prüfungen ansehen |
 
 Weitere Hilfe: Protokoll mit `journalctl -u spotify-eink -n 100` ansehen oder in der Webapp unter **System → Protokoll**.

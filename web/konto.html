@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Konto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.narrow { max-width: 560px; }
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
+label.f { display: block; font-weight: 700; margin: 14px 0 6px; }
+.narrow input[type=password] { width: 100%; max-width: 360px; padding: 11px 10px; font-size: 17px; border: 2px solid var(--ink); background: transparent; border-radius: 0; color: var(--ink); }
+.msg { margin-top: 10px; font-weight: 700; min-height: 1.4em; }
+.msg.err { color: var(--red); }
+.who { font-size: 20px; margin: 4px 0 0; }
+.who b { font-weight: 800; }
+.badge { display: inline-block; font-size: 13px; font-weight: 800; padding: 2px 8px; border: 1.5px solid currentColor; margin-left: 8px; vertical-align: 2px; }
+.rights { margin: 10px 0 0; padding-left: 1.2em; color: var(--ink-soft); font-size: 15px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap narrow">
+  <h1 class="page-title">Konto</h1>
+  <div id="sysnav"></div>
+  <p class="who" id="who">…</p>
+  <ul class="rights" id="rights"></ul>
+
+  <section aria-labelledby="hPw">
+    <h2 id="hPw">Passwort ändern</h2>
+    <form id="pwForm">
+      <label class="f" for="old">Bisheriges Passwort</label>
+      <input id="old" type="password" autocomplete="current-password">
+      <label class="f" for="new">Neues Passwort <small class="muted">mindestens 8 Zeichen</small></label>
+      <input id="new" type="password" autocomplete="new-password">
+      <label class="f" for="new2">Neues Passwort wiederholen</label>
+      <input id="new2" type="password" autocomplete="new-password">
+      <div class="actions"><button class="btn" type="submit">Passwort ändern</button></div>
+      <p class="msg" id="pwMsg" role="status"></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="hOut">
+    <h2 id="hOut">Abmelden</h2>
+    <p class="hint">„Überall abmelden“ hilft, wenn ein Handy verloren ging oder ein Gast nicht mehr steuern soll.</p>
+    <div class="actions">
+      <button class="btn" type="button" id="logout">Abmelden</button>
+      <button class="btn secondary" type="button" id="logoutAll">Auf allen anderen Geräten abmelden</button>
+    </div>
+    <p class="msg" id="outMsg" role="status"></p>
+  </section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const RIGHTS = {
+  admin: ["Alles steuern und ansehen", "System, Backup und DNS verwalten", "Benutzer anlegen und Rechte vergeben"],
+  member: ["Steuern, Musik suchen, Playlists", "Neu, Verlauf, Statistik und Rückblick", "Keine Systemeinstellungen"],
+  guest: ["Jetzt-Seite ansehen und steuern", "Musik suchen und abspielen", "Kein Verlauf, keine Statistik, keine Einstellungen"],
+};
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`); return d;
+}
+window.ME.then(me => {
+  const who = $("who"); who.replaceChildren();
+  const b = document.createElement("b"); b.textContent = me.name;
+  const badge = document.createElement("span"); badge.className = "badge"; badge.textContent = me.role_label;
+  who.append("Angemeldet als ", b, badge);
+  $("rights").replaceChildren(...RIGHTS[me.role].map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+});
+$("pwForm").onsubmit = async (e) => {
+  e.preventDefault(); const m = $("pwMsg");
+  if ($("new").value !== $("new2").value) { m.className = "msg err"; m.textContent = "Die neuen Passwörter stimmen nicht überein."; return; }
+  try { await post("/api/auth/password", {old: $("old").value, new: $("new").value});
+    m.className = "msg"; m.textContent = "Passwort geändert. Andere Geräte müssen sich neu anmelden."; e.target.reset(); }
+  catch (ex) { m.className = "msg err"; m.textContent = ex.message; }
+};
+$("logout").onclick = async () => { await post("/api/auth/logout"); location.replace("/login"); };
+$("logoutAll").onclick = async () => { await post("/api/auth/logout-all"); $("outMsg").textContent = "Alle anderen Geräte sind abgemeldet."; };
+</script>
+</body>
+</html>

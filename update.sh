@@ -10,6 +10,9 @@ git pull --ff-only
 echo "==> Python-Pakete aktualisieren"
 "$APP_DIR/.venv/bin/pip" install --upgrade -q -r requirements.txt
 
+echo "==> Dienst, Rechte und DNS-Helfer aktualisieren"
+./install.sh --system
+
 echo "==> Neu starten"
 sudo systemctl restart spotify-eink
 sleep 3

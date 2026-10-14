@@ -9,6 +9,8 @@ WorkingDirectory=__APP_DIR__
 ExecStart=__APP_DIR__/.venv/bin/python __APP_DIR__/main.py --config __APP_DIR__/config.toml
 Environment=PYTHONUNBUFFERED=1
 Restart=always
+# erlaubt Port 80 (Webapp ohne :8080), ohne als root zu laufen
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 RestartSec=10
 
 [Install]

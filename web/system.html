@@ -54,6 +54,7 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 <script src="/static/nav.js"></script>
 <div class="wrap">
   <h1 class="page-title">System</h1>
+  <div id="sysnav"></div>
   <p class="lede" id="lede">Wird geladen …</p>
   <div class="tiles" id="tiles"></div>
   <div id="power"></div>
@@ -223,6 +224,7 @@ async function loadSystem() {
 
   const f = $("appFacts"); f.replaceChildren();
   const add = (ul, k, v) => { const li = el("li"); li.append(el("span", null, k), el("span", null, v)); ul.append(li); };
+  add(f, "Version", A.version);
   add(f, "Display zeigt", MODE[A.mode] || A.mode);
   add(f, "Zuletzt gezeichnet", ago(A.image_time));
   add(f, "Refreshs seit Start", `${A.refreshes.full} komplett, ${A.refreshes.partial} ohne Flackern`);

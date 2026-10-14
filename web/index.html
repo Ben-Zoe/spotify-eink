@@ -78,7 +78,7 @@
       <ol class="queue" id="queue"><li class="empty" style="display:block">Die Warteschlange ist leer.</li></ol>
     </section>
 
-    <section aria-labelledby="hSettings">
+    <section aria-labelledby="hSettings" id="settingsHint" hidden>
       <h2 id="hSettings">Display</h2>
       <p class="hint">Nachtmodus, Sonntags-Rückblick, Refresh und alle anderen Einstellungen findest du unter <a href="/system#einstellungen">System</a>.</p>
     </section>
@@ -230,6 +230,7 @@ $("redraw").onclick = async () => {
 };
 
 loadState(); loadDevices();
+window.ME.then(me => { $("settingsHint").hidden = me.role !== "admin"; }).catch(() => {});
 setInterval(loadState, 4000);
 setInterval(tick, 1000);
 setInterval(loadDevices, 20000);

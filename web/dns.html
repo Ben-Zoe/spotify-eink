@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>DNS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 34px; }
+.cols { display: grid; gap: 0 56px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+.state { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.state .big { font-size: clamp(30px, 8vw, 44px); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.state .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ink-soft); flex: none; }
+.state.on .dot { background: var(--c-music); }
+.state.paused .dot { background: var(--c-podcast); }
+.addr { margin: 12px 0 0; font-size: 17px; }
+.addr code { font-size: 17px; font-weight: 700; }
+.checks { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; font-size: 15px; }
+.checks li { display: flex; gap: 10px; align-items: baseline; }
+.checks .ok::before { content: "✓"; font-weight: 800; color: var(--c-music); }
+.checks .bad::before { content: "✕"; font-weight: 800; color: var(--red); }
+.checks .ok::before, .checks .bad::before { width: 1em; display: inline-block; }
+.warn { border-left: 4px solid var(--red); padding: 10px 12px; margin-top: 16px; background: color-mix(in srgb, var(--red) 9%, transparent); }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--rule); margin-top: 18px; }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--rule); }
+.tile .v { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.tile .l { font-size: 14px; color: var(--ink-soft); margin-top: 4px; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; margin: 10px 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink-soft); font-size: 12px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart .hit { fill: transparent; }
+
+.rank { list-style: none; padding: 0; margin: 8px 0 0; }
+.rank li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.rank .n { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-size: 15px; }
+.rank .d { overflow-wrap: anywhere; }
+.rank .d small { display: block; color: var(--ink-soft); font-size: 13px; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; font-size: 14px; }
+
+.lists { list-style: none; padding: 0; margin: 8px 0 0; }
+.lists li { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.lists label { display: flex; gap: 12px; align-items: flex-start; }
+.lists input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); flex: none; }
+.lists small { display: block; color: var(--ink-soft); font-size: 14px; }
+textarea, .dnsf input[type=text] { width: 100%; padding: 10px; font: inherit; font-size: 15px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
+textarea { min-height: 90px; resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+label.f { display: block; font-weight: 700; margin: 16px 0 6px; }
+label.f small { font-weight: 400; color: var(--ink-soft); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.msg { margin-top: 10px; font-weight: 700; min-height: 1.4em; }
+.msg.err { color: var(--red); }
+.hosts { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+.hosts td, .hosts th { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); }
+.hosts input { width: 100%; padding: 8px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; font: inherit; font-size: 15px; }
+.up { list-style: none; padding: 0; margin: 8px 0 0; }
+.up li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.up label { display: flex; gap: 12px; align-items: baseline; }
+.up input[type=radio] { accent-color: var(--ink); width: 18px; height: 18px; }
+.up small { color: var(--ink-soft); font-size: 14px; }
+details.guide { margin-top: 10px; }
+details.guide summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+details.guide ol { padding-left: 1.3em; line-height: 1.55; }
+details.guide p { color: var(--ink-soft); }
+.preview { font-size: 15px; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap">
+  <h1 class="page-title">DNS</h1>
+  <div id="sysnav"></div>
+  <p class="lede">Der Pi beantwortet die DNS-Anfragen deines Heimnetzes: mit eigenen Namen, auf Wunsch ohne Werbung und Tracker.</p>
+
+  <div class="state" id="state"><span class="dot" aria-hidden="true"></span><span class="big" id="stateText">…</span>
+    <input class="switch" type="checkbox" id="onoff" aria-label="DNS-Server ein- oder ausschalten"></div>
+  <p class="addr" id="addr"></p>
+  <ul class="checks" id="checks"></ul>
+  <div id="warn"></div>
+
+  <div class="tiles" id="tiles"></div>
+  <section aria-labelledby="hChart" style="border-top:0;margin-top:22px;padding-top:0">
+    <h2 id="hChart">Anfragen der letzten 24 Stunden</h2>
+    <div class="legend"><span><i class="sw" style="background:var(--c-music)"></i>erlaubt</span><span><i class="sw" style="background:var(--c-podcast)"></i>blockiert</span></div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="hBlk"><h2 id="hBlk">Am häufigsten blockiert</h2>
+      <p class="hint">Funktioniert eine App oder Seite nicht, erlaube die Domain hier.</p>
+      <ul class="rank" id="topBlocked"></ul></section>
+    <section aria-labelledby="hCli"><h2 id="hCli">Geräte</h2><ul class="rank" id="topClients"></ul>
+      <h2 style="margin-top:28px">Häufigste Anfragen</h2><ul class="rank" id="topDomains"></ul></section>
+  </div>
+
+  <section aria-labelledby="hBlock">
+    <h2 id="hBlock">Werbeblocker</h2>
+    <div class="row"><label for="blocking">Werbung, Tracking und Schadseiten sperren</label><input class="switch" type="checkbox" id="blocking"></div>
+    <p class="hint" id="listInfo"></p>
+    <ul class="lists" id="lists"></ul>
+    <form class="dnsf" id="blockForm">
+      <label class="f" for="customLists">Eigene Listen <small>eine Adresse pro Zeile, mit https://</small></label>
+      <textarea id="customLists" spellcheck="false"></textarea>
+      <label class="f" for="allow">Immer erlauben <small>eine Domain pro Zeile, gilt auch für Unterdomains</small></label>
+      <textarea id="allow" spellcheck="false"></textarea>
+      <div class="actions">
+        <button class="btn" type="submit">Werbeblocker speichern</button>
+        <button class="btn secondary" type="button" id="updLists">Listen jetzt aktualisieren</button>
+        <button class="btn secondary" type="button" id="pause">10 Minuten pausieren</button>
+      </div>
+      <p class="msg" id="blockMsg" role="status"></p>
+    </form>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="hNames">
+      <h2 id="hNames">Eigene Namen</h2>
+      <form class="dnsf" id="namesForm">
+        <label class="f" for="piName">Name für das Spotify-Display <small>zeigt immer auf die aktuelle Adresse des Pi</small></label>
+        <input id="piName" type="text" autocomplete="off" spellcheck="false" placeholder="spotify.home">
+        <p class="hint" id="piUrl" style="margin-top:6px"></p>
+        <label class="f">Weitere Geräte <small>z. B. nas.home → 192.168.178.20</small></label>
+        <table class="hosts"><thead><tr><th>Name</th><th>IP-Adresse</th><th><span class="sr">Entfernen</span></th></tr></thead><tbody id="hosts"></tbody></table>
+        <div class="actions"><button class="btn secondary small" type="button" id="addHost">Gerät hinzufügen</button><button class="btn" type="submit">Namen speichern</button></div>
+        <p class="msg" id="namesMsg" role="status"></p>
+      </form>
+    </section>
+    <section aria-labelledby="hUp">
+      <h2 id="hUp">Weiterleitung ins Internet</h2>
+      <p class="hint">Alles, was der Pi nicht selbst beantwortet, fragt er hier nach.</p>
+      <form class="dnsf" id="upForm">
+        <ul class="up" id="ups"></ul>
+        <input id="customUp" type="text" placeholder="z. B. 9.9.9.9, 149.112.112.112" aria-label="Eigene DNS-Server" style="margin-top:8px" hidden>
+        <div class="row" style="margin-top:8px"><label for="fwd">Namen aus dem Heimnetz über den Router auflösen<small>z. B. nas.fritz.box und Gerätenamen in der Statistik</small></label><input class="switch" type="checkbox" id="fwd"></div>
+        <div class="actions"><button class="btn" type="submit">Speichern</button></div>
+        <p class="msg" id="upMsg" role="status"></p>
+      </form>
+    </section>
+  </div>
+
+  <section aria-labelledby="hGuide">
+    <h2 id="hGuide">Im Router eintragen</h2>
+    <p class="hint">Erst wenn der Router den Pi als DNS-Server weitergibt, nutzen ihn alle Geräte. Wähle eine der beiden Varianten.</p>
+    <details class="guide" open><summary>Variante A: ausfallsicher (empfohlen)</summary>
+      <p>Der Router fragt den Pi. Ist der Pi aus, nimmt der Router automatisch den zweiten Server, das Internet funktioniert weiter. In der Statistik erscheint dann nur der Router als Gerät.</p>
+      <ol><li>Fritz!Box: <b>Internet → Zugangsdaten → DNS-Server</b></li>
+        <li>„Andere DNSv4-Server verwenden“ wählen</li>
+        <li>Bevorzugt: <b class="piip">die Adresse des Pi</b>, Alternativ: <b>9.9.9.9</b></li>
+        <li>Übernehmen. Andere Router: die DNS-Server im Bereich „Internet“ oder „WAN“ eintragen.</li></ol></details>
+    <details class="guide"><summary>Variante B: Statistik pro Gerät</summary>
+      <p>Der Router verteilt den Pi direkt an alle Geräte. Die Statistik zeigt jedes Gerät einzeln. Ist der Pi aus, haben die Geräte kein Internet, bis er wieder läuft.</p>
+      <ol><li>Fritz!Box: <b>Heimnetz → Netzwerk → Netzwerkeinstellungen → IPv4-Einstellungen</b></li>
+        <li>„Lokaler DNS-Server“: <b class="piip">die Adresse des Pi</b></li>
+        <li>Unter <b>IPv6-Einstellungen</b> „DNSv6-Server auch über Router Advertisement bekanntgeben“ ausschalten, sonst umgehen Geräte den Pi über IPv6.</li>
+        <li>Geräte einmal neu mit dem WLAN verbinden.</li></ol></details>
+    <p class="hint" style="margin-top:12px">Wichtig für beide Varianten: Der Pi braucht im Router eine <b>feste IP-Adresse</b> („Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“).</p>
+  </section>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const SVG = "http://www.w3.org/2000/svg";
+const sv = (t, a) => { const e = document.createElementNS(SVG, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const nf = new Intl.NumberFormat("de-DE");
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2500); }
+function msg(id, t, err) { $(id).className = "msg" + (err ? " err" : ""); $(id).textContent = t; }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`); return d;
+}
+let D = null;
+
+async function load() { D = await api("/api/dns"); render(); }
+async function save(patch, msgId) {
+  try { const r = await api("/api/dns/settings", patch);
+    msg(msgId, r.background ? "Gespeichert. Die Listen werden geladen, das dauert eine Minute." : "Gespeichert und übernommen.");
+    setTimeout(load, r.background ? 4000 : 600); runCheck(); }
+  catch (e) { msg(msgId, e.message, true); }
+}
+
+function render() {
+  const S = D.status, set = D.settings, st = D.stats;
+  const paused = S.pause_until > Date.now() / 1000;
+  const on = set.enabled && S.running;
+  $("state").className = "state" + (on ? (paused ? " paused" : " on") : "");
+  $("stateText").textContent = !S.available ? "Vorschau" : on ? (paused ? "Läuft, Blocker pausiert" : "Läuft") : set.enabled ? "Startet nicht" : "Aus";
+  $("onoff").checked = set.enabled; $("onoff").disabled = !S.available;
+  const ip = S.net.ip || "?";
+  document.querySelectorAll(".piip").forEach(b => b.textContent = ip);
+  const addr = $("addr"); addr.replaceChildren(document.createTextNode("Adresse des DNS-Servers: "), el("code", null, ip));
+  const w = $("warn"); w.replaceChildren();
+  if (!S.available) w.append(Object.assign(el("div", "warn preview"), {textContent: "Das DNS-Hilfsprogramm ist nicht installiert. Auf dem Pi einmal ./install.sh ausführen, dann lässt sich der DNS-Server hier einschalten."}));
+  else if (S.last_apply && !S.last_apply.ok) w.append(Object.assign(el("div", "warn"), {textContent: "Letzte Änderung fehlgeschlagen: " + S.last_apply.error}));
+
+  const tiles = [[nf.format(st.queries), "Anfragen in 24 Std"], [`${nf.format(st.blocked)}`, `blockiert (${Math.round(st.share * 100)} %)`],
+                 [nf.format(st.clients), "Geräte"], [S.lists._total ? nf.format(S.lists._total.count) : "–", "Domains auf der Sperrliste"]];
+  $("tiles").replaceChildren(...tiles.map(([v, l]) => { const t = el("div", "tile"); t.append(el("div", "v", v), el("div", "l", l)); return t; }));
+  renderChart(st.hours);
+
+  const rank = (ul, rows, extra) => { ul.replaceChildren(); if (!rows.length) ul.append(el("li", "muted", "Noch keine Daten."));
+    rows.forEach(r => { const li = el("li"); const d = el("span", "d"); d.append(document.createTextNode(r.label)); if (r.sub) d.append(el("small", null, r.sub));
+      li.append(d, el("span", "n", nf.format(r.n))); li.append(extra ? extra(r) : el("span")); ul.append(li); }); };
+  rank($("topBlocked"), st.top_blocked.map(x => ({label: x.name, n: x.n, name: x.name})), (r) => {
+    const b = el("button", "link", "Erlauben"); b.type = "button";
+    b.onclick = async () => { b.disabled = true; try { await api("/api/dns/allow", {domain: r.name}); toast(`${r.name} ist jetzt erlaubt`); load(); } catch (e) { toast(e.message); b.disabled = false; } };
+    return b; });
+  rank($("topClients"), st.top_clients.map(x => ({label: x.name || x.ip, sub: x.name ? x.ip : "", n: x.n})));
+  if (st.top_clients.length === 1 && S.net.router && st.top_clients[0].ip === S.net.router)
+    $("topClients").append(el("li", "muted", "Nur der Router fragt: Variante A ist eingerichtet. Für Werte pro Gerät siehe Variante B unten."));
+  rank($("topDomains"), st.top_domains.map(x => ({label: x.name, n: x.n})));
+
+  $("blocking").checked = set.blocking;
+  const lists = $("lists"); lists.replaceChildren();
+  for (const v of D.blocklists) { const k = v.key;
+    const li = el("li"), lab = el("label"), cb = el("input"); cb.type = "checkbox"; cb.value = k; cb.checked = set.lists.includes(k);
+    const meta = S.lists[k]; const t = el("span"); t.append(el("b", null, v.name));
+    t.append(el("small", null, v.hint + (meta && meta.count ? `, ${nf.format(meta.count)} Domains` : "") + (meta && meta.error ? `, Fehler: ${meta.error}` : "")));
+    lab.append(cb, t); li.append(lab); lists.append(li);
+  }
+  const tot = S.lists._total;
+  $("listInfo").textContent = paused ? `Pausiert bis ${new Date(S.pause_until * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})} Uhr.`
+    : tot ? `${nf.format(tot.count)} Domains gesperrt, Listen aktualisiert am ${new Date(tot.time * 1000).toLocaleDateString("de-DE", {day: "numeric", month: "long"})}. Aktualisierung jede Woche automatisch.`
+    : "Die Listen werden beim ersten Speichern geladen.";
+  $("pause").textContent = paused ? "Pause beenden" : "10 Minuten pausieren";
+  $("customLists").value = set.custom_lists.join("\n"); $("allow").value = set.allow.join("\n");
+
+  $("piName").value = set.pi_name;
+  const port = location.port && location.port !== "80" ? ":" + location.port : "";
+  $("piUrl").textContent = set.pi_name ? `Webapp dann unter http://${set.pi_name}${port} (beim ersten Mal mit http:// eintippen).` : "";
+  const tb = $("hosts"); tb.replaceChildren(); set.hosts.forEach(h => tb.append(hostRow(h.name, h.ip)));
+  const ups = $("ups"); ups.replaceChildren();
+  for (const v of D.upstreams) { const k = v.key;
+    const li = el("li"), lab = el("label"), r = el("input"); r.type = "radio"; r.name = "up"; r.value = k; r.checked = set.upstream === k;
+    r.onchange = () => { $("customUp").hidden = k !== "custom"; };
+    const t = el("span"); t.append(el("b", null, v.name), el("small", null, ` ${v.hint}${v.ips.length ? ", " + v.ips.join(", ") : ""}`)); lab.append(r, t); li.append(lab); ups.append(li);
+  }
+  $("customUp").hidden = set.upstream !== "custom"; $("customUp").value = set.custom_upstream; $("fwd").checked = set.forward_local;
+}
+function hostRow(name = "", ip = "") {
+  const tr = el("tr"); const a = el("input"), b = el("input"); a.value = name; b.value = ip; a.placeholder = "nas.home"; b.placeholder = "192.168.178.20";
+  a.setAttribute("aria-label", "Name"); b.setAttribute("aria-label", "IP-Adresse"); a.spellcheck = false;
+  const rm = el("button", "link", "Entfernen"); rm.type = "button"; rm.onclick = () => tr.remove();
+  const td = (x) => { const c = el("td"); c.append(x); return c; }; tr.append(td(a), td(b), td(rm)); return tr;
+}
+
+function renderChart(H) {
+  const box = $("chart"); box.replaceChildren();
+  const W = Math.max(300, box.clientWidth), Hh = 190, pl = 44, pb = 24, pt = 12, pw = W - pl - 4, ph = Hh - pt - pb;
+  const max = Math.max(10, ...H.map(h => h.q));
+  const step = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find(s => max / s <= 4) || 20000;
+  const top = Math.ceil(max / step) * step, y = (v) => pt + ph - v / top * ph;
+  const s = sv("svg", {viewBox: `0 0 ${W} ${Hh}`, height: Hh, role: "img", "aria-label": "Anfragen pro Stunde, erlaubt und blockiert"});
+  for (let v = 0; v <= top; v += step) { s.append(sv("line", {x1: pl, x2: W, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}));
+    const t = sv("text", {x: pl - 6, y: y(v) + 4, "text-anchor": "end"}); t.textContent = nf.format(v); s.append(t); }
+  const slot = pw / H.length, bw = Math.max(2, Math.min(18, slot - 2));
+  const col = (x, y0, y1, r) => { const hg = y0 - y1; r = Math.min(r, bw / 2, hg); return `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 + r}V${y0}Z`; };
+  const tip = $("tip");
+  H.forEach((h, i) => {
+    const x = pl + i * slot + (slot - bw) / 2, ok = h.q - h.b, base = y(0), yo = y(ok), yb = y(h.q);
+    if (ok > 0) s.append(sv("path", {d: col(x, base, yo, h.b ? 0 : 4), fill: css("--c-music")}));
+    if (h.b > 0 && (ok > 0 ? yo - 2 : base) - yb > 0.5) s.append(sv("path", {d: col(x, ok > 0 ? yo - 2 : base, yb, 4), fill: css("--c-podcast")}));
+    const lbl = new Date(h.hour * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+    const hit = sv("rect", {class: "hit", x: pl + i * slot, y: pt, width: slot, height: ph, tabindex: 0, "aria-label": `${lbl}: ${h.q} Anfragen, ${h.b} blockiert`});
+    const show = (ev) => { tip.replaceChildren(el("div", null, `${lbl} Uhr`));
+      const row = (c, v, l) => { const d = el("div"); const k = el("span", "key"); k.style.background = c; d.append(k, el("b", null, nf.format(v)), document.createTextNode(" " + l)); tip.append(d); };
+      row(css("--c-music"), ok, "erlaubt"); row(css("--c-podcast"), h.b, "blockiert");
+      tip.classList.add("show"); const r = hit.getBoundingClientRect(); const cx = ev && ev.clientX ? ev.clientX : r.left + r.width / 2;
+      tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, Math.max(8, cx - tip.offsetWidth / 2)) + "px"; tip.style.top = (r.top - tip.offsetHeight + 10) + "px"; };
+    hit.addEventListener("pointermove", show); hit.addEventListener("focus", () => show()); hit.addEventListener("pointerleave", () => tip.classList.remove("show")); hit.addEventListener("blur", () => tip.classList.remove("show"));
+    s.append(hit);
+    if (i % 6 === 0) { const t = sv("text", {x: pl + i * slot + slot / 2, y: Hh - 6, "text-anchor": "middle"}); t.textContent = lbl; s.append(t); }
+  });
+  s.append(sv("line", {x1: pl, x2: W, y1: y(0), y2: y(0), stroke: css("--ink-soft"), "stroke-width": 1}));
+  box.append(s);
+}
+
+async function runCheck() {
+  const ul = $("checks"); ul.replaceChildren();
+  if (!D || !D.settings.enabled) return;
+  try {
+    const c = await api("/api/dns/check", {});
+    const add = (ok, t) => { const li = el("li", ok ? "ok" : "bad", t); ul.append(li); };
+    if (c.local) add(c.local.ok && c.local.ip, c.local.ip ? `${D.settings.pi_name} zeigt auf ${c.local.ip}` : `${D.settings.pi_name} wird nicht aufgelöst`);
+    add(c.internet.ok && c.internet.rcode === "OK", c.internet.rcode === "OK" ? `Internet-Namen werden aufgelöst (${c.internet.ms} ms)` : `Internet-Namen: ${c.internet.error || c.internet.rcode}`);
+    if (c.block) add(c.block.rcode === "NXDOMAIN", c.block.rcode === "NXDOMAIN" ? `Werbeblocker aktiv (${c.block.domain} gesperrt)` : `Werbeblocker greift nicht bei ${c.block.domain}`);
+  } catch (e) { /* Prüfung ist optional */ }
+}
+
+$("onoff").onchange = (e) => save({enabled: e.target.checked}, "blockMsg");
+$("blocking").onchange = (e) => save({blocking: e.target.checked}, "blockMsg");
+$("blockForm").onsubmit = (e) => { e.preventDefault();
+  save({blocking: $("blocking").checked, lists: [...document.querySelectorAll("#lists input:checked")].map(x => x.value),
+        custom_lists: $("customLists").value.split("\n").map(x => x.trim()).filter(Boolean),
+        allow: $("allow").value.split("\n").map(x => x.trim().toLowerCase()).filter(Boolean)}, "blockMsg"); };
+$("updLists").onclick = async () => { try { await api("/api/dns/lists", {}); msg("blockMsg", "Listen werden geladen, das dauert eine Minute."); setTimeout(load, 5000); } catch (e) { msg("blockMsg", e.message, true); } };
+$("pause").onclick = async () => { const paused = D.status.pause_until > Date.now() / 1000;
+  try { await api("/api/dns/pause", {minutes: paused ? 0 : 10}); toast(paused ? "Werbeblocker wieder aktiv" : "Werbeblocker für 10 Minuten pausiert"); load(); } catch (e) { msg("blockMsg", e.message, true); } };
+$("addHost").onclick = () => { const tr = hostRow(); $("hosts").append(tr); tr.querySelector("input").focus(); };
+$("namesForm").onsubmit = (e) => { e.preventDefault();
+  const hosts = [...$("hosts").querySelectorAll("tr")].map(tr => { const [a, b] = tr.querySelectorAll("input"); return {name: a.value.trim(), ip: b.value.trim()}; }).filter(h => h.name || h.ip);
+  save({pi_name: $("piName").value.trim().toLowerCase(), hosts}, "namesMsg"); };
+$("upForm").onsubmit = (e) => { e.preventDefault();
+  save({upstream: document.querySelector("#ups input:checked").value, custom_upstream: $("customUp").value.trim(), forward_local: $("fwd").checked}, "upMsg"); };
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => D && renderChart(D.stats.hours), 150); });
+load().then(runCheck).catch(e => { $("stateText").textContent = e.message; });
+setInterval(() => load().catch(() => {}), 60000);
+</script>
+</body>
+</html>
