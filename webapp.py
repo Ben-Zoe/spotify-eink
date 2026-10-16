@@ -374,6 +374,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/api/state")
     def state():
+        shared.web_seen = time.time()       # Display-Schleife fragt Spotify dann öfter ab
         pb = shared.playback
         data = None
         if pb:
@@ -385,6 +386,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             data["queue"] = [asdict(q) for q in shared.queue]
         return jsonify(mode=shared.mode, playback=data, error=shared.error,
                        display_error=getattr(shared.display, "error", ""),
+                       limited_until=shared.limited_until,
                        image_time=shared.image_time, server_time=time.time())
 
     @app.post("/api/control")
@@ -693,6 +695,9 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             db=db, temps=list(sch.temps) if sch else [],
             backup=dict(**(shared.backup.status() if shared.backup else {}), next=sch.next_backup() if sch else None),
             playlists_last_day=h.get("playlists_last_day") if h is not None else None,
+            spotify=dict(**(sp.usage.snapshot() if hasattr(sp, "usage") else {}),
+                         limited_until=shared.limited_until,
+                         background_per_hour=shared.cfg["spotify"].get("background_per_hour")),
         )
 
     @app.get("/api/logs")

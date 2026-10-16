@@ -6,6 +6,9 @@ client_id = ""
 client_secret = ""
 # Muss EXAKT so auch im Spotify-Dashboard als Redirect URI eingetragen sein
 redirect_uri = "http://127.0.0.1:8888/callback"
+# Spotify erlaubt neuen Apps nur ein Tageskontingent an Anfragen. Ist es aufgebraucht,
+# sperrt Spotify bis zu 24 Stunden. Hintergrund-Aufgaben (Neuheiten, Genres) sind darum gedrosselt:
+background_per_hour = 20
 
 [display]
 # epd4in2_V2  = 4.2" schwarz/weiß, Version 2 (Aufkleber "V2" auf der Rückseite) – kann Teil-Refresh
@@ -18,7 +21,8 @@ full_refresh_every = 10    # nach so vielen Teil-Updates einmal komplett neu (ge
 
 [behaviour]
 refresh_seconds = 60       # Fortschrittsbalken jede Minute neu zeichnen
-poll_seconds = 15          # so oft wird Spotify gefragt (Songwechsel erscheint fast sofort)
+poll_seconds = 30          # beim Abspielen so oft Spotify fragen (zum Songende wird zusätzlich gefragt)
+idle_poll_seconds = 120    # im Sleep-/Nachtmodus seltener fragen (bei offener Webapp alle 10 s)
 sleep_after_minutes = 5    # danach "Sleep – Warte auf Musik"
 queue_length = 3           # Anzahl "Als Nächstes"
 show_cover = true          # Albumcover gerastert anzeigen

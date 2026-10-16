@@ -3,6 +3,12 @@
 ## Unveröffentlicht
 
 ### Behoben
+- **Spotify-Limit:** Spotify gibt neuen Apps nur ein Tageskontingent. Beim ersten Start war es nach gut einer halben Stunde aufgebraucht (Neuheiten- und Genre-Suche fragten alle 3–4 Sekunden), danach hing die App bis zu 24 Stunden, weil spotipy das „Retry-After“ abwartete. Jetzt:
+  - 429 wird nie automatisch abgewartet; die App merkt sich die Sperre, fragt bis dahin gar nicht und zeigt „Spotify-Pause – weiter um …“ auf Display und Webapp
+  - Hintergrundaufgaben teilen sich ein Budget (Standard 20 Anfragen pro Stunde, `background_per_hour`)
+  - Abfrage beim Abspielen alle 30 s plus genau zum Songende, im Leerlauf alle 2 Minuten, nachts alle 5 Minuten, bei offener Webapp alle 10 s
+  - Warteschlange nur bei Songwechsel, Künstler-Neuheiten einmal pro Woche, Podcasts zweimal täglich, Genres zuerst über MusicBrainz
+  - System-Seite zeigt die Spotify-Anfragen des Tages
 - Webapp blieb stehen (Fortschritt „unter 1 Min“, Regler sprang zurück), wenn das Display nicht reagierte: Das Display zeichnet jetzt in einem eigenen Thread, wartet höchstens 30 s auf die BUSY-Leitung und meldet den Fehler in der Webapp
 - Suche, Neuheiten und Podcast-Folgen scheiterten mit „Fehlende Berechtigung“ (market=from_token entfernt)
 - Fehlermeldungen von Spotify werden im Klartext angezeigt und protokolliert

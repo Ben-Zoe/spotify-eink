@@ -43,9 +43,11 @@ def _date(s: str, precision: str = "day") -> str:
 
 
 class ReleaseWatcher(threading.Thread):
-    LIBRARY_EVERY = 24 * 3600     # Lieblingssongs / gefolgte Künstler neu einlesen
-    SHOWS_EVERY = 4 * 3600        # Podcasts auf neue Folgen prüfen
-    ARTIST_EVERY = 22 * 3600      # jeden Künstler etwa einmal am Tag prüfen
+    # Spotify zählt jede Anfrage gegen ein Tageskontingent – darum großzügige Abstände.
+    # Zusätzlich drosselt SpotifyClient alle Hintergrund-Anfragen (background_per_hour).
+    LIBRARY_EVERY = 3 * 86400     # Lieblingssongs / gefolgte Künstler neu einlesen
+    SHOWS_EVERY = 12 * 3600       # Podcasts auf neue Folgen prüfen
+    ARTIST_EVERY = 7 * 86400      # jeden Künstler etwa einmal pro Woche prüfen
     KEEP_DAYS = 365
 
     def __init__(self, hist, sp, cfg: dict, interval: float = 4.0):
@@ -69,9 +71,15 @@ class ReleaseWatcher(threading.Thread):
                 if self.c["enabled"]:
                     did = self.step()
             except Exception as e:
-                log.warning("Neuheiten: %s", e)
                 self.busy = ""
-                time.sleep(60)
+                until = getattr(e, "until", None)
+                if until:      # Spotify-Pause (Kontingent): bis dahin gar nicht erst fragen
+                    self.busy = "Pause – Spotify-Limit erreicht"
+                    time.sleep(max(60, until - time.time()) + 30)
+                    self.busy = ""
+                else:
+                    log.warning("Neuheiten: %s", e)
+                    time.sleep(60)
             self.kick.wait(self.interval if did else 120)
             self.kick.clear()
 

@@ -52,6 +52,34 @@ def _on_signal(*_):
     raise _Stop
 
 
+def web_open(shared: Shared) -> bool:
+    """Schaut gerade jemand in die Webapp? (Seite fragt alle paar Sekunden /api/state ab)"""
+    return time.time() - shared.web_seen < 90
+
+
+def next_wait(pb, shared: Shared, b: dict) -> float:
+    """Wie lange bis zur nächsten Spotify-Abfrage.
+
+    Spotify zählt im Development Mode jede Anfrage gegen ein Tageskontingent. Darum:
+    beim Abspielen alle poll_seconds (und genau zum Songende), im Leerlauf selten,
+    schneller nur, wenn jemand die Webapp offen hat.
+    """
+    idle = b.get("idle_poll_seconds", 120)
+    if pb is not None and pb.is_playing:
+        w = b["poll_seconds"]
+        if pb.duration_ms:
+            w = min(w, max(3.0, (pb.duration_ms - pb.progress_ms) / 1000 + 1.5))
+    elif shared.mode == "night":
+        w = max(idle, 300)     # nachts reicht alle 5 Minuten
+    elif shared.mode in ("sleep", "weekly"):
+        w = idle
+    else:
+        w = min(30, idle)      # pausiert: bald weiter oder bald Sleep
+    if web_open(shared):
+        w = min(w, 10)
+    return w
+
+
 def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
     cfg = shared.cfg
     last_active = -1e9           # Beim Start gilt: "lange nichts gespielt"
@@ -64,6 +92,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
     tracker = shared.tracker
     next_backfill = 0.0
     recap_cache: tuple[float, dict | None] = (0.0, None)
+    queue_for, queue_at = None, 0.0
+    wait = 30.0
 
     while True:
         try:
@@ -79,8 +109,20 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
 
             try:
                 pb = sp.playback()
-                errors, shared.error, shared.last_ok = 0, "", time.time()
+                errors, shared.error, shared.last_ok, shared.limited_until = 0, "", time.time(), 0.0
             except Exception as e:
+                until = getattr(e, "until", None)
+                if until:   # Spotify-Kontingent aufgebraucht: nicht weiter anfragen, ruhig warten
+                    shared.error, shared.limited_until = str(e), until
+                    if shared.mode != "limit" or redraw:
+                        present(shared, disp, render.render_message(
+                            "Spotify-Pause", "Zu viele Anfragen an Spotify. Weiter um "
+                            + time.strftime("%H:%M", time.localtime(until)) + " Uhr."), force_full=True)
+                        disp.sleep()
+                        shared.mode = "limit"
+                    shared.wake.wait(min(600, max(5, until - time.time())))
+                    shared.wake.clear()
+                    continue
                 errors += 1
                 shared.error = str(e)
                 log.warning("Spotify-Abfrage fehlgeschlagen (%d): %s", errors, e)
@@ -96,7 +138,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
             shared.playback, shared.playback_time = pb, time.time()
             if tracker:
                 try:
-                    tracker.poll = poll
+                    tracker.poll = max(poll, int(wait))
                     tracker.update(pb)
                     if shared.mixes:
                         shared.mixes.record(pb)          # Discover Weekly / Release Radar nebenbei mitschreiben
@@ -148,7 +190,11 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 key = (pb.item_id, pb.is_playing, pb.device)
                 changed = key != last_key or shared.mode != "playing"
                 if changed or redraw or (t - last_render) >= refresh:
-                    shared.queue = pb.queue = sp.queue(b["queue_length"])
+                    # Warteschlange nur bei Songwechsel neu holen (spart Anfragen), bei offener Webapp jede Minute
+                    if pb.item_id != queue_for or redraw or (web_open(shared) and t - queue_at >= 60):
+                        shared.queue = sp.queue(b["queue_length"])
+                        queue_for, queue_at = pb.item_id, t
+                    pb.queue = shared.queue
                     cover = render.load_cover(pb.cover_url) if b["show_cover"] else None
                     img = render.render_now_playing(pb, b["show_cover"], cover)
                     new_item = pb.item_id != (last_key or (None,))[0]
@@ -157,13 +203,14 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                              render.fmt_ms(pb.progress_ms), render.fmt_ms(pb.duration_ms))
                     last_key, last_render, shared.mode, idle_key = key, t, "playing", None
             # pb is None, aber noch in der Frist: Bild stehen lassen
+            wait = next_wait(pb, shared, b)
 
         except Exception:
             # Ein unerwarteter Fehler darf die Schleife nie beenden – sonst friert alles ein
             log.exception("Fehler in der Hauptschleife")
-            poll = 15
+            wait = 15
 
-        shared.wake.wait(poll)
+        shared.wake.wait(wait)
         shared.wake.clear()
 
 

@@ -192,7 +192,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
   return d;
 }
-const MODE = {playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", start: "startet"};
+const MODE = {playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", limit: "Spotify-Pause (Limit erreicht)", start: "startet"};
 
 /* ---------- Systemwerte ---------- */
 async function loadSystem() {
@@ -229,6 +229,13 @@ async function loadSystem() {
   add(f, "Zuletzt gezeichnet", ago(A.image_time));
   add(f, "Refreshs seit Start", `${A.refreshes.full} komplett, ${A.refreshes.partial} ohne Flackern`);
   add(f, "Spotify erreichbar", A.error ? `Fehler: ${A.error.slice(0, 80)}` : `zuletzt ${ago(A.last_ok)}`);
+  if (d.spotify && d.spotify.day) {
+    const sp = d.spotify, h = new Date().getHours();
+    add(f, "Spotify-Anfragen heute", `${sp.total.toLocaleString("de-DE")} (davon ${sp.background.toLocaleString("de-DE")} im Hintergrund), diese Stunde ${sp.hours[h]}`);
+  }
+  if (d.spotify && d.spotify.limited_until) {
+    add(f, "Spotify-Pause bis", new Date(d.spotify.limited_until * 1000).toLocaleString("de-DE", {weekday: "short", hour: "2-digit", minute: "2-digit"}) + " Uhr");
+  }
   add(f, "App läuft seit", dur(Date.now() / 1000 - A.started));
   if (d.db) {
     add(f, "Verlauf", `${d.db.plays.toLocaleString("de-DE")} Einträge, ${gb(d.db.size)}`);

@@ -23,10 +23,11 @@ APP_DIR = Path(__file__).resolve().parent
 SETTINGS_FILE = APP_DIR / "settings.json"
 DEFAULTS = {
     "spotify": {"redirect_uri": "http://127.0.0.1:8888/callback",
-                "cache_path": str(APP_DIR / ".spotify_cache")},
+                "cache_path": str(APP_DIR / ".spotify_cache"),
+                "background_per_hour": 20},   # Anfragen/Stunde für Neuheiten, Genres usw. (Tageskontingent!)
     "display": {"model": "epd4in2_V2", "rotate": 0, "partial_refresh": True,
                 "full_refresh_every": 10},
-    "behaviour": {"refresh_seconds": 60, "poll_seconds": 15, "sleep_after_minutes": 5,
+    "behaviour": {"refresh_seconds": 60, "poll_seconds": 30, "idle_poll_seconds": 120, "sleep_after_minutes": 5,
                   "queue_length": 3, "show_cover": True, "show_qr": True,
                   "cover_style": "atkinson"},
     "night": {"enabled": True, "start": "22:00", "end": "08:00", "show_music": False},
@@ -48,7 +49,7 @@ DEFAULTS = {
 # Was die Webapp ändern darf: Abschnitt -> Schlüssel -> (Typ, Min, Max)
 # Typen: int, bool, str, "time" (HH:MM), "secret" (wird nie ausgeliefert), "list", ("choice", ...)
 EDITABLE = {
-    "behaviour": {"refresh_seconds": (int, 30, 600), "poll_seconds": (int, 5, 120),
+    "behaviour": {"refresh_seconds": (int, 30, 600), "poll_seconds": (int, 5, 120), "idle_poll_seconds": (int, 30, 600),
                   "sleep_after_minutes": (int, 1, 240), "queue_length": (int, 0, 3),
                   "show_cover": (bool, None, None), "show_qr": (bool, None, None),
                   "cover_style": (("choice", "atkinson", "floyd"), None, None)},
@@ -239,6 +240,8 @@ class Shared:
         self.last_ok = 0.0              # letzte erfolgreiche Spotify-Abfrage
         self.queue: list[QueueItem] = []
         self.error = ""
+        self.limited_until = 0.0        # Spotify-Kontingent gesperrt bis (Unix-Zeit)
+        self.web_seen = 0.0             # letzter Abruf von /api/state -> schneller abfragen
         self.refreshes = {"full": 0, "partial": 0}
         self.display = None             # Display-Objekt (für Fehlermeldungen in der Webapp)
         # optionale Bausteine (None, wenn abgeschaltet)

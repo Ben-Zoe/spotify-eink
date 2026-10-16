@@ -136,17 +136,22 @@ class Enricher(threading.Thread):
             return False
         r = rows[0]
         genres, source = [], ""
-        if r["spotify_id"]:
-            try:
-                genres, source = self.sp.artist_genres(r["spotify_id"]), "spotify"
-            except Exception as e:
-                log.debug("Spotify-Genres für %s: %s", r["name"], e)
-        if not genres and self.mb:
+        # Zuerst MusicBrainz (kostenlos), Spotify nur als Ersatz – jede Spotify-Anfrage
+        # zählt gegen das Tageskontingent der App.
+        if self.mb:
             try:
                 genres, source = self.mb(r["name"]), "musicbrainz"
             except Exception as e:
                 log.info("MusicBrainz für %s nicht erreichbar: %s", r["name"], e)
                 return True  # später nochmal
+        if not genres and r["spotify_id"]:
+            try:
+                genres, source = self.sp.artist_genres(r["spotify_id"]), "spotify"
+            except Exception as e:
+                log.debug("Spotify-Genres für %s: %s", r["name"], e)
+                if getattr(e, "until", None):
+                    time.sleep(min(3600, max(60, e.until - time.time())))
+                    return True  # Spotify-Pause: später nochmal statt "keine Genres" zu speichern
         self.h.execute("UPDATE artists SET genres=?, genre_source=?, fetched_at=? WHERE name_key=?",
                        (json.dumps(genres, ensure_ascii=False), source or "none", time.time(), r["name_key"]))
         log.debug("Genres %s: %s", r["name"], genres)
