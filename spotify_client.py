@@ -221,8 +221,10 @@ class SpotifyClient:
     SEARCH_TYPES = ("track", "artist", "album", "playlist", "show", "episode")
 
     def search(self, q: str, types: tuple[str, ...] = SEARCH_TYPES, limit: int = 10) -> dict:
-        # Im Development Mode liefert Spotify höchstens 10 Treffer pro Typ
-        data = self._call(self.sp.search, q=q, limit=min(10, limit), type=",".join(types), market="from_token") or {}
+        # Im Development Mode liefert Spotify höchstens 10 Treffer pro Typ.
+        # Kein market="from_token": das scheitert ohne den Scope user-read-private und
+        # ist unnötig, weil Spotify bei Nutzer-Tokens ohnehin das Land des Kontos nimmt.
+        data = self._call(self.sp.search, q=q, limit=min(10, limit), type=",".join(types)) or {}
         out = {}
         for t in types:
             items = (data.get(t + "s") or {}).get("items") or []
@@ -253,7 +255,7 @@ class SpotifyClient:
 
     # ---- Bibliothek & Neuheiten (normalisierte Rückgaben, damit die Simulation dasselbe liefern kann)
     def saved_tracks_page(self, offset: int = 0, limit: int = 50) -> tuple[list[dict], int]:
-        data = self._call(self.sp.current_user_saved_tracks, limit=limit, offset=offset, market="from_token") or {}
+        data = self._call(self.sp.current_user_saved_tracks, limit=limit, offset=offset) or {}
         items = [dict(added_at=it.get("added_at"), artists=_artist_list(it.get("track") or {}))
                  for it in data.get("items") or [] if it and it.get("track")]
         return items, int(data.get("total") or 0)
@@ -269,7 +271,7 @@ class SpotifyClient:
 
     def artist_releases(self, artist_id: str) -> list[dict]:
         data = self._call(self.sp._get, f"artists/{artist_id}/albums", include_groups="album,single",
-                          market="from_token", limit=20) or {}
+                          limit=20) or {}
         out = []
         for a in data.get("items") or []:
             if not a or not a.get("id"):
@@ -281,13 +283,13 @@ class SpotifyClient:
         return out
 
     def album_tracks(self, album_id: str, limit: int = 10) -> list[dict]:
-        data = self._call(self.sp.album_tracks, album_id, limit=limit, market="from_token") or {}
+        data = self._call(self.sp.album_tracks, album_id, limit=limit) or {}
         return [dict(uri=t.get("uri"), name=t.get("name", "")) for t in data.get("items") or [] if t and t.get("uri")]
 
     def saved_shows(self) -> list[dict]:
         out, offset = [], 0
         while True:
-            data = self._call(self.sp.current_user_saved_shows, limit=50, offset=offset, market="from_token") or {}
+            data = self._call(self.sp.current_user_saved_shows, limit=50, offset=offset) or {}
             items = data.get("items") or []
             for it in items:
                 sh = (it or {}).get("show") or {}
@@ -298,7 +300,7 @@ class SpotifyClient:
                 return out
 
     def show_episodes(self, show_id: str, limit: int = 10) -> list[dict]:
-        data = self._call(self.sp.show_episodes, show_id, limit=limit, market="from_token") or {}
+        data = self._call(self.sp.show_episodes, show_id, limit=limit) or {}
         out = []
         for e in data.get("items") or []:
             if not e or not e.get("id"):
