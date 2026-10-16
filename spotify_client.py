@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 
 import spotipy
 from spotipy.cache_handler import CacheFileHandler
@@ -87,6 +88,43 @@ def _queue_item(item: dict) -> QueueItem:
     return QueueItem(item.get("name", ""), _artists(item), "track")
 
 
+class StallGuard:
+    """Erkennt einen hängengebliebenen Wiedergabestatus.
+
+    Die Spotify-App am PC meldet gelegentlich minutenlang "spielt", obwohl nichts läuft:
+    gleicher Titel, Fortschritt bewegt sich nicht (oft genau am Songende). Dann gilt die
+    Wiedergabe als pausiert – sonst bleiben Display und Webapp auf einem alten Stand stehen
+    und der Sleep-Bildschirm kommt nie.
+    """
+
+    MIN_GAP = 4.0   # Sekunden zwischen zwei Abfragen, ab denen ein stehender Fortschritt auffällt
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.last: tuple[str, int, float] | None = None
+        self.stalled = False
+
+    def check(self, pb: NowPlaying | None) -> NowPlaying | None:
+        now = self.clock()
+        if pb is None or not pb.is_playing or pb.kind == "ad":
+            self.last, self.stalled = None, False
+            return pb
+        prev = self.last
+        if prev and prev[0] == pb.item_id and prev[1] == pb.progress_ms and now - prev[2] >= self.MIN_GAP:
+            if not self.stalled:
+                log.warning("Spotify meldet „spielt“, aber der Fortschritt steht (%s, %s ms) – werte als pausiert",
+                            pb.title, pb.progress_ms)
+            self.stalled = True
+            pb.is_playing = False
+            return pb               # Zeitpunkt der ersten Beobachtung behalten
+        if prev is None or prev[0] != pb.item_id or prev[1] != pb.progress_ms:
+            if self.stalled:
+                log.info("Wiedergabe läuft wieder")
+            self.stalled = False
+            self.last = (pb.item_id, pb.progress_ms, now)
+        return pb
+
+
 def parse_playback(data: dict | None) -> NowPlaying | None:
     """None = gar nichts aktiv (kein Gerät / nichts geladen)."""
     if not data:
@@ -141,14 +179,23 @@ class SpotifyClient:
     def __init__(self, cfg: dict):
         self.sp = spotipy.Spotify(auth_manager=make_auth(cfg), requests_timeout=10, retries=2)
         self.lock = threading.Lock()
+        self.stall = StallGuard()
 
     def _call(self, fn, *args, **kwargs):
         with self.lock:
-            return fn(*args, **kwargs)
+            try:
+                return fn(*args, **kwargs)
+            except spotipy.SpotifyException as e:
+                # Spotify senkt Höchstwerte für "limit" teils ohne Ankündigung (z. B. Künstler-Alben).
+                # Dann einmal mit 10 wiederholen – alle Aufrufer blättern über len(items).
+                if e.http_status == 400 and "Invalid limit" in str(e) and (kwargs.get("limit") or 0) > 10:
+                    log.info("Spotify akzeptiert limit=%s nicht mehr, nehme 10", kwargs["limit"])
+                    return fn(*args, **{**kwargs, "limit": 10})
+                raise
 
     # ---- lesen
     def playback(self) -> NowPlaying | None:
-        return parse_playback(self._call(self.sp.current_playback, additional_types="episode"))
+        return self.stall.check(parse_playback(self._call(self.sp.current_playback, additional_types="episode")))
 
     def queue(self, n: int = 3) -> list[QueueItem]:
         try:
@@ -271,7 +318,7 @@ class SpotifyClient:
 
     def artist_releases(self, artist_id: str) -> list[dict]:
         data = self._call(self.sp._get, f"artists/{artist_id}/albums", include_groups="album,single",
-                          limit=20) or {}
+                          limit=10) or {}
         out = []
         for a in data.get("items") or []:
             if not a or not a.get("id"):

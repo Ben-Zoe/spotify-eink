@@ -56,6 +56,8 @@ def _error_message(e: Exception) -> tuple[str, int]:
         return f"Fehlende Berechtigung – bitte auth.py einmal neu ausführen. (Spotify: {detail})", 403
     if status == 401:
         return f"Spotify-Anmeldung ungültig – bitte auth.py einmal neu ausführen. (Spotify: {detail})", 403   # nicht 401: das hieße für die Webapp "zum Login"
+    if status == 403 and "Restriction violated" in msg:
+        return "Geht gerade nicht – die Wiedergabe ist vermutlich schon pausiert oder das Gerät erlaubt es nicht.", 403
     if status == 403:
         return f"Spotify lehnt ab (Premium nötig, Konto nicht freigeschaltet oder Aktion nicht möglich). (Spotify: {detail})", 403
     if status == 404:

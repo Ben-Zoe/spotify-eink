@@ -6,6 +6,8 @@
 - Webapp blieb stehen (Fortschritt „unter 1 Min“, Regler sprang zurück), wenn das Display nicht reagierte: Das Display zeichnet jetzt in einem eigenen Thread, wartet höchstens 30 s auf die BUSY-Leitung und meldet den Fehler in der Webapp
 - Suche, Neuheiten und Podcast-Folgen scheiterten mit „Fehlende Berechtigung“ (market=from_token entfernt)
 - Fehlermeldungen von Spotify werden im Klartext angezeigt und protokolliert
+- Hängengebliebener Status der Spotify-App am PC („spielt“, Fortschritt steht) wird als pausiert gewertet – Display bleibt nicht mehr ewig auf einem Song stehen
+- Neuheiten: Künstler-Alben mit limit=10 (Spotify lehnt 20 inzwischen ab); allgemein wird bei „Invalid limit“ automatisch mit 10 wiederholt
 - WLAN-Stromsparmodus wird bei der Installation abgeschaltet (Pi Zero 2 W fiel aus dem Netz)
 
 ## 1.0.0-beta.1 – 14. Oktober 2026
