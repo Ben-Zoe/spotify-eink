@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 <style>
-.narrow { max-width: 560px; }
+.narrow > * { max-width: 560px; }   /* Rahmen bleibt 1040 px breit wie System/DNS – sonst springt die Seite beim Tab-Wechsel */
 section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
 label.f { display: block; font-weight: 700; margin: 14px 0 6px; }
 .narrow input[type=password] { width: 100%; max-width: 360px; padding: 11px 10px; font-size: 17px; border: 2px solid var(--ink); background: transparent; border-radius: 0; color: var(--ink); }

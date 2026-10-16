@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 <style>
-.narrow { max-width: 760px; }
+.narrow > * { max-width: 760px; }   /* Rahmen bleibt 1040 px breit wie System/DNS – sonst springt die Seite beim Tab-Wechsel */
 section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
 .ulist { list-style: none; padding: 0; margin: 10px 0 0; }
 .ulist > li { border-bottom: 1px solid var(--rule); padding: 12px 0; }
