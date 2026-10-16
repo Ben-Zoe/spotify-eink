@@ -15,7 +15,7 @@ from pathlib import Path
 from datetime import timedelta
 from urllib.parse import urlparse
 
-from flask import Flask, Response, g, jsonify, redirect, request, send_file, send_from_directory, session
+from flask import Flask, Response, g, has_request_context, jsonify, redirect, request, send_file, send_from_directory, session
 
 import core
 from users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
@@ -49,10 +49,15 @@ def required_role(path: str, method: str) -> str | None:
 def _error_message(e: Exception) -> tuple[str, int]:
     status = getattr(e, "http_status", 500) or 500
     msg = getattr(e, "msg", None) or str(e)
-    if status == 401 or "scope" in msg.lower() or "Insufficient client scope" in msg:
-        return "Fehlende Berechtigung – bitte auth.py einmal neu ausführen.", 403
+    # Originalmeldung immer ins Protokoll, sonst lässt sich nichts eingrenzen
+    log.warning("Spotify-Fehler %s bei %s: %s", status, request.path if has_request_context() else "?", msg)
+    detail = msg.split(":", 2)[-1].strip()[:160]
+    if "scope" in msg.lower():
+        return f"Fehlende Berechtigung – bitte auth.py einmal neu ausführen. (Spotify: {detail})", 403
+    if status == 401:
+        return f"Spotify-Anmeldung ungültig – bitte auth.py einmal neu ausführen. (Spotify: {detail})", 403   # nicht 401: das hieße für die Webapp "zum Login"
     if status == 403:
-        return "Spotify lehnt ab (Premium nötig oder Aktion auf diesem Gerät nicht möglich).", 403
+        return f"Spotify lehnt ab (Premium nötig, Konto nicht freigeschaltet oder Aktion nicht möglich). (Spotify: {detail})", 403
     if status == 404:
         return "Kein aktives Gerät – starte die Wiedergabe oder wähle ein Gerät.", 404
     return msg, status if 400 <= status < 600 else 500
