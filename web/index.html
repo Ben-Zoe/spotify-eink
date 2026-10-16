@@ -122,7 +122,8 @@ async function api(path, body) {
 async function loadState() {
   try {
     state = await api("/api/state"); stateAt = Date.now();
-    notice(state.error ? "Spotify ist gerade nicht erreichbar. Das Display versucht es weiter." : "");
+    notice(state.error ? "Spotify ist gerade nicht erreichbar. Das Display versucht es weiter."
+         : state.display_error ? "Das E-Ink-Display reagiert nicht – Stecker und Kabel prüfen. (" + state.display_error + ")" : "");
     renderState();
   } catch { notice("Der Pi antwortet nicht. Ist er eingeschaltet und im selben WLAN?"); }
 }

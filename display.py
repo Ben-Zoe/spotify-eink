@@ -4,6 +4,9 @@ from __future__ import annotations
 import importlib
 import inspect
 import logging
+import re
+import threading
+import time
 
 from PIL import Image
 
@@ -35,11 +38,52 @@ class PreviewDisplay:
         pass
 
 
+class DisplayTimeout(RuntimeError):
+    pass
+
+
+BUSY_TIMEOUT = 30   # Sekunden; ein Voll-Refresh dauert beim 4.2" etwa 4 s
+
+
+def guard_busy(epd, module, timeout: float | None = None) -> bool:
+    """Ersetzt die Warteschleife des Waveshare-Treibers durch eine mit Zeitlimit.
+
+    Der Originaltreiber wartet endlos, solange die BUSY-Leitung "beschäftigt" meldet.
+    Bei lockerem Kabel oder falscher Verdrahtung hängt dann das ganze Programm.
+    Nur einfache Schleifen der Form ``while digital_read(busy_pin) == N`` werden ersetzt.
+    """
+    orig = getattr(epd, "ReadBusy", None)
+    cfgmod = getattr(module, "epdconfig", None)
+    if orig is None or cfgmod is None:
+        return False
+    try:
+        src = inspect.getsource(orig)
+    except (OSError, TypeError):
+        return False
+    m = re.search(r"digital_read\(self\.busy_pin\)\s*==\s*([01])", src)
+    if not m or "send_command" in src:
+        return False
+    busy = int(m.group(1))
+    timeout = BUSY_TIMEOUT if timeout is None else timeout
+
+    def read_busy():
+        end = time.monotonic() + timeout
+        while cfgmod.digital_read(epd.busy_pin) == busy:
+            if time.monotonic() > end:
+                raise DisplayTimeout(f"Display meldet seit {timeout:.0f} s „beschäftigt“ – Kabel/Stecker prüfen")
+            cfgmod.delay_ms(20)
+
+    epd.ReadBusy = read_busy
+    return True
+
+
 class EinkDisplay:
     def __init__(self, cfg: dict):
         d = cfg["display"]
         self.module = importlib.import_module(f"waveshare_epd.{d['model']}")
         self.epd = self.module.EPD()
+        if not guard_busy(self.epd, self.module):
+            log.warning("Warteschleife des Treibers nicht erkannt – ohne Zeitlimit")
         self.rotate = int(d.get("rotate", 0))
         self.full_every = int(d.get("full_refresh_every", 10))
         self.partial_ok = bool(d.get("partial_refresh", True)) and hasattr(self.epd, "display_Partial")
@@ -100,8 +144,92 @@ class EinkDisplay:
             self.epd.sleep()
             self.awake = False
 
+    def reset_state(self) -> None:
+        """Nach einem Fehler: beim nächsten Bild komplett neu initialisieren."""
+        self.awake = False
+        self.last = None
+
     def close(self) -> None:
         try:
             self.sleep()
         except Exception:
             log.exception("Fehler beim Abschalten des Displays")
+
+
+class AsyncDisplay:
+    """Zeichnet in einem eigenen Thread.
+
+    Ein Refresh dauert Sekunden, ein hängendes Display (Kabel) im schlimmsten Fall ewig.
+    Die Spotify-Abfrage und damit Webapp-Anzeige, Verlauf und Statistik laufen trotzdem weiter.
+    Wartet schon ein Bild, wird es durch das neue ersetzt – gezeichnet wird immer das neueste.
+    """
+
+    def __init__(self, disp, on_done=None):
+        self.disp = disp
+        self.on_done = on_done
+        self.error = ""
+        self.busy_since = 0.0
+        self._jobs: list[tuple] = []
+        self._cv = threading.Condition()
+        self._stop = False
+        self._thread = threading.Thread(target=self._run, name="display", daemon=True)
+        self._thread.start()
+
+    @property
+    def partial_ok(self) -> bool:
+        return getattr(self.disp, "partial_ok", True)
+
+    def apply(self, cfg: dict) -> None:
+        if hasattr(self.disp, "apply"):
+            self.disp.apply(cfg)
+
+    def show(self, image, force_full: bool = False, quiet: bool = False) -> str:
+        with self._cv:
+            # ein noch wartendes Bild ersetzen; ein dort verlangter Voll-Refresh bleibt erhalten
+            force_full = force_full or any(j[0] == "show" and j[2] for j in self._jobs)
+            self._jobs = [j for j in self._jobs if j[0] != "show"] + [("show", image, force_full, quiet)]
+            self._cv.notify()
+        return "queued"
+
+    def sleep(self) -> None:
+        with self._cv:
+            self._jobs.append(("sleep",))
+            self._cv.notify()
+
+    def _run(self) -> None:
+        while True:
+            with self._cv:
+                while not self._jobs and not self._stop:
+                    self._cv.wait()
+                if not self._jobs:
+                    return
+                job = self._jobs.pop(0)
+            self.busy_since = time.time()
+            try:
+                if job[0] == "show":
+                    kind = self.disp.show(job[1], force_full=job[2], quiet=job[3])
+                    if self.on_done:
+                        self.on_done(kind)
+                else:
+                    self.disp.sleep()
+                if self.error:
+                    log.info("Display reagiert wieder")
+                self.error = ""
+            except Exception as e:
+                if str(e) != self.error:
+                    log.error("Display-Fehler: %s", e)
+                self.error = str(e) or type(e).__name__
+                if hasattr(self.disp, "reset_state"):
+                    self.disp.reset_state()
+            finally:
+                self.busy_since = 0.0
+
+    def close(self, timeout: float = 45) -> None:
+        with self._cv:
+            self._stop = True
+            self._cv.notify()
+        self._thread.join(timeout)
+        if self._thread.is_alive():
+            log.warning("Display hängt noch – beende ohne Abschalten")
+            return
+        self.disp.close()

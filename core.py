@@ -240,6 +240,7 @@ class Shared:
         self.queue: list[QueueItem] = []
         self.error = ""
         self.refreshes = {"full": 0, "partial": 0}
+        self.display = None             # Display-Objekt (für Fehlermeldungen in der Webapp)
         # optionale Bausteine (None, wenn abgeschaltet)
         self.history = None
         self.tracker = None
@@ -259,10 +260,14 @@ class Shared:
         self.wake.set()
 
 
-def present(shared: Shared, disp, img, force_full: bool = False, quiet: bool = False) -> None:
-    kind = disp.show(img, force_full=force_full, quiet=quiet)
+def count_refresh(shared: Shared, kind) -> None:
     if kind in shared.refreshes:
         shared.refreshes[kind] += 1
+
+
+def present(shared: Shared, disp, img, force_full: bool = False, quiet: bool = False) -> None:
+    kind = disp.show(img, force_full=force_full, quiet=quiet)
+    count_refresh(shared, kind)
     buf = io.BytesIO()
     img.convert("L").save(buf, "PNG")
     shared.png, shared.image_time = buf.getvalue(), time.time()

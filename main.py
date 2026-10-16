@@ -21,7 +21,7 @@ sys.path.insert(0, str(APP_DIR / "lib"))  # waveshare_epd liegt in ./lib
 
 from model import NowPlaying, QueueItem  # noqa: E402
 import render  # noqa: E402
-from core import RING, Shared, is_night, is_weekly_time, load_config, present, webapp_url  # noqa: E402
+from core import RING, Shared, count_refresh, is_night, is_weekly_time, load_config, present, webapp_url  # noqa: E402
 from stats import weekly_recap  # noqa: E402
 
 log = logging.getLogger("spotify-eink")
@@ -66,96 +66,102 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
     recap_cache: tuple[float, dict | None] = (0.0, None)
 
     while True:
-        b = cfg["behaviour"]     # jedes Mal neu lesen -> Webapp-Änderungen wirken sofort
-        poll, refresh = b["poll_seconds"], b["refresh_seconds"]
-        sleep_after = b["sleep_after_minutes"] * 60
-        if hasattr(disp, "apply"):
-            disp.apply(cfg)
-        render.COVER_STYLE["style"] = b.get("cover_style", "atkinson")
-        redraw, shared.force_redraw = shared.force_redraw, False
-        t = time.monotonic()
-        now = clock()
-
         try:
-            pb = sp.playback()
-            errors, shared.error, shared.last_ok = 0, "", time.time()
-        except Exception as e:
-            errors += 1
-            shared.error = str(e)
-            log.warning("Spotify-Abfrage fehlgeschlagen (%d): %s", errors, e)
-            if errors == 10 and shared.mode not in ("sleep", "night", "weekly"):
-                present(shared, disp, render.render_message(
-                    "Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …"))
-                disp.sleep()
-                shared.mode = "error"
-            shared.wake.wait(poll)
-            shared.wake.clear()
-            continue
+            b = cfg["behaviour"]     # jedes Mal neu lesen -> Webapp-Änderungen wirken sofort
+            poll, refresh = b["poll_seconds"], b["refresh_seconds"]
+            sleep_after = b["sleep_after_minutes"] * 60
+            if hasattr(disp, "apply"):
+                disp.apply(cfg)
+            render.COVER_STYLE["style"] = b.get("cover_style", "atkinson")
+            redraw, shared.force_redraw = shared.force_redraw, False
+            t = time.monotonic()
+            now = clock()
 
-        shared.playback, shared.playback_time = pb, time.time()
-        if tracker:
             try:
-                tracker.poll = poll
-                tracker.update(pb)
-                if shared.mixes:
-                    shared.mixes.record(pb)          # Discover Weekly / Release Radar nebenbei mitschreiben
-                if t >= next_backfill:   # Lücken füllen (Pi war aus) – alle 30 Min
-                    next_backfill = t + 1800
-                    shared.history.backfill_recent(sp.recently_played())
-            except Exception:
-                log.exception("Verlauf konnte nicht geschrieben werden")
-        if pb and pb.is_playing:
-            last_active, last_active_wall = t, time.time()
-            last_title = pb.title
-        idle = (t - last_active) >= sleep_after and (pb is None or not pb.is_playing)
-        # Uhr-Bildschirme: jede Minute neu (Teil-Refresh); ohne Teil-Refresh nur alle 10 Min
-        step = 60 if getattr(disp, "partial_ok", True) else 600
-        tick = int(now.timestamp() // step)
+                pb = sp.playback()
+                errors, shared.error, shared.last_ok = 0, "", time.time()
+            except Exception as e:
+                errors += 1
+                shared.error = str(e)
+                log.warning("Spotify-Abfrage fehlgeschlagen (%d): %s", errors, e)
+                if errors == 10 and shared.mode not in ("sleep", "night", "weekly"):
+                    present(shared, disp, render.render_message(
+                        "Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …"))
+                    disp.sleep()
+                    shared.mode = "error"
+                shared.wake.wait(poll)
+                shared.wake.clear()
+                continue
 
-        if is_night(cfg, now):
-            music = ((pb.title, pb.subtitle) if pb and pb.is_playing and cfg["night"]["show_music"] else None)
-            key = ("night", tick, music)
-            if key != idle_key or redraw:
-                if shared.mode != "night":
-                    log.info("Nachtmodus")
-                present(shared, disp, render.render_night(now, music),
-                        force_full=redraw or shared.mode != "night", quiet=True)
-                idle_key, shared.mode = key, "night"
-        elif idle:
-            kind = "weekly" if is_weekly_time(cfg, now) and shared.stats else "sleep"
-            key = (kind, tick)
-            if key != idle_key or redraw:
-                if kind != shared.mode:
-                    log.info("Leerlauf: %s", "Wochen-Rückblick" if kind == "weekly" else "Sleep")
-                if kind == "weekly":
-                    if time.time() - recap_cache[0] > 600 or redraw or shared.mode != "weekly":
-                        recap_cache = (time.time(), weekly_recap(shared.stats))
-                    img = render.render_weekly(recap_cache[1], now)
-                else:
-                    qr = webapp_url(cfg) if b.get("show_qr") and cfg["web"]["enabled"] else None
-                    news = None
-                    if shared.releases and cfg["releases"]["enabled"]:
-                        try:
-                            news = shared.releases.unseen()
-                        except Exception:
-                            news = None
-                    img = render.render_sleep(last_title, last_active_wall,
-                                              shared.history.today_ms() if shared.history else None, qr, now, news)
-                present(shared, disp, img, force_full=redraw or shared.mode != kind)
-                idle_key, shared.mode = key, kind
-        elif pb is not None:
-            key = (pb.item_id, pb.is_playing, pb.device)
-            changed = key != last_key or shared.mode != "playing"
-            if changed or redraw or (t - last_render) >= refresh:
-                shared.queue = pb.queue = sp.queue(b["queue_length"])
-                cover = render.load_cover(pb.cover_url) if b["show_cover"] else None
-                img = render.render_now_playing(pb, b["show_cover"], cover)
-                new_item = pb.item_id != (last_key or (None,))[0]
-                present(shared, disp, img, force_full=new_item or redraw or shared.mode != "playing")
-                log.info("%s: %s – %s (%s/%s)", "▶" if pb.is_playing else "❚❚", pb.title, pb.subtitle,
-                         render.fmt_ms(pb.progress_ms), render.fmt_ms(pb.duration_ms))
-                last_key, last_render, shared.mode, idle_key = key, t, "playing", None
-        # pb is None, aber noch in der Frist: Bild stehen lassen
+            shared.playback, shared.playback_time = pb, time.time()
+            if tracker:
+                try:
+                    tracker.poll = poll
+                    tracker.update(pb)
+                    if shared.mixes:
+                        shared.mixes.record(pb)          # Discover Weekly / Release Radar nebenbei mitschreiben
+                    if t >= next_backfill:   # Lücken füllen (Pi war aus) – alle 30 Min
+                        next_backfill = t + 1800
+                        shared.history.backfill_recent(sp.recently_played())
+                except Exception:
+                    log.exception("Verlauf konnte nicht geschrieben werden")
+            if pb and pb.is_playing:
+                last_active, last_active_wall = t, time.time()
+                last_title = pb.title
+            idle = (t - last_active) >= sleep_after and (pb is None or not pb.is_playing)
+            # Uhr-Bildschirme: jede Minute neu (Teil-Refresh); ohne Teil-Refresh nur alle 10 Min
+            step = 60 if getattr(disp, "partial_ok", True) else 600
+            tick = int(now.timestamp() // step)
+
+            if is_night(cfg, now):
+                music = ((pb.title, pb.subtitle) if pb and pb.is_playing and cfg["night"]["show_music"] else None)
+                key = ("night", tick, music)
+                if key != idle_key or redraw:
+                    if shared.mode != "night":
+                        log.info("Nachtmodus")
+                    present(shared, disp, render.render_night(now, music),
+                            force_full=redraw or shared.mode != "night", quiet=True)
+                    idle_key, shared.mode = key, "night"
+            elif idle:
+                kind = "weekly" if is_weekly_time(cfg, now) and shared.stats else "sleep"
+                key = (kind, tick)
+                if key != idle_key or redraw:
+                    if kind != shared.mode:
+                        log.info("Leerlauf: %s", "Wochen-Rückblick" if kind == "weekly" else "Sleep")
+                    if kind == "weekly":
+                        if time.time() - recap_cache[0] > 600 or redraw or shared.mode != "weekly":
+                            recap_cache = (time.time(), weekly_recap(shared.stats))
+                        img = render.render_weekly(recap_cache[1], now)
+                    else:
+                        qr = webapp_url(cfg) if b.get("show_qr") and cfg["web"]["enabled"] else None
+                        news = None
+                        if shared.releases and cfg["releases"]["enabled"]:
+                            try:
+                                news = shared.releases.unseen()
+                            except Exception:
+                                news = None
+                        img = render.render_sleep(last_title, last_active_wall,
+                                                  shared.history.today_ms() if shared.history else None, qr, now, news)
+                    present(shared, disp, img, force_full=redraw or shared.mode != kind)
+                    idle_key, shared.mode = key, kind
+            elif pb is not None:
+                key = (pb.item_id, pb.is_playing, pb.device)
+                changed = key != last_key or shared.mode != "playing"
+                if changed or redraw or (t - last_render) >= refresh:
+                    shared.queue = pb.queue = sp.queue(b["queue_length"])
+                    cover = render.load_cover(pb.cover_url) if b["show_cover"] else None
+                    img = render.render_now_playing(pb, b["show_cover"], cover)
+                    new_item = pb.item_id != (last_key or (None,))[0]
+                    present(shared, disp, img, force_full=new_item or redraw or shared.mode != "playing")
+                    log.info("%s: %s – %s (%s/%s)", "▶" if pb.is_playing else "❚❚", pb.title, pb.subtitle,
+                             render.fmt_ms(pb.progress_ms), render.fmt_ms(pb.duration_ms))
+                    last_key, last_render, shared.mode, idle_key = key, t, "playing", None
+            # pb is None, aber noch in der Frist: Bild stehen lassen
+
+        except Exception:
+            # Ein unerwarteter Fehler darf die Schleife nie beenden – sonst friert alles ein
+            log.exception("Fehler in der Hauptschleife")
+            poll = 15
 
         shared.wake.wait(poll)
         shared.wake.clear()
@@ -262,6 +268,12 @@ def main() -> None:
         from scheduler import Scheduler
         shared.scheduler = Scheduler(shared)
         shared.scheduler.start()
+
+        # Ab hier zeichnet ein eigener Thread: ein langsames oder hängendes Display
+        # darf die Spotify-Abfrage (und damit die Webapp) nie aufhalten.
+        from display import AsyncDisplay
+        disp = AsyncDisplay(disp, on_done=lambda kind: count_refresh(shared, kind))
+        shared.display = disp
 
         if cfg["web"]["enabled"] and not args.no_web:
             from webapp import start_web
