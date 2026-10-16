@@ -1,6 +1,6 @@
 # Spotify E-Ink Display (Raspberry Pi Zero + Waveshare 4.2")
 
-**Version 1.0.0-beta.1** · [Änderungen](CHANGELOG.md) · [Installation](docs/INSTALLATION.md)
+**Version 1.0.0-beta.1** · [Änderungen](CHANGELOG.md) · [Installation](docs/INSTALLATION.md) · [Mitmachen](CONTRIBUTING.md)
 
 ![Display: Musik, Podcast, Cover](docs/bilder/display-musik.png)
 ![Display: Sleep, Wochen-Rückblick, Nachtmodus](docs/bilder/display-leerlauf.png)

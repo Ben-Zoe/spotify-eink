@@ -1,0 +1,32 @@
+# Mitmachen & Entwickeln
+
+## Ohne Pi testen
+
+```bash
+pip install pillow spotipy flask qrcode smbprotocol
+python main.py --fake --preview live.png
+```
+
+- Webapp unter <http://localhost:8080>, beim ersten Öffnen ein Admin-Konto anlegen.
+- `--fake` simuliert Spotify, gut ein Jahr Verlauf, Neuheiten, Discover Weekly/Release Radar und einen DNS-Server mit Statistik. Es wird nichts an Spotify gesendet.
+- `live.png` zeigt jederzeit, was gerade auf dem E-Ink-Display stünde.
+- Einzelne Display-Bildschirme: `python main.py --demo music|podcast|paused|sleep|night|weekly|error --preview bild.png`
+
+## Vor jedem Commit
+
+```bash
+python -m pyflakes *.py            # keine ungenutzten Importe, keine Tippfehler in Namen
+python -m py_compile *.py
+bash -n install.sh update.sh setup_connect.sh
+```
+
+Danach einmal `--fake` starten und die geänderten Seiten im Browser durchklicken (Handy-Breite und Desktop).
+
+## Regeln
+
+- Persönliches gehört nie ins Repository: `config.toml`, `settings.json`, `users.json`, `.secret_key`, `.spotify_cache`, `history.db` stehen in `.gitignore`.
+- Texte in der Webapp und auf dem Display sind deutsch, in normaler Sprache, ohne Fachjargon.
+- Neue Einstellungen: Standardwert in `core.py` (`DEFAULTS`), erlaubte Werte in `EDITABLE`, Beispiel in `config.example.toml`.
+- Neue Seiten: Zugriffsregel in `webapp.py` (`GUEST`, `ADMIN`, sonst Mitglied) und Tab in `web/nav.js`.
+- Alles, was Root-Rechte braucht, läuft nur über `dnsctl.py` mit Positivliste, nie direkt aus der Webapp.
+- Neue Version: `VERSION` und `CHANGELOG.md` anpassen, Release mit Tag `vX.Y.Z` auf GitHub.
