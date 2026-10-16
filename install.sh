@@ -17,6 +17,12 @@ install_system() {
   sudo chmod 440 /etc/sudoers.d/spotify-eink
   sudo visudo -cf /etc/sudoers.d/spotify-eink >/dev/null || { echo "sudoers-Regel ungültig, entferne sie"; sudo rm -f /etc/sudoers.d/spotify-eink; }
 
+  echo "==> WLAN-Stromsparmodus aus (sonst fällt der Pi Zero 2 W gern aus dem Netz)"
+  if [ -d /etc/NetworkManager/conf.d ]; then
+    printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/90-spotify-eink-wifi.conf >/dev/null
+  fi
+  command -v iw >/dev/null && sudo iw dev wlan0 set power_save off 2>/dev/null || true
+
   echo "==> Autostart einrichten"
   sed "s|__APP_DIR__|$APP_DIR|g; s|__USER__|$USER_NAME|g" "$APP_DIR/spotify-eink.service" \
     | sudo tee /etc/systemd/system/spotify-eink.service >/dev/null
