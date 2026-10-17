@@ -233,8 +233,10 @@ async function loadSystem() {
     const sp = d.spotify, h = new Date().getHours();
     add(f, "Spotify-Anfragen heute", `${sp.total.toLocaleString("de-DE")} (davon ${sp.background.toLocaleString("de-DE")} im Hintergrund), diese Stunde ${sp.hours[h]}`);
   }
-  if (d.spotify && d.spotify.limited_until) {
-    add(f, "Spotify-Pause bis", new Date(d.spotify.limited_until * 1000).toLocaleString("de-DE", {weekday: "short", hour: "2-digit", minute: "2-digit"}) + " Uhr");
+  const NAMES = {current_playback: "Was läuft gerade", pause_playback: "Pause", start_playback: "Abspielen", volume: "Lautstärke",
+                 next_track: "Weiter", previous_track: "Zurück", queue: "Warteschlange", search: "Suche", devices: "Geräte"};
+  for (const [k, until] of Object.entries((d.spotify && d.spotify.blocked) || {})) {
+    add(f, "Spotify sperrt: " + (NAMES[k] || k), "bis " + new Date(until * 1000).toLocaleString("de-DE", {weekday: "short", hour: "2-digit", minute: "2-digit"}) + " Uhr");
   }
   add(f, "App läuft seit", dur(Date.now() / 1000 - A.started));
   if (d.db) {

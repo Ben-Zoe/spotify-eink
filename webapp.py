@@ -697,6 +697,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             playlists_last_day=h.get("playlists_last_day") if h is not None else None,
             spotify=dict(**(sp.usage.snapshot() if hasattr(sp, "usage") else {}),
                          limited_until=shared.limited_until,
+                         blocked=sp.blocked() if hasattr(sp, "blocked") else {},
                          background_per_hour=shared.cfg["spotify"].get("background_per_hour")),
         )
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 
@@ -93,7 +94,7 @@ def _queue_item(item: dict) -> QueueItem:
 # Threads, deren Spotify-Aufrufe gedrosselt werden (Namen siehe threading.Thread(name=...))
 BACKGROUND_THREADS = {"releases", "genres", "scheduler"}
 BG_PER_HOUR = 20     # Standard; einstellbar unter [spotify] background_per_hour
-PROBE_EVERY = 3600   # während einer Sperre stündlich eine Probe-Anfrage
+PROBE_EVERY = 600    # während einer Sperre alle 10 Minuten eine Probe-Anfrage (je Aufrufart)
 BG_BURST = 8         # so viele dürfen am Stück kommen (z. B. Discover-Weekly-Abruf)
 
 
@@ -102,12 +103,24 @@ class RateLimited(Exception):
 
     http_status = 429
 
-    def __init__(self, until: float):
-        self.until = until
+    def __init__(self, until: float, key: str = ""):
+        self.until, self.key = until, key
         self.msg = ("Spotify-Limit erreicht – zu viele Anfragen. Spotify gibt die Verbindung um "
                     + time.strftime("%H:%M Uhr" + (" (morgen)" if time.localtime(until).tm_yday != time.localtime().tm_yday else ""),
                                     time.localtime(until)) + " wieder frei.")
         super().__init__(self.msg)
+
+
+_ID = re.compile(r"(?<=/)[0-9A-Za-z]{22}(?=/|$)")
+
+
+def _call_key(fn, args) -> str:
+    """Name der Aufrufart, z. B. "current_playback" oder "GET artists/{id}/albums"."""
+    name = getattr(fn, "__name__", str(fn))
+    if name in ("_get", "_post", "_put", "_delete") and args:
+        path = str(args[0]).split("?")[0].replace("https://api.spotify.com/v1/", "")
+        return f"{name[1:].upper()} {_ID.sub('{id}', '/' + path).lstrip('/')}"
+    return name
 
 
 def _retry_after(e) -> int:
@@ -244,14 +257,24 @@ class SpotifyClient:
         self.lock = threading.Lock()
         self.stall = StallGuard()
         self.usage = Usage()
-        self.cooldown_until = 0.0
-        self._probe_at = 0.0      # während einer Sperre: wann vorsichtig nachgefragt wird
+        # Sperren gelten bei Spotify pro Endpunkt-Gruppe: "was läuft" kann gehen, während
+        # z. B. Pause oder Künstler-Alben gesperrt sind. Darum je Aufrufart merken.
+        self.cooldowns: dict[str, float] = {}
+        self._probes: dict[str, float] = {}   # während einer Sperre: wann vorsichtig nachgefragt wird
         self._bucket = (BG_BURST, time.monotonic())   # (Guthaben, Zeitpunkt) für Hintergrund-Aufrufe
 
     # ---- Kontingent
-    def limited_until(self) -> float:
-        """Zeitpunkt (Unix), bis zu dem Spotify keine Anfragen annimmt – 0, wenn alles gut ist."""
-        return self.cooldown_until if self.cooldown_until > time.time() else 0.0
+    def limited_until(self, key: str | None = None) -> float:
+        """Bis wann (Unix-Zeit) Spotify diese Aufrufart sperrt – 0, wenn frei. Ohne key: späteste Sperre."""
+        now = time.time()
+        if key is not None:
+            v = self.cooldowns.get(key, 0.0)
+            return v if v > now else 0.0
+        return max((v for v in self.cooldowns.values() if v > now), default=0.0)
+
+    def blocked(self) -> dict[str, float]:
+        now = time.time()
+        return {k: v for k, v in self.cooldowns.items() if v > now}
 
     def _wait_background_budget(self) -> None:
         """Hintergrund-Threads (Neuheiten, Genres, Zeitplaner) teilen sich ein festes Stundenbudget.
@@ -273,13 +296,15 @@ class SpotifyClient:
             time.sleep(min(wait, 60))
 
     def _call(self, fn, *args, **kwargs):
-        if self.limited_until():
+        key = _call_key(fn, args)
+        background = threading.current_thread().name in BACKGROUND_THREADS
+        until = self.limited_until(key)
+        if until:
             # Spotify hebt Sperren oft früher auf als angekündigt: einmal pro Stunde
             # mit einer einzigen Anfrage nachsehen, sonst ohne Netz ablehnen.
-            if time.time() < self._probe_at or threading.current_thread().name in BACKGROUND_THREADS:
-                raise RateLimited(self.cooldown_until)
-            self._probe_at = time.time() + PROBE_EVERY
-        background = threading.current_thread().name in BACKGROUND_THREADS
+            if background or time.time() < self._probes.get(key, 0.0):
+                raise RateLimited(until, key)
+            self._probes[key] = time.time() + PROBE_EVERY
         if background:
             self._wait_background_budget()
         with self.lock:
@@ -287,10 +312,8 @@ class SpotifyClient:
                 self.usage.count(background)
                 try:
                     result = fn(*args, **kwargs)
-                    if self.cooldown_until:
-                        if self.limited_until():
-                            log.info("Spotify antwortet wieder – Sperre früher vorbei als angekündigt")
-                        self.cooldown_until = 0.0
+                    if self.cooldowns.pop(key, None):
+                        log.info("Spotify antwortet wieder (%s) – Sperre früher vorbei als angekündigt", key)
                     return result
                 except spotipy.SpotifyException as e:
                     if e.http_status == 429:
@@ -298,12 +321,11 @@ class SpotifyClient:
                         if wait <= 10 and attempt == 0:      # kurzer Stau: einmal kurz warten
                             time.sleep(wait or 1)
                             continue
-                        self.cooldown_until = time.time() + wait
-                        self._probe_at = time.time() + PROBE_EVERY
-                        log.error("Spotify-Kontingent aufgebraucht – Pause bis %s (%d Min). Aufruf: %s",
-                                  time.strftime("%d.%m. %H:%M", time.localtime(self.cooldown_until)), wait // 60,
-                                  getattr(fn, "__name__", fn))
-                        raise RateLimited(self.cooldown_until) from None
+                        until = self.cooldowns[key] = time.time() + wait
+                        self._probes[key] = time.time() + PROBE_EVERY
+                        log.error("Spotify sperrt %s bis %s (%d Min, Kontingent aufgebraucht)", key,
+                                  time.strftime("%d.%m. %H:%M", time.localtime(until)), wait // 60)
+                        raise RateLimited(until, key) from None
                     # Spotify senkt Höchstwerte für "limit" teils ohne Ankündigung (z. B. Künstler-Alben).
                     # Dann einmal mit 10 wiederholen – alle Aufrufer blättern über len(items).
                     if e.http_status == 400 and "Invalid limit" in str(e) and (kwargs.get("limit") or 0) > 10 and attempt == 0:
