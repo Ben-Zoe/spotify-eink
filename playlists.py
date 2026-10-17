@@ -25,10 +25,13 @@ DEFINITIONS = [
 ]
 
 
+LIMIT_MSG = "Spotify war kurz gesperrt (zu viele Anfragen) – wird automatisch nachgeholt."
+
 class AutoPlaylists:
     def __init__(self, hist, stats, sp, cfg: dict):
         self.h, self.stats, self.sp, self.cfg = hist, stats, sp, cfg
         self.lock = threading.Lock()
+        self.retry_at = 0.0   # nach einer Spotify-Sperre: wann der Zeitplaner nachholt
 
     # ------------------------------------------------------------ Auswahl
     def _top(self, where: str, args: tuple, n: int, having: str = "", order: str = "plays DESC, ms DESC") -> list[dict]:
@@ -108,9 +111,12 @@ class AutoPlaylists:
                 nm, tr = self.tracks(key)
             except Exception:
                 nm, tr = name, []
+            err = r.get("error")
+            if err and err.startswith("Spotify-Limit erreicht"):     # alter Text mit Uhrzeit (vor 1.0.0-beta.2)
+                err = LIMIT_MSG
             out.append(dict(key=key, name=nm, description=desc, enabled=key in enabled,
                             playlist_id=r.get("playlist_id"), count=r.get("count"), updated_at=r.get("updated_at"),
-                            error=r.get("error"), available=len(tr),
+                            error=err, available=len(tr),
                             preview=[dict(title=t["title"], artist=t["artist"], plays=t["plays"]) for t in tr[:5]]))
         return out
 
@@ -118,15 +124,32 @@ class AutoPlaylists:
     def sync(self, keys: list[str] | None = None) -> list[dict]:
         keys = keys or list(self.cfg["playlists"]["enabled"])
         results = []
+        self.retry_at = 0.0
         with self.lock:
-            for key in keys:
+            for i, key in enumerate(keys):
                 try:
                     results.append(self._sync_one(key))
                 except Exception as e:
+                    until = getattr(e, "until", None)
+                    if until:
+                        # Spotify-Sperre: kein Grund, die übrigen auch noch zu versuchen. Der Zeitplaner
+                        # holt alles nach, sobald die Sperre vorbei ist – darum ohne Uhrzeit im Text.
+                        self.retry_at = until + 120
+                        log.info("Playlists: Spotify-Sperre, wird nach %s nachgeholt",
+                                 time.strftime("%H:%M", time.localtime(self.retry_at)))
+                        for k in keys[i:]:
+                            self._save(k, None, None, None, LIMIT_MSG)
+                            results.append(dict(key=k, ok=False, error=LIMIT_MSG, retry_at=self.retry_at))
+                        break
                     log.warning("Playlist %s: %s", key, e)
                     self._save(key, None, None, None, str(getattr(e, "msg", None) or e))
                     results.append(dict(key=key, ok=False, error=str(getattr(e, "msg", None) or e)))
         return results
+
+    def pending_limit(self) -> bool:
+        """Steht noch irgendwo ein Fehler wegen einer Spotify-Sperre (auch aus älteren Versionen)?"""
+        return bool(self.h.query("SELECT 1 FROM auto_playlists WHERE error = ? OR error LIKE 'Spotify-Limit erreicht%' LIMIT 1",
+                                 (LIMIT_MSG,)))
 
     def _save(self, key, pid, name, count, error=None):
         old = self.h.query("SELECT * FROM auto_playlists WHERE key=?", (key,))

@@ -18,6 +18,7 @@ class Scheduler(threading.Thread):
         self.s, self.clock = shared, clock
         self.temps: collections.deque = collections.deque(maxlen=24 * 60)   # 24 h im Minutentakt
         self._last_temp = 0.0
+        self._playlist_retry_checked = False
 
     def run(self) -> None:
         time.sleep(20)   # nach dem Start erst einmal in Ruhe hochfahren lassen
@@ -43,6 +44,19 @@ class Scheduler(threading.Thread):
                 h.set("playlists_last_day", today)
                 res = self.s.playlists.sync()
                 log.info("Playlists automatisch aktualisiert: %d ok, %d mit Fehler",
+                         sum(r["ok"] for r in res), sum(not r["ok"] for r in res))
+
+        # Wegen Spotify-Sperre ausgefallen? Nach Ablauf nachholen (auch nach einem Neustart)
+        if self.s.playlists:
+            retry = getattr(self.s.playlists, "retry_at", 0.0)
+            if not retry and not self._playlist_retry_checked:
+                self._playlist_retry_checked = True
+                if self.s.playlists.pending_limit():
+                    retry = self.s.playlists.retry_at = time.time() + 300
+            if retry and time.time() >= retry:
+                self.s.playlists.retry_at = 0.0
+                res = self.s.playlists.sync()
+                log.info("Playlists nachgeholt: %d ok, %d mit Fehler",
                          sum(r["ok"] for r in res), sum(not r["ok"] for r in res))
 
         # Discover Weekly (Mo) und Release Radar (Fr) sichern, solange gerade nichts läuft
