@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+### Neu
+- **Updates per Knopf** unter System → Software & Gerät: prüft alle 6 Stunden, zeigt „Was ist neu?“, installiert ohne SSH und startet neu; bei Fehlern automatisch zurück auf die bisherige Version, „Vorherige Version wiederherstellen“ jederzeit. Punkt am Zahnrad, wenn ein Update bereitliegt. Hinweis, wenn Systemteile ein `./update.sh` per SSH brauchen
+- App-Neustart, Pi-Neustart und Herunterfahren stehen jetzt oben auf der System-Seite
+- **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
+
 ### Behoben
 - **Spotify-Limit:** Spotify gibt neuen Apps nur ein Tageskontingent. Beim ersten Start war es nach gut einer halben Stunde aufgebraucht (Neuheiten- und Genre-Suche fragten alle 3–4 Sekunden), danach hing die App bis zu 24 Stunden, weil spotipy das „Retry-After“ abwartete. Jetzt:
   - 429 wird nie automatisch abgewartet; die App merkt sich die Sperre, sperrt nur die betroffene Aufrufart (z. B. Pause), fragt dort alle 10 Minuten einmal nach (Spotify hebt Sperren oft früher auf) und zeigt „Spotify-Pause – weiter um …“ auf Display und Webapp

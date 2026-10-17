@@ -37,6 +37,13 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 .row input[type=time] { width: auto; }
 .row select { width: auto; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.actions.dev { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.upd-line { margin: 4px 0 0; font-size: 17px; }
+.upd-line b { font-weight: 800; }
+.commits { margin: 8px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
+.commits b { color: var(--ink); font-weight: 600; }
+.updlog { margin: 10px 0 0; padding-left: 22px; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#updList summary { cursor: pointer; margin-top: 8px; font-weight: 700; }
 .msg { margin-top: 10px; font-weight: 700; }
 .msg.err { color: var(--red); }
 .danger { border-color: var(--red) !important; color: var(--red) !important; background: transparent !important; }
@@ -58,6 +65,27 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
   <p class="lede" id="lede">Wird geladen …</p>
   <div class="tiles" id="tiles"></div>
   <div id="power"></div>
+
+  <section aria-labelledby="hDev" id="geraet">
+    <h2 id="hDev">Software &amp; Gerät</h2>
+    <p class="upd-line" id="updLine">Suche nach Updates …</p>
+    <div class="warn" id="updWarn" hidden></div>
+    <details id="updList" hidden><summary id="updSum"></summary><ul class="commits" id="updCommits"></ul></details>
+    <ol class="updlog" id="updLog" hidden></ol>
+    <div class="actions">
+      <button class="btn" type="button" id="uInstall" hidden>Jetzt aktualisieren</button>
+      <button class="btn secondary" type="button" id="uCheck">Nach Updates suchen</button>
+      <button class="btn secondary" type="button" id="uBack" hidden>Vorherige Version wiederherstellen</button>
+    </div>
+    <p class="msg" id="updMsg" role="status"></p>
+    <div class="actions dev">
+      <button class="btn secondary" type="button" data-act="redraw">Display neu zeichnen</button>
+      <button class="btn secondary" type="button" data-act="restart">App neu starten</button>
+      <button class="btn secondary" type="button" data-act="reboot">Pi neu starten</button>
+      <button class="btn secondary danger" type="button" data-act="poweroff">Herunterfahren</button>
+    </div>
+    <p class="msg" id="devMsg" role="status"></p>
+  </section>
 
   <div class="cols">
     <section aria-labelledby="hTemp">
@@ -103,6 +131,9 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
               <select id="w_day"><option value="0">Montag</option><option value="1">Dienstag</option><option value="2">Mittwoch</option><option value="3">Donnerstag</option><option value="4">Freitag</option><option value="5">Samstag</option><option value="6">Sonntag</option></select></div>
             <div class="row"><label for="w_start">Ab</label><input id="w_start" type="time"></div>
             <div class="row"><label for="w_end">Bis</label><input id="w_end" type="time"></div>
+          </fieldset>
+          <fieldset><legend>Webapp</legend>
+            <div class="row"><label for="u_idle">Automatisch abmelden<small>nach so vielen Minuten ohne Bedienung, 0 = nie</small></label><span class="num">nach <input id="u_idle" type="number" min="0" max="1440"> Min</span></div>
           </fieldset>
         </div>
       </div>
@@ -152,17 +183,6 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
       <p class="msg" id="bMsg" role="status"></p>
     </form>
     <details style="margin-top:12px"><summary>Vorhandene Backups anzeigen</summary><ul class="blist" id="bList"><li>…</li></ul></details>
-  </section>
-
-  <section aria-labelledby="hDev">
-    <h2 id="hDev">Gerät</h2>
-    <div class="actions">
-      <button class="btn secondary" type="button" data-act="redraw">Display neu zeichnen</button>
-      <button class="btn secondary" type="button" data-act="restart">App neu starten</button>
-      <button class="btn secondary" type="button" data-act="reboot">Pi neu starten</button>
-      <button class="btn secondary danger" type="button" data-act="poweroff">Herunterfahren</button>
-    </div>
-    <p class="msg" id="devMsg" role="status"></p>
   </section>
 
   <section aria-labelledby="hLog">
@@ -296,6 +316,7 @@ const F = {
   display: {partial_refresh: ["d_partial", "c"], full_refresh_every: ["d_full", "n"], rotate: ["d_rotate", "rot"]},
   night: {enabled: ["n_on", "c"], start: ["n_start", "v"], end: ["n_end", "v"], show_music: ["n_music", "c"]},
   weekly: {enabled: ["w_on", "c"], weekday: ["w_day", "n"], start: ["w_start", "v"], end: ["w_end", "v"]},
+  web: {idle_logout_minutes: ["u_idle", "n"]},
   backup: {host: ["k_host", "v"], share: ["k_share", "v"], path: ["k_path", "v"], user: ["k_user", "v"], folder: ["k_folder", "v"],
            enabled: ["k_on", "c"], day: ["k_day", "n"], time: ["k_time", "v"], keep: ["k_keep", "n"]},
 };
@@ -315,10 +336,10 @@ function collect(sections) {
       out[sec][k] = t === "c" ? e.checked : t === "rot" ? (e.checked ? 180 : 0) : t === "n" ? +e.value : e.value; } }
   return out;
 }
-async function loadSettings() { S = await api("/api/settings"); fill(["behaviour", "display", "night", "weekly", "backup"]); }
+async function loadSettings() { S = await api("/api/settings"); fill(["behaviour", "display", "night", "weekly", "web", "backup"]); }
 $("settings").onsubmit = async (e) => {
   e.preventDefault();
-  try { const r = await api("/api/settings", collect(["behaviour", "display", "night", "weekly"]));
+  try { const r = await api("/api/settings", collect(["behaviour", "display", "night", "weekly", "web"]));
     $("setMsg").className = "msg" + (r.errors ? " err" : ""); $("setMsg").textContent = r.errors ? r.errors.join(", ") : "Gespeichert. Das Display zeichnet gleich neu.";
     S = {...S, ...r}; }
   catch (err) { $("setMsg").className = "msg err"; $("setMsg").textContent = err.message; }
@@ -369,6 +390,69 @@ async function loadList() {
 }
 document.querySelector("details").addEventListener("toggle", (e) => { if (e.target.open) loadList(); });
 
+/* ---------- Updates ---------- */
+let U = null, updPoll = null;
+const dday = (ts) => ts ? new Date(ts * 1000).toLocaleDateString("de-DE", {day: "numeric", month: "long"}) : "";
+function renderUpdate(u) {
+  U = u;
+  const line = $("updLine"), warn = $("updWarn");
+  $("uInstall").hidden = true; $("uBack").hidden = !(u.available && u.can_rollback) || u.running;
+  $("updList").hidden = true; warn.hidden = true;
+  $("uCheck").disabled = $("uInstall").disabled = !!u.running;
+  if (!u.available) { line.textContent = "Updates per Knopf sind hier nicht verfügbar."; $("uCheck").hidden = true; return; }
+  const cur = `Installiert: ${u.version || u.current}${u.current_date ? ` vom ${dday(u.current_date)}` : ""}.`;
+  if (u.running) line.replaceChildren(el("b", null, "Update läuft: "), document.createTextNode(u.step || "…"));
+  else if (u.pinned) line.textContent = cur + " Die Version ist fest eingestellt (Tag), Updates bitte per SSH.";
+  else if (u.behind) {
+    line.replaceChildren(el("b", null, `Neue Version verfügbar`), document.createTextNode(` – ${u.behind} ${u.behind === 1 ? "Änderung" : "Änderungen"}. ${cur}`));
+    $("uInstall").hidden = !!u.dirty;
+    $("updList").hidden = false; $("updSum").textContent = "Was ist neu?";
+    $("updCommits").replaceChildren(...u.commits.map(c => { const li = el("li"); li.append(el("b", null, c.subject), document.createTextNode(` · ${dday(c.date)}`)); return li; }));
+  } else line.textContent = `${cur} Du bist auf dem neuesten Stand${u.checked_at ? ` (geprüft ${ago(u.checked_at)})` : ""}.`;
+  const warns = [];
+  if (u.dirty) warns.push("Auf dem Pi wurden Programmdateien von Hand geändert – bitte per SSH aktualisieren (git status zeigt, welche).");
+  if (u.system_changes && u.behind) warns.push("Dieses Update ändert auch Systemteile (DNS-Helfer, Dienst). Danach einmal per SSH ausführen: cd ~/spotify-eink && ./update.sh");
+  else if (u.system_outdated) warns.push("Systemteile sind nicht auf dem neuesten Stand. Einmal per SSH ausführen: cd ~/spotify-eink && ./update.sh");
+  else if (u.system_outdated === null) warns.push("Einmal per SSH ./update.sh ausführen – danach erkennt die Webapp selbst, ob Systemteile ein Update brauchen.");
+  if (warns.length) { warn.hidden = false; warn.textContent = warns.join(" "); }
+  const lg = $("updLog"); lg.hidden = !(u.running || u.log.length) ; lg.replaceChildren(...u.log.map(l => el("li", null, l)));
+  const m = $("updMsg");
+  if (u.error) { m.className = "msg err"; m.textContent = "Update fehlgeschlagen: " + u.error; }
+  else if (u.last_result) { m.className = "msg"; m.textContent = u.last_result; }
+}
+async function loadUpdate() {
+  try { const u = await api("/api/update"); renderUpdate(u);
+    if (u.available && !u.checked_at && !u.running && !u.pinned) renderUpdate(await api("/api/update/check", {}));   // direkt nach dem Start noch nie geprüft
+  } catch {}
+}
+function watchUpdate(before) {
+  // Während des Updates mitlesen; nach dem Neustart ist die App kurz weg, dann neu laden
+  clearInterval(updPoll); let gone = false;
+  updPoll = setInterval(async () => {
+    try {
+      const u = await api("/api/update");
+      if (gone || (u.current && u.current !== before && !u.running)) { clearInterval(updPoll); location.reload(); return; }
+      renderUpdate(u);
+      if (!u.running && (u.error || u.last_result === "Schon auf dem neuesten Stand.")) clearInterval(updPoll);
+    } catch { gone = true; $("updLine").replaceChildren(el("b", null, "App startet neu … "), document.createTextNode("die Seite lädt gleich von selbst.")); }
+  }, 2000);
+}
+$("uCheck").onclick = async () => {
+  $("uCheck").disabled = true; $("updLine").textContent = "Suche nach Updates …";
+  try { renderUpdate(await api("/api/update/check", {})); } catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
+  $("uCheck").disabled = false;
+};
+$("uInstall").onclick = async () => {
+  if (!confirm(`Update installieren? Die App startet danach kurz neu (etwa 20 Sekunden).`)) return;
+  try { const before = U.current; await api("/api/update/install", {}); watchUpdate(before); loadUpdate(); }
+  catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
+};
+$("uBack").onclick = async () => {
+  if (!confirm("Zur vorherigen Version zurückkehren? Die App startet danach kurz neu.")) return;
+  try { const before = U.current; await api("/api/update/rollback", {}); watchUpdate(before); loadUpdate(); }
+  catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
+};
+
 /* ---------- Gerät ---------- */
 const CONFIRM = {restart: "App jetzt neu starten?", reboot: "Den Pi jetzt neu starten? Das dauert etwa eine Minute.",
                  poweroff: "Den Pi wirklich herunterfahren? Danach musst du kurz den Strom trennen, um ihn wieder einzuschalten."};
@@ -393,6 +477,7 @@ $("onlyWarn").onchange = loadLog;
 
 loadSystem(); loadSettings(); loadLog();
 setInterval(loadSystem, 10000); setInterval(loadLog, 10000);
+loadUpdate(); setInterval(() => { if (!updPoll) loadUpdate(); }, 60000);
 if (location.hash === "#einstellungen") setTimeout(() => $("einstellungen").scrollIntoView(), 300);
 </script>
 </body>

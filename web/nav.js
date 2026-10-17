@@ -18,14 +18,31 @@
 
   // Abgelaufene Anmeldung: jede API-Antwort 401 führt zur Login-Seite
   const _fetch = window.fetch.bind(window);
+  const toLogin = async (r) => {
+    let idle = false;
+    try { idle = !!(await r.clone().json()).idle; } catch (e) {}
+    location.replace("/login?" + (idle ? "idle=1&" : "") + "next=" + encodeURIComponent(location.pathname + location.search));
+  };
   window.fetch = async (...args) => {
     const r = await _fetch(...args);
     const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
-    if (r.status === 401 && url.startsWith("/api/") && !url.startsWith("/api/auth/")) {
-      location.replace("/login?next=" + encodeURIComponent(location.pathname + location.search));
-    }
+    if (r.status === 401 && url.startsWith("/api/") && !url.startsWith("/api/auth/")) toLogin(r);
     return r;
   };
+
+  // Automatisch abmelden nach X Minuten ohne Bedienung: Der Pi entscheidet (Sitzung),
+  // die Seite meldet echte Bedienung höchstens einmal pro Minute und fragt regelmäßig nach.
+  let lastPing = Date.now();
+  const touched = () => {
+    if (Date.now() - lastPing < 60000) return;
+    lastPing = Date.now();
+    _fetch("/api/auth/ping", {method: "POST"}).then((r) => { if (r.status === 401) toLogin(r); }).catch(() => {});
+  };
+  ["pointerdown", "keydown", "wheel", "touchstart"].forEach((ev) => addEventListener(ev, touched, {passive: true, capture: true}));
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    _fetch("/api/auth/me").then((r) => { if (r.status === 401) toLogin(r); }).catch(() => {});
+  }, 60000);
 
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem("eink_me") || "null"); } catch (e) { cached = null; }
@@ -46,6 +63,11 @@
     const link = ([href, label, d], cls) =>
       `<a href="${href}"${cls ? ` class="${cls}"` : ""}${href === here ? ' aria-current="page"' : ""}${cls ? ` aria-label="${label}"` : ""}>${ico(d)}<span>${label}</span></a>`;
     nav.innerHTML = tabs.filter((t) => RANK[role] >= RANK[t[3]]).map((t) => link(t)).join("") + link(gear, "gear");
+    // Punkt am Zahnrad: neue Version verfügbar (nur Admin)
+    if (admin && me && me.update_available) {
+      const g = nav.querySelector("a.gear svg");
+      if (g) { const b = document.createElement("b"); b.className = "badge-n badge-up"; b.setAttribute("aria-label", "Update verfügbar"); g.after(b); }
+    }
     // Unternavigation im Systembereich (nur Admin)
     const sys = document.getElementById("sysnav");
     if (sys) sys.innerHTML = admin ? `<nav class="pageswitch" aria-label="Systembereich">${SYS.map(([h, l]) =>

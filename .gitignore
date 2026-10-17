@@ -15,3 +15,4 @@ cache/
 # Python
 __pycache__/
 *.pyc
+.update_previous

@@ -28,10 +28,10 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup"}
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
-         "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/logout",
+         "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
 ADMIN = {"/system", "/dns", "/benutzer", "/api/system", "/api/logs", "/api/system/action"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users")
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 
@@ -100,10 +100,28 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             return (jsonify(error="Noch kein Benutzer angelegt.", setup=True), 401) if path.startswith("/api/") \
                 else redirect("/setup")
         g.user = current_user()
+        idle_out = False
+        if g.user:
+            # Automatisch abmelden nach X Minuten ohne Bedienung. Abfragen im Hintergrund
+            # (GET /api/…, Bilder) zählen nicht, nur Seitenaufrufe, Aktionen und /api/auth/ping.
+            idle = int(shared.cfg["web"].get("idle_logout_minutes") or 0) * 60
+            now = time.time()
+            act = session.get("act")
+            if idle and act and now - act > idle:
+                log.info("%s nach %d Min ohne Bedienung abgemeldet", g.user["name"], idle // 60)
+                session.clear()
+                g.user, idle_out = None, True
+            else:
+                passive = method == "GET" and (path.startswith("/api/") or path == "/display.png")
+                if not act or (not passive and now - act > 20):   # Cookie nicht bei jedem Klick neu schreiben
+                    session["act"] = now
         if not g.user:
             if path.startswith("/api/"):
-                return jsonify(error="Bitte anmelden.", login=True), 401
-            return redirect("/login" + (f"?next={request.full_path.rstrip('?')}" if path != "/" else ""))
+                return jsonify(error="Bitte anmelden.", login=True, idle=idle_out), 401
+            q = [f"next={request.full_path.rstrip('?')}"] if path != "/" else []
+            if idle_out:
+                q.append("idle=1")
+            return redirect("/login" + ("?" + "&".join(q) if q else ""))
         if ROLES[g.user["role"]] < ROLES[need]:
             if path.startswith("/api/"):
                 return jsonify(error="Dafür fehlen dir die Rechte."), 403
@@ -127,6 +145,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         session.clear()
         session.permanent = bool(remember)
         session["uid"], session["ver"] = u["id"], u["ver"]
+        session["act"] = time.time()
 
     @app.post("/api/auth/setup")
     def auth_setup():
@@ -165,7 +184,45 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/api/auth/me")
     def auth_me():
-        return jsonify(Users.public(g.user))
+        me = Users.public(g.user)
+        me["idle_logout_minutes"] = int(shared.cfg["web"].get("idle_logout_minutes") or 0)
+        if g.user["role"] == "admin" and shared.updater:
+            me["update_available"] = shared.updater.state["behind"] > 0
+        return jsonify(me)
+
+    @app.post("/api/auth/ping")
+    def auth_ping():
+        """Die Seite meldet: jemand bedient gerade (Tippen, Scrollen) – zählt gegen das Abmelden."""
+        return jsonify(ok=True)
+
+    # ------------------------------------------------ Updates
+    @app.get("/api/update")
+    def update_status():
+        if not shared.updater:
+            return jsonify(available=False)
+        return jsonify(available=True, **shared.updater.status())
+
+    @app.post("/api/update/check")
+    def update_check():
+        if not shared.updater:
+            return jsonify(error="Updates per Knopf sind hier nicht verfügbar."), 404
+        return jsonify(available=True, **shared.updater.check())
+
+    @app.post("/api/update/install")
+    def update_install():
+        if not shared.updater:
+            return jsonify(error="Updates per Knopf sind hier nicht verfügbar."), 404
+        if not shared.updater.start_install():
+            return jsonify(error="Ein Update läuft bereits."), 409
+        log.info("Update gestartet von %s", g.user["name"])
+        return jsonify(ok=True)
+
+    @app.post("/api/update/rollback")
+    def update_rollback():
+        if not shared.updater or not shared.updater.start_rollback():
+            return jsonify(error="Keine vorherige Version gespeichert oder ein Update läuft."), 409
+        log.info("Zurück zur vorherigen Version, gestartet von %s", g.user["name"])
+        return jsonify(ok=True)
 
     @app.post("/api/auth/password")
     def auth_password():

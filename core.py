@@ -43,7 +43,8 @@ DEFAULTS = {
                  "include_features": False},
     "backup": {"enabled": False, "target": "smb", "host": "", "share": "", "path": "spotify-eink",
                "user": "", "password": "", "folder": "", "day": 1, "time": "03:30", "keep": 12},
-    "web": {"enabled": True, "host": "0.0.0.0", "port": 8080, "public_url": ""},
+    "web": {"enabled": True, "host": "0.0.0.0", "port": 8080, "public_url": "",
+            "idle_logout_minutes": 30},    # 0 = nie automatisch abmelden
     "history": {"enabled": True, "file": "history.db", "musicbrainz": True},
 }
 # Was die Webapp ändern darf: Abschnitt -> Schlüssel -> (Typ, Min, Max)
@@ -69,6 +70,7 @@ EDITABLE = {
               "device_name": (str, None, 100), "capture_time": ("time", None, None), "auto_save": (bool, None, None)},
     "releases": {"enabled": (bool, None, None), "use_liked": (bool, None, None), "use_followed": (bool, None, None),
                  "use_history": (bool, None, None), "min_liked": (int, 1, 20), "include_features": (bool, None, None)},
+    "web": {"idle_logout_minutes": (int, 0, 1440)},
     "backup": {"enabled": (bool, None, None), "target": (("choice", "smb", "folder"), None, None),
                "host": (str, None, 200), "share": (str, None, 200), "path": (str, None, 300),
                "user": (str, None, 200), "password": ("secret", None, 200), "folder": (str, None, 300),
@@ -255,6 +257,7 @@ class Shared:
         self.mixes = None
         self.dns = None
         self.scheduler = None
+        self.updater = None
         self.sp = None
 
     def poke(self, redraw: bool = False) -> None:

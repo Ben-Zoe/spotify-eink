@@ -81,6 +81,7 @@ enabled = true             # Webapp: http://<hostname>.local:8080
 host = "0.0.0.0"           # "127.0.0.1" = nur vom Pi selbst erreichbar
 port = 8080
 public_url = ""            # leer = automatisch http://<IP-Adresse>:8080 (für den QR-Code)
+idle_logout_minutes = 30   # nach so vielen Minuten ohne Bedienung abmelden, 0 = nie (auch unter System änderbar)
 
 [history]
 enabled = true             # Verlauf & Statistik mitschreiben

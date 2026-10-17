@@ -314,6 +314,11 @@ def main() -> None:
             shared.dns.start()
 
         shared.sp = sp
+        from updater import Updater
+        # Demo: echte Prüfung gegen GitHub, aber nie selbst neu starten
+        shared.updater = Updater(APP_DIR, restart=(lambda: log.info("Demo: Neustart nach Update übersprungen"))
+                                 if args.fake else None)
+        shared.updater.start()
         from scheduler import Scheduler
         shared.scheduler = Scheduler(shared)
         shared.scheduler.start()

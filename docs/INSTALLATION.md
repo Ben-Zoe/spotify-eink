@@ -233,12 +233,16 @@ In der Webapp unter **System → DNS** einschalten, Werbeblocker-Liste wählen, 
 
 ## 11. Updates einspielen
 
+**Per Knopf (empfohlen):** Webapp → **System** → **Software & Gerät**. Der Pi schaut alle 6 Stunden nach einer neuen Version; ist eine da, erscheint ein Punkt am Zahnrad. „Was ist neu?“ zeigt die Änderungen, **Jetzt aktualisieren** installiert sie und startet die App neu (etwa 20 Sekunden). Schlägt etwas fehl, bleibt automatisch die bisherige Version. Mit **Vorherige Version wiederherstellen** geht es jederzeit einen Schritt zurück.
+
+Der Knopf arbeitet ohne root-Rechte. Ändert ein Update Systemteile (DNS-Helfer, Dienst-Datei, Rechte), sagt die Seite Bescheid – dann einmal per SSH:
+
 ```bash
 cd ~/spotify-eink
 ./update.sh
 ```
 
-Holt die neueste Version aus dem Repository, aktualisiert Python-Pakete, Dienst und DNS-Hilfsprogramm und startet das Display neu.
+`update.sh` holt die neueste Version, aktualisiert Python-Pakete, Dienst und DNS-Hilfsprogramm und startet das Display neu.
 
 **Eine bestimmte Version** (z. B. die Beta) statt der neuesten:
 

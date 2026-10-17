@@ -28,6 +28,11 @@ install_system() {
     | sudo tee /etc/systemd/system/spotify-eink.service >/dev/null
   sudo systemctl daemon-reload
   sudo systemctl enable spotify-eink.service
+
+  # Fingerabdruck der root-Teile: daran erkennt die Webapp, ob nach einem Update
+  # per Knopf noch einmal ./update.sh nötig ist (Berechnung identisch in updater.py)
+  cat "$APP_DIR/dnsctl.py" "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
+    | sha256sum | cut -d' ' -f1 | sudo tee /usr/local/lib/spotify-eink/system.stamp >/dev/null
 }
 
 if [ "$SYSTEM_ONLY" = 1 ]; then

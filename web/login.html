@@ -72,6 +72,8 @@ function mode() {
   document.title = "Einrichten";
 }
 
+if (params.get("idle")) $("lede").textContent = "Du wurdest abgemeldet, weil eine Weile niemand die Webapp bedient hat. Bitte melde dich neu an.";
+
 fetch("/api/auth/status").then(r => r.json()).then(s => {
   if (s.user) { location.replace(next); return; }
   if (s.setup !== setup) { location.replace(s.setup ? "/setup" : "/login"); return; }
