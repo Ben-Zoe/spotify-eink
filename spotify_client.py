@@ -93,6 +93,7 @@ def _queue_item(item: dict) -> QueueItem:
 # Threads, deren Spotify-Aufrufe gedrosselt werden (Namen siehe threading.Thread(name=...))
 BACKGROUND_THREADS = {"releases", "genres", "scheduler"}
 BG_PER_HOUR = 20     # Standard; einstellbar unter [spotify] background_per_hour
+PROBE_EVERY = 3600   # während einer Sperre stündlich eine Probe-Anfrage
 BG_BURST = 8         # so viele dürfen am Stück kommen (z. B. Discover-Weekly-Abruf)
 
 
@@ -244,6 +245,7 @@ class SpotifyClient:
         self.stall = StallGuard()
         self.usage = Usage()
         self.cooldown_until = 0.0
+        self._probe_at = 0.0      # während einer Sperre: wann vorsichtig nachgefragt wird
         self._bucket = (BG_BURST, time.monotonic())   # (Guthaben, Zeitpunkt) für Hintergrund-Aufrufe
 
     # ---- Kontingent
@@ -272,7 +274,11 @@ class SpotifyClient:
 
     def _call(self, fn, *args, **kwargs):
         if self.limited_until():
-            raise RateLimited(self.cooldown_until)
+            # Spotify hebt Sperren oft früher auf als angekündigt: einmal pro Stunde
+            # mit einer einzigen Anfrage nachsehen, sonst ohne Netz ablehnen.
+            if time.time() < self._probe_at or threading.current_thread().name in BACKGROUND_THREADS:
+                raise RateLimited(self.cooldown_until)
+            self._probe_at = time.time() + PROBE_EVERY
         background = threading.current_thread().name in BACKGROUND_THREADS
         if background:
             self._wait_background_budget()
@@ -280,7 +286,12 @@ class SpotifyClient:
             for attempt in range(2):
                 self.usage.count(background)
                 try:
-                    return fn(*args, **kwargs)
+                    result = fn(*args, **kwargs)
+                    if self.cooldown_until:
+                        if self.limited_until():
+                            log.info("Spotify antwortet wieder – Sperre früher vorbei als angekündigt")
+                        self.cooldown_until = 0.0
+                    return result
                 except spotipy.SpotifyException as e:
                     if e.http_status == 429:
                         wait = _retry_after(e)
@@ -288,6 +299,7 @@ class SpotifyClient:
                             time.sleep(wait or 1)
                             continue
                         self.cooldown_until = time.time() + wait
+                        self._probe_at = time.time() + PROBE_EVERY
                         log.error("Spotify-Kontingent aufgebraucht – Pause bis %s (%d Min). Aufruf: %s",
                                   time.strftime("%d.%m. %H:%M", time.localtime(self.cooldown_until)), wait // 60,
                                   getattr(fn, "__name__", fn))
