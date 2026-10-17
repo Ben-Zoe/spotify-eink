@@ -12,6 +12,8 @@ Restart=always
 # erlaubt Port 80 (Webapp ohne :8080), ohne als root zu laufen
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 RestartSec=10
+# Beenden dauert normalerweise unter 5 s; nie die vollen 90 s Standard abwarten
+TimeoutStopSec=20
 
 [Install]
 WantedBy=multi-user.target

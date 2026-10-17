@@ -9,6 +9,7 @@
   - Abfrage beim Abspielen alle 30 s plus genau zum Songende, im Leerlauf alle 2 Minuten, nachts alle 5 Minuten, bei offener Webapp alle 10 s
   - Warteschlange nur bei Songwechsel, Künstler-Neuheiten einmal pro Woche, Podcasts zweimal täglich, Genres zuerst über MusicBrainz
   - System-Seite zeigt die Spotify-Anfragen des Tages
+- Neustart (update.sh, systemctl restart) dauerte 1–2 Minuten: SIGTERM wurde von der abgesicherten Hauptschleife abgefangen; jetzt sofort, mit Notbremse nach 15 s und TimeoutStopSec=20
 - Webapp blieb stehen (Fortschritt „unter 1 Min“, Regler sprang zurück), wenn das Display nicht reagierte: Das Display zeichnet jetzt in einem eigenen Thread, wartet höchstens 30 s auf die BUSY-Leitung und meldet den Fehler in der Webapp
 - Suche, Neuheiten und Podcast-Folgen scheiterten mit „Fehlende Berechtigung“ (market=from_token entfernt)
 - Fehlermeldungen von Spotify werden im Klartext angezeigt und protokolliert

@@ -12,6 +12,7 @@ import argparse
 import logging
 import signal
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -44,8 +45,9 @@ def demo_state(name: str) -> NowPlaying | None:
 
 
 # ---------------------------------------------------------------- Hauptschleife
-class _Stop(Exception):
-    pass
+class _Stop(BaseException):
+    """SIGTERM (systemctl stop/restart). BaseException, damit es nicht im
+    "except Exception" der Hauptschleife hängen bleibt und ignoriert wird."""
 
 
 def _on_signal(*_):
@@ -328,6 +330,12 @@ def main() -> None:
         run(shared, sp, disp)
     except (KeyboardInterrupt, _Stop):
         log.info("Beende …")
+        # Notbremse: hängt irgendetwas beim Aufräumen (Display, Netz), nach 15 s hart beenden,
+        # statt systemd 90 s warten zu lassen
+        import os
+        bremse = threading.Timer(15, lambda: (log.warning("Aufräumen hängt – beende sofort"), os._exit(0)))
+        bremse.daemon = True      # darf das normale Beenden selbst nicht aufhalten
+        bremse.start()
     finally:
         if shared.tracker:
             shared.tracker.flush()

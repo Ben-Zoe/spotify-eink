@@ -224,7 +224,7 @@ class AsyncDisplay:
             finally:
                 self.busy_since = 0.0
 
-    def close(self, timeout: float = 45) -> None:
+    def close(self, timeout: float = 10) -> None:
         with self._cv:
             self._stop = True
             self._cv.notify()
