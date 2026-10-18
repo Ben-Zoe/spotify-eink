@@ -11,7 +11,7 @@ from history import COUNTED_MS
 
 log = logging.getLogger(__name__)
 DAY = 86400
-MARK = "Automatisch gepflegt von deinem Spotify-Display."
+MARK = "Automatisch gepflegt von Inklang."
 
 # Schlüssel, Name, Beschreibung
 DEFINITIONS = [
@@ -197,6 +197,6 @@ class AutoPlaylists:
         if not tracks:
             raise ValueError("In diesem Zeitraum gibt es keine Songs mit Spotify-Adresse.")
         name = f"Rückblick {P['label']}"
-        pid = self.sp.create_playlist(name, f"Deine Top {len(tracks)} aus {P['label']}. Erstellt von deinem Spotify-Display.")
+        pid = self.sp.create_playlist(name, f"Deine Top {len(tracks)} aus {P['label']}. Erstellt von Inklang.")
         self.sp.replace_playlist_items(pid, [t["uri"] for t in tracks])
         return dict(playlist_id=pid, name=name, count=len(tracks))

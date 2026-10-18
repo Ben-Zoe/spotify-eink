@@ -1,4 +1,6 @@
-# Spotify E-Ink Display (Raspberry Pi Zero + Waveshare 4.2")
+# Inklang
+
+**Spotify auf E-Ink:** Raspberry Pi Zero 2 W + Waveshare 4.2" zeigt, was läuft – mit Webapp als Fernbedienung, Statistik, Neuheiten, Backup, DNS-Server und HTTPS.
 
 **Version 1.0.0-beta.1** · [Änderungen](CHANGELOG.md) · [Installation](docs/INSTALLATION.md) · [Mitmachen](CONTRIBUTING.md)
 
@@ -74,10 +76,10 @@ Läuft automatisch mit: **http://eink.local:8080** (Hostname aus der Installatio
 USB-Soundkarte einstecken, dann:
 
 ```bash
-./setup_connect.sh "Spotify Display"
+./setup_connect.sh "Inklang"
 ```
 
-Das installiert [raspotify](https://github.com/dtcooper/raspotify) (librespot), findet die USB-Soundkarte und speichert die Anmeldung. Danach einmal in der Spotify-App auf dem Handy das Gerät „Spotify Display“ auswählen. Ab dann erscheint es auch in der Webapp und im Display-Kopf.
+Das installiert [raspotify](https://github.com/dtcooper/raspotify) (librespot), findet die USB-Soundkarte und speichert die Anmeldung. Danach einmal in der Spotify-App auf dem Handy das Gerät „Inklang“ auswählen. Ab dann erscheint es auch in der Webapp und im Display-Kopf.
 
 ## Verlauf & Statistik
 

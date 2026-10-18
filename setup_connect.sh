@@ -4,7 +4,7 @@
 # Braucht Pi Zero 2 W (oder neuer) – der alte Pi Zero W wird von raspotify nicht unterstützt.
 set -euo pipefail
 
-NAME="${1:-Spotify Display}"
+NAME="${1:-Inklang}"
 CONF=/etc/raspotify/conf
 
 if [ "$(uname -m)" = "armv6l" ]; then

@@ -92,8 +92,13 @@ class Mixes:
     # ------------------------------------------------------------ automatisch abrufen
     def _device(self):
         name = (self.c.get("device_name") or "").strip().lower()
-        for d in self.sp.devices():
+        devices = self.sp.devices()
+        for d in devices:
             if d.name.strip().lower() == name:
+                return d
+        # Vor der Umbenennung hieß der Pi-Lautsprecher "Spotify Display" – beide Namen akzeptieren
+        for d in devices:
+            if d.name.strip().lower() in ("inklang", "spotify display"):
                 return d
         return None
 
@@ -243,7 +248,7 @@ class Mixes:
                 pid = None
         if not pid:
             pid = self.sp.create_playlist(name, f"Schnappschuss von {snap['name']} ({snap['label']}). "
-                                                "Gesichert von deinem Spotify-Display.")
+                                                "Gesichert von Inklang.")
             self.sp.replace_playlist_items(pid, uris)
         self.h.execute("UPDATE mix_weeks SET saved_playlist=? WHERE kind=? AND week=?", (pid, kind, week))
         return dict(playlist_id=pid, name=name, count=len(uris))

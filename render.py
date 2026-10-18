@@ -432,7 +432,7 @@ def render_weekly(r: dict, now: datetime | None = None) -> Image.Image:
 def render_message(title: str, detail: str = "") -> Image.Image:
     img = Image.new("1", (W, H), WHITE)
     d = ImageDraw.Draw(img)
-    header(d, "SPOTIFY DISPLAY", datetime.now().strftime("%H:%M"))
+    header(d, "INKLANG", datetime.now().strftime("%H:%M"))
     d.text((W // 2, 120), title, font=font(24, True), fill=BLACK, anchor="mm")
     y = 160
     for line in wrap(d, detail, font(15), W - 4 * MARGIN, 4):

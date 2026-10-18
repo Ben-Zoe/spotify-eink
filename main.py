@@ -233,7 +233,7 @@ def main() -> None:
     logging.getLogger("smbprotocol").setLevel(logging.WARNING)
     logging.getLogger().addHandler(RING)
     from core import version
-    log.info("Spotify-Display %s startet", version())
+    log.info("Inklang %s startet", version())
     cfg = load_config(Path(args.config))
 
     if args.preview:

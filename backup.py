@@ -21,7 +21,7 @@ PREFIX = "spotify-eink-backup-"
 
 RESTORE_TXT = """Wiederherstellen
 ================
-1. Spotify-Display stoppen:   sudo systemctl stop spotify-eink
+1. Inklang stoppen:   sudo systemctl stop spotify-eink
 2. Dateien aus diesem ZIP in den Programmordner kopieren (z. B. ~/spotify-eink),
    vorhandene überschreiben.
 3. Starten:                    sudo systemctl start spotify-eink

@@ -202,7 +202,7 @@ class DnsManager(threading.Thread):
     def render(self, net: dict | None = None) -> str:
         net = net or network()
         c = self.c
-        lines = ["# Spotify-Display DNS – automatisch erzeugt, Änderungen in der Webapp vornehmen",
+        lines = ["# Inklang DNS – automatisch erzeugt, Änderungen in der Webapp vornehmen",
                  f"port={self.port}", "domain-needed", "bogus-priv", "no-resolv", "local-service", "bind-dynamic",
                  "dns-loop-detect", "cache-size=10000", "log-queries", f"log-facility={self.log_path}"]
         lines += [f"server={ip}" for ip in self.upstream()]

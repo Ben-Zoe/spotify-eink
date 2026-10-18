@@ -37,7 +37,7 @@ DEFAULTS = {
     "dns": {"enabled": False, "upstream": "quad9", "custom_upstream": "", "pi_name": "spotify.home",
             "blocking": True, "lists": ["hagezi-multi"], "custom_lists": [], "allow": [], "hosts": [],
             "forward_local": True, "port": 53},
-    "mixes": {"dw_url": "", "rr_url": "", "auto_capture": True, "device_name": "Spotify Display",
+    "mixes": {"dw_url": "", "rr_url": "", "auto_capture": True, "device_name": "Inklang",
               "capture_time": "03:30", "auto_save": False},
     "releases": {"enabled": True, "use_liked": True, "use_followed": True, "use_history": True, "min_liked": 1,
                  "include_features": False},

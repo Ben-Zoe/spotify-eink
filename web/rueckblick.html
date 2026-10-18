@@ -227,7 +227,7 @@ async function shareImage() {
   x.fillStyle = "#AD6C14"; x.fillRect(0, 1270, 1080, 80);
   x.fillStyle = "#000"; x.font = `700 32px ${F}`;
   x.fillText(clip(W.genres[0] ? `Top-Genre: ${W.genres[0].name}` : "", 600), 72, 1322);
-  x.font = `400 28px ${F}`; x.textAlign = "right"; x.fillText("Spotify-Display", 1008, 1322); x.textAlign = "left";
+  x.font = `400 28px ${F}`; x.textAlign = "right"; x.fillText("Inklang", 1008, 1322); x.textAlign = "left";
   const blob = await new Promise(r => c.toBlob(r, "image/png"));
   const file = new File([blob], `rueckblick-${P.label.replace(/[^\wäöüÄÖÜ-]+/g, "-")}.png`, {type: "image/png"});
   if (navigator.canShare && navigator.canShare({files: [file]})) {

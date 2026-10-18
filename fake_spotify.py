@@ -50,7 +50,7 @@ PODCASTS = [
     ("Der Laufpodcast", 25, 35),
     ("Kopf frei", 18, 25),
 ]
-DEVICES_DEMO = ["Spotify Display", "iPhone", "Arbeitszimmer-PC", "Auto (CarPlay)"]
+DEVICES_DEMO = ["Inklang", "iPhone", "Arbeitszimmer-PC", "Auto (CarPlay)"]
 
 
 def _catalog(seed: int = 7):
@@ -146,7 +146,7 @@ class FakeSpotify:
         self.idx, self.pos, self.playing, self.t = 0, 83_000, True, time.time()
         self.shuffle_on = False
         self.playlists: dict[str, dict] = {}
-        self.devices_ = [Device("pi", "Spotify Display", "Speaker", True, 62),
+        self.devices_ = [Device("pi", "Inklang", "Speaker", True, 62),
                          Device("phone", "iPhone", "Smartphone", False, 80),
                          Device("pc", "Arbeitszimmer-PC", "Computer", False, 40)]
 
@@ -462,9 +462,9 @@ def seed_history(hist, days: int = 430, seed: int = 42) -> None:
             sessions.append((7.3, rnd.uniform(25, 45), "Auto (CarPlay)", 0.65))
             sessions.append((13.5, rnd.uniform(60, 180), "Arbeitszimmer-PC", 0.05))
         else:
-            sessions.append((10.5, rnd.uniform(40, 120), "Spotify Display", 0.25))
+            sessions.append((10.5, rnd.uniform(40, 120), "Inklang", 0.25))
         sessions.append((19.5 + rnd.uniform(-1, 1), rnd.uniform(30, 150) * (1.3 if weekend else 1),
-                         rnd.choice(["Spotify Display", "Spotify Display", "iPhone"]), 0.15))
+                         rnd.choice(["Inklang", "Inklang", "iPhone"]), 0.15))
         for hour, minutes, device, p_pod in sessions:
             t = datetime(d.year, d.month, d.day).timestamp() + hour * 3600 + rnd.uniform(-1800, 1800)
             end = t + minutes * 60

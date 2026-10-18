@@ -59,7 +59,7 @@ use_history = true         # deine 30 meistgehörten Künstler
 dw_url = ""                # Teilen-Link aus der Spotify-App
 rr_url = ""
 auto_capture = true        # Mo/Fr nachts stumm über den Pi-Lautsprecher abrufen
-device_name = "Spotify Display"   # Name des Pi-Lautsprechers aus setup_connect.sh
+device_name = "Inklang"   # Name des Pi-Lautsprechers aus setup_connect.sh
 capture_time = "03:30"
 auto_save = false          # jede Woche als eigene Playlist sichern
 

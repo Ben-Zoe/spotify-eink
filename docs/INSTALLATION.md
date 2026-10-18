@@ -51,7 +51,7 @@ Das Display braucht eine eigene, kostenlose „App“ bei Spotify. Daraus bekomm
 
    | Feld | Eintrag |
    |---|---|
-   | App name | `Spotify Display` (frei wählbar) |
+   | App name | `Inklang` (frei wählbar, aber ohne „Spotify“ im Namen – das verbieten Spotifys Regeln) |
    | App description | `E-Ink-Anzeige im Wohnzimmer` (frei wählbar) |
    | Website | leer lassen |
    | **Redirect URIs** | `http://127.0.0.1:8888/callback` eintragen und auf **Add** klicken |
@@ -207,10 +207,10 @@ Spiel jetzt irgendwo Musik auf deinem Spotify-Konto ab. Nach spätestens 15 Seku
 USB-Soundkarte über den OTG-Adapter an die mittlere Buchse **„USB“** stecken (nicht „PWR“), Lautsprecher anschließen, dann:
 
 ```bash
-./setup_connect.sh "Spotify Display"
+./setup_connect.sh "Inklang"
 ```
 
-Anschließend in der Spotify-App am Handy einmal das Gerät **Spotify Display** auswählen. Ab dann taucht es auch in der Webapp auf. Dieser Lautsprecher wird auch für das automatische Sichern von Discover Weekly und Release Radar gebraucht.
+Anschließend in der Spotify-App am Handy einmal das Gerät **Inklang** auswählen. Ab dann taucht es auch in der Webapp auf. Dieser Lautsprecher wird auch für das automatische Sichern von Discover Weekly und Release Radar gebraucht.
 
 ---
 
