@@ -209,6 +209,10 @@ class DnsManager(threading.Thread):
         pi = (c.get("pi_name") or "").strip().lower()
         if pi and LABEL_RE.match(pi):
             lines.append(f"interface-name={pi},{net['iface']}")
+        # HTTPS-Adresse (z. B. ben-eink.dedyn.io) im Heimnetz direkt auf den Pi zeigen lassen
+        tls_name = str((self.cfg.get("https") or {}).get("domain") or "").strip().lower()
+        if tls_name and tls_name != pi and LABEL_RE.match(tls_name):
+            lines.append(f"interface-name={tls_name},{net['iface']}")
         for h in c.get("hosts") or []:
             n, ip = str(h.get("name", "")).strip().lower(), str(h.get("ip", "")).strip()
             try:

@@ -43,6 +43,8 @@ DEFAULTS = {
                  "include_features": False},
     "backup": {"enabled": False, "target": "smb", "host": "", "share": "", "path": "spotify-eink",
                "user": "", "password": "", "folder": "", "day": 1, "time": "03:30", "keep": 12},
+    "https": {"enabled": False, "provider": "desec", "domain": "", "token": "", "point_dns": True,
+              "port": 443, "redirect_port": 80},
     "web": {"enabled": True, "host": "0.0.0.0", "port": 8080, "public_url": "",
             "idle_logout_minutes": 30},    # 0 = nie automatisch abmelden
     "history": {"enabled": True, "file": "history.db", "musicbrainz": True},
@@ -71,6 +73,8 @@ EDITABLE = {
     "releases": {"enabled": (bool, None, None), "use_liked": (bool, None, None), "use_followed": (bool, None, None),
                  "use_history": (bool, None, None), "min_liked": (int, 1, 20), "include_features": (bool, None, None)},
     "web": {"idle_logout_minutes": (int, 0, 1440)},
+    "https": {"enabled": (bool, None, None), "provider": (("choice", "desec", "dynv6", "ipv64", "duckdns", "cloudflare"), None, None),
+              "domain": (str, None, 253), "token": ("secret", None, 300), "point_dns": (bool, None, None)},
     "backup": {"enabled": (bool, None, None), "target": (("choice", "smb", "folder"), None, None),
                "host": (str, None, 200), "share": (str, None, 200), "path": (str, None, 300),
                "user": (str, None, 200), "password": ("secret", None, 200), "folder": (str, None, 300),
@@ -199,9 +203,16 @@ def lan_ip() -> str:
         return "127.0.0.1"
 
 
+HTTPS_ACTIVE = threading.Event()     # HTTPS-Server läuft mit gültigem Zertifikat
+
+
 def webapp_url(cfg: dict) -> str:
     if cfg["web"].get("public_url"):
         return cfg["web"]["public_url"]
+    h = cfg.get("https") or {}
+    if h.get("enabled") and h.get("domain") and HTTPS_ACTIVE.is_set():
+        port = int(h.get("port", 443))
+        return f"https://{h['domain']}" + ("" if port == 443 else f":{port}")
     port = int(cfg["web"]["port"])
     return f"http://{lan_ip()}" + ("" if port == 80 else f":{port}")
 
@@ -258,6 +269,8 @@ class Shared:
         self.dns = None
         self.scheduler = None
         self.updater = None
+        self.tls = None
+        self.servers = None
         self.sp = None
 
     def poke(self, redraw: bool = False) -> None:

@@ -14,6 +14,7 @@ Diese Anleitung führt dich von der leeren SD-Karte bis zum laufenden Display. R
 8. [Starten und testen](#8-starten-und-testen)
 9. [Optional: Pi als Spotify-Lautsprecher](#9-optional-pi-als-spotify-lautsprecher)
 10. [Optional: Backup aufs NAS](#10-optional-backup-aufs-nas)
+10c. [Optional: HTTPS mit echtem Zertifikat](#10c-optional-https-mit-echtem-zertifikat)
 11. [Updates einspielen](#11-updates-einspielen)
 12. [Wenn etwas nicht klappt](#12-wenn-etwas-nicht-klappt)
 
@@ -230,6 +231,14 @@ Funktioniert mit Synology, QNAP, Fritz!Box-NAS und Windows-Freigaben (SMB 2/3). 
 ## 10b. Optional: Pi als DNS-Server fürs Heimnetz
 
 In der Webapp unter **System → DNS** einschalten, Werbeblocker-Liste wählen, speichern. Danach den Pi im Router als DNS-Server eintragen. Die Seite zeigt die genauen Schritte für die Fritz!Box (Variante A: ausfallsicher, Variante B: Statistik pro Gerät). Voraussetzung: Der Pi hat im Router eine feste IP-Adresse (siehe Tipp in Abschnitt 3).
+
+## 10c. Optional: HTTPS mit echtem Zertifikat
+
+1. Bei [deSEC](https://desec.io) registrieren, unter **Domain Management** mit **+** eine Adresse anlegen (z. B. `ben-eink.dedyn.io`), unter **Token Management** einen Token erzeugen und kopieren.
+2. Webapp → **System → HTTPS**: Anbieter, Adresse und Token eintragen, **Speichern**, **Zertifikat holen** (1–3 Minuten).
+3. **HTTPS verwenden** einschalten und die Webapp ab jetzt über `https://ben-eink.dedyn.io` öffnen.
+
+Ist der Pi **nicht** dein DNS-Server, in der Fritz!Box unter Heimnetz → Netzwerk → Netzwerkeinstellungen → **DNS-Rebind-Schutz** die Adresse als Ausnahme eintragen. Es wird kein Port im Router geöffnet.
 
 ## 11. Updates einspielen
 

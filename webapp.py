@@ -30,8 +30,8 @@ PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
-ADMIN = {"/system", "/dns", "/benutzer", "/api/system", "/api/logs", "/api/system/action"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update")
+ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action"}
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 
@@ -88,6 +88,12 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     @app.before_request
     def guard():
         path, method = request.path.rstrip("/") or "/", request.method
+        # Über die HTTPS-Adresse, aber unverschlüsselt aufgerufen? -> auf https umleiten
+        h = shared.cfg.get("https") or {}
+        if core.HTTPS_ACTIVE.is_set() and not request.is_secure and h.get("domain") \
+                and request.host.split(":")[0].lower() == h["domain"]:
+            port = int(h.get("port", 443))
+            return redirect(f"https://{h['domain']}{'' if port == 443 else f':{port}'}{request.full_path.rstrip('?')}", 308)
         # Formulare von fremden Seiten abweisen (Schutz vor CSRF)
         if method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("Origin")
@@ -194,6 +200,75 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def auth_ping():
         """Die Seite meldet: jemand bedient gerade (Tippen, Scrollen) – zählt gegen das Abmelden."""
         return jsonify(ok=True)
+
+    # ------------------------------------------------ HTTPS
+    def _https_changed() -> None:
+        if shared.servers:
+            shared.servers.sync_https()
+        if shared.dns and shared.cfg["dns"].get("enabled"):
+            try:
+                shared.dns.apply()            # Adresse im Heimnetz auf den Pi zeigen lassen
+            except Exception as e:
+                log.warning("DNS nach HTTPS-Änderung: %s", e)
+
+    if shared.tls:
+        shared.tls.on_change = _https_changed
+
+    @app.get("/https")
+    def page_https():
+        return send_file(WEB_DIR / "https.html")
+
+    @app.get("/api/https")
+    def https_status():
+        if not shared.tls:
+            return jsonify(available=False)
+        st = core.editable_settings(shared.cfg)["https"]
+        return jsonify(available=True, settings=st, **shared.tls.status(),
+                       server=shared.servers.status() if shared.servers else {},
+                       lan_ip=core.lan_ip(), dns_enabled=bool(shared.cfg["dns"].get("enabled")),
+                       active=core.HTTPS_ACTIVE.is_set())
+
+    @app.post("/api/https/settings")
+    def https_settings():
+        if not shared.tls:
+            return jsonify(error="Nicht verfügbar."), 404
+        b = (request.get_json(silent=True) or {}).get("https") or {}
+        if "domain" in b:
+            b["domain"] = str(b["domain"]).strip().lower().removeprefix("https://").removeprefix("http://").strip("/")
+            if b["domain"] and not __import__("tls").valid_domain(b["domain"]):
+                return jsonify(error="Das sieht nicht nach einer Adresse aus, z. B. ben-eink.dedyn.io"), 400
+        if "token" in b:
+            b["token"] = str(b["token"]).strip()
+        old_domain = shared.cfg["https"].get("domain")
+        res = core.apply_settings(shared.cfg, {"https": b})
+        if res.get("errors"):
+            return jsonify(error=", ".join(res["errors"])), 400
+        if shared.cfg["https"].get("enabled") and not shared.tls.ready():
+            msg = "Gespeichert. HTTPS startet, sobald ein Zertifikat da ist."
+        else:
+            msg = "Gespeichert."
+        if old_domain != shared.cfg["https"].get("domain"):
+            msg += " Neue Adresse: bitte das Zertifikat neu holen."
+        _https_changed()
+        return jsonify(ok=True, message=msg)
+
+    @app.post("/api/https/issue")
+    def https_issue():
+        if not shared.tls:
+            return jsonify(error="Nicht verfügbar."), 404
+        if not shared.tls.start_issue():
+            return jsonify(error="Läuft bereits."), 409
+        log.info("HTTPS: Zertifikat angefordert von %s", g.user["name"])
+        return jsonify(ok=True)
+
+    @app.post("/api/https/point")
+    def https_point():
+        if not shared.tls:
+            return jsonify(error="Nicht verfügbar."), 404
+        try:
+            return jsonify(ok=True, message=shared.tls.point_dns())
+        except Exception as e:
+            return jsonify(error=str(e)), 400
 
     # ------------------------------------------------ Updates
     @app.get("/api/update")
@@ -817,9 +892,80 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     return app
 
 
-def start_web(shared: core.Shared, sp, host: str, port: int) -> None:
+class Servers:
+    """HTTP (immer) und HTTPS (wenn ein Zertifikat da ist) – HTTPS lässt sich zur Laufzeit an- und abschalten."""
+
+    def __init__(self, app, shared: core.Shared, host: str, port: int):
+        self.app, self.shared, self.host, self.port = app, shared, host, port
+        self.lock = threading.Lock()
+        self.https = None        # (Server, SSLContext)
+        self.redirect = None
+        self.error = ""
+
+    @staticmethod
+    def _serve(srv, name: str) -> None:
+        threading.Thread(target=srv.serve_forever, name=name, daemon=True).start()
+
+    def start(self) -> None:
+        from werkzeug.serving import make_server
+        self._serve(make_server(self.host, self.port, self.app, threaded=True), "webapp")
+        log.info("Webapp läuft auf http://%s:%d", self.host, self.port)
+        self.sync_https()
+
+    def _redirect_app(self, environ, start_response):
+        h = self.shared.cfg["https"]
+        port = int(h.get("port", 443))
+        qs = environ.get("QUERY_STRING")
+        loc = f"https://{h['domain']}{'' if port == 443 else f':{port}'}{environ.get('PATH_INFO', '/')}{'?' + qs if qs else ''}"
+        start_response("308 Permanent Redirect", [("Location", loc), ("Content-Length", "0")])
+        return [b""]
+
+    def sync_https(self) -> None:
+        """An die Einstellungen anpassen: starten, stoppen oder neues Zertifikat laden."""
+        from werkzeug.serving import make_server
+        tls = self.shared.tls
+        want = bool(tls and tls.ready())
+        h = self.shared.cfg["https"]
+        with self.lock:
+            try:
+                if want and self.https:
+                    tls.reload_into(self.https[1])
+                elif want:
+                    ctx = tls.ssl_context()
+                    srv = make_server(self.host, int(h.get("port", 443)), self.app, threaded=True, ssl_context=ctx)
+                    self._serve(srv, "webapp-https")
+                    self.https = (srv, ctx)
+                    log.info("HTTPS läuft: %s", tls.url())
+                    rp = int(h.get("redirect_port") or 0)
+                    if rp and not self.redirect:
+                        try:
+                            self.redirect = make_server(self.host, rp, self._redirect_app, threaded=True)
+                            self._serve(self.redirect, "webapp-redirect")
+                        except OSError as e:      # Port 80 belegt oder keine Rechte: kein Beinbruch
+                            log.info("Umleitung auf Port %d nicht möglich: %s", rp, e)
+                elif self.https:
+                    for srv in (self.https[0], self.redirect):
+                        if srv:
+                            threading.Thread(target=srv.shutdown, daemon=True).start()
+                    self.https = self.redirect = None
+                    log.info("HTTPS ausgeschaltet")
+                self.error = ""
+            except Exception as e:
+                self.error = str(e)
+                log.error("HTTPS-Server: %s", e)
+            if self.https:
+                core.HTTPS_ACTIVE.set()
+            else:
+                core.HTTPS_ACTIVE.clear()
+
+    def status(self) -> dict:
+        return dict(running=bool(self.https), redirect=bool(self.redirect), error=self.error)
+
+
+def start_web(shared: core.Shared, sp, host: str, port: int) -> Servers:
     app = create_app(shared, sp)
-    t = threading.Thread(target=lambda: app.run(host=host, port=port, threaded=True, use_reloader=False),
-                         name="webapp", daemon=True)
-    t.start()
-    log.info("Webapp läuft auf http://%s:%d", host, port)
+    servers = Servers(app, shared, host, port)
+    app.config["SERVERS"] = servers
+    shared.servers = servers
+    servers.start()
+    return servers

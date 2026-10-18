@@ -59,6 +59,11 @@ class Backup:
                 for f in ("config.toml", "settings.json", ".spotify_cache", "users.json"):
                     if (self.app_dir / f).exists():
                         z.write(self.app_dir / f, f)
+                acme = self.app_dir / "acme"             # HTTPS-Zertifikat und Let's-Encrypt-Konto
+                if acme.is_dir():
+                    for p in sorted(acme.rglob("*")):
+                        if p.is_file():
+                            z.write(p, str(p.relative_to(self.app_dir)))
                 z.writestr("WIEDERHERSTELLEN.txt", RESTORE_TXT)
         return path
 

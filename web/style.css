@@ -314,7 +314,8 @@ body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 .badge-n.badge-up { min-width: 10px; width: 10px; height: 10px; padding: 0; top: 4px; }
 
 /* Umschalter Zahlen | Rückblick */
-.pageswitch { display: inline-flex; border: 2px solid var(--ink); margin: 4px 0 6px; }
-.pageswitch a { padding: 7px 14px; font-weight: 700; text-decoration: none; color: var(--ink); }
+.pageswitch { display: inline-flex; border: 2px solid var(--ink); margin: 4px 0 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.pageswitch a { padding: 7px 14px; font-weight: 700; text-decoration: none; color: var(--ink); white-space: nowrap; flex: none; }
+@media (max-width: 480px) { .pageswitch a { padding: 7px 9px; font-size: 15px; } }
 .pageswitch a + a { border-left: 2px solid var(--ink); }
 .pageswitch a[aria-current="page"] { background: var(--ink); color: var(--btn-ink); }

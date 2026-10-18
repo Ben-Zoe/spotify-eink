@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>HTTPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.narrow > * { max-width: 680px; }   /* Rahmen bleibt 1040 px breit wie System/DNS */
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
+.lede { color: var(--ink-soft); margin: 8px 0 0; line-height: 1.5; }
+label.f { display: block; font-weight: 700; margin: 16px 0 6px; }
+label.f small { font-weight: 400; color: var(--ink-soft); margin-left: 6px; }
+.narrow input[type=text], .narrow input[type=password], .narrow select {
+  width: 100%; max-width: 420px; padding: 11px 10px; font-size: 17px; border: 2px solid var(--ink);
+  background: transparent; border-radius: 0; color: var(--ink); font-family: inherit; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; max-width: 520px; }
+.row small { display: block; color: var(--ink-soft); font-size: 14px; font-weight: 400; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.msg { margin-top: 10px; font-weight: 700; min-height: 1.4em; }
+.msg.err { color: var(--red); }
+.state { font-size: 20px; margin: 4px 0 0; line-height: 1.4; }
+.state b { font-weight: 800; }
+.state a { color: var(--ink); }
+.facts { list-style: none; margin: 10px 0 0; padding: 0; }
+.facts li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.facts li span:first-child { color: var(--ink-soft); }
+.facts li span:last-child { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.warn { border-left: 4px solid var(--red); padding: 10px 12px; margin-top: 16px; background: color-mix(in srgb, var(--red) 9%, transparent); line-height: 1.5; }
+.ok { border-left: 4px solid var(--ink); padding: 10px 12px; margin-top: 16px; line-height: 1.5; }
+.log { margin-top: 12px; max-height: 260px; overflow: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+ol.steps { margin: 10px 0 0; padding-left: 1.3em; line-height: 1.6; }
+code { font-size: 0.92em; }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap narrow">
+  <h1 class="page-title">HTTPS</h1>
+  <div id="sysnav"></div>
+  <p class="lede">Verschlüsselte Verbindung mit echtem Zertifikat von Let's Encrypt – ohne Warnung im Browser und ohne offenen Port im Router. Der Pi bleibt aus dem Internet unerreichbar.</p>
+
+  <p class="state" id="state">Wird geladen …</p>
+  <div id="hints"></div>
+
+  <section aria-labelledby="hSet">
+    <h2 id="hSet">1. Adresse und Anbieter</h2>
+    <form id="f" novalidate>
+      <label class="f" for="provider">DNS-Anbieter</label>
+      <select id="provider"></select>
+      <label class="f" for="domain">Adresse <small>z. B. ben-eink.dedyn.io</small></label>
+      <input id="domain" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url">
+      <label class="f" for="token">Token <small id="tokHint"></small></label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false">
+      <div class="row" id="pointRow"><label for="point">Adresse öffentlich auf den Pi zeigen lassen
+        <small>setzt den Eintrag beim Anbieter auf die Heimnetz-IP des Pi – nötig, wenn der Pi nicht dein DNS-Server ist</small></label>
+        <input class="switch" id="point" type="checkbox"></div>
+      <div class="actions"><button class="btn" type="submit">Speichern</button></div>
+      <p class="msg" id="setMsg" role="status"></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="hCert">
+    <h2 id="hCert">2. Zertifikat</h2>
+    <ul class="facts" id="certFacts"></ul>
+    <div class="actions">
+      <button class="btn" type="button" id="issue">Zertifikat holen</button>
+      <button class="btn secondary" type="button" id="pointNow">DNS-Eintrag jetzt setzen</button>
+    </div>
+    <p class="msg" id="certMsg" role="status"></p>
+    <div class="log" id="log" hidden aria-label="Ablauf"></div>
+  </section>
+
+  <section aria-labelledby="hOn">
+    <h2 id="hOn">3. Einschalten</h2>
+    <div class="row"><label for="enabled">HTTPS verwenden<small>Port 443; http://Adresse leitet automatisch um. Über die IP-Adresse bleibt http erreichbar.</small></label>
+      <input class="switch" id="enabled" type="checkbox"></div>
+    <p class="msg" id="onMsg" role="status"></p>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`); return d;
+}
+const day = (ts) => new Date(ts * 1000).toLocaleDateString("de-DE", {day: "numeric", month: "long", year: "numeric"});
+function msg(id, text, err) { $(id).className = "msg" + (err ? " err" : ""); $(id).textContent = text || ""; }
+
+let D = null, poll = null, formFilled = false;
+function render(d) {
+  D = d;
+  if (!d.available) { $("state").textContent = "HTTPS ist hier nicht verfügbar."; return; }
+  const s = d.settings, P = d.providers;
+  if (!formFilled) {
+    $("provider").replaceChildren(...Object.entries(P).map(([k, v]) => { const o = el("option", null, v.name); o.value = k; return o; }));
+    $("provider").value = s.provider; $("domain").value = s.domain || ""; $("point").checked = !!s.point_dns;
+    $("token").value = ""; $("token").placeholder = s.has_token ? "gespeichert – leer lassen, um ihn zu behalten" : "";
+    formFilled = true;
+  }
+  const prov = P[$("provider").value] || P[s.provider];
+  $("tokHint").textContent = prov ? prov.token_hint : "";
+  $("pointRow").hidden = !(prov && prov.can_point);
+  $("pointNow").hidden = !(P[s.provider] && P[s.provider].can_point && s.domain && s.has_token);
+  $("enabled").checked = !!s.enabled;
+
+  // Zustand oben
+  const st = $("state"); st.replaceChildren();
+  if (d.active) { st.append(el("b", null, "HTTPS ist an: "));
+    const a = el("a", null, d.url.replace("https://", "")); a.href = d.url; st.append(a);
+    if (location.protocol !== "https:") st.append(document.createTextNode(" – öffne die Webapp ab jetzt über diese Adresse."));
+  } else if (d.cert && s.enabled) st.textContent = "Zertifikat da, HTTPS startet gerade …";
+  else if (d.cert) st.textContent = "Zertifikat ist da – unten einschalten.";
+  else if (s.domain && s.has_token) st.textContent = "Bereit – jetzt das Zertifikat holen.";
+  else st.textContent = "Noch nicht eingerichtet.";
+
+  // Zertifikat
+  const f = $("certFacts"); f.replaceChildren();
+  const add = (k, v) => { const li = el("li"); li.append(el("span", null, k), el("span", null, v)); f.append(li); };
+  if (d.cert) {
+    add("Gültig bis", `${day(d.cert.not_after)} (noch ${d.cert.days_left} Tage)`);
+    add("Für", d.cert.names.join(", "));
+    add("Aussteller", d.cert.issuer);
+    add("Erneuerung", "automatisch, etwa 30 Tage vor Ablauf");
+  } else add("Zertifikat", "noch keins");
+  $("issue").textContent = d.cert ? "Zertifikat neu holen" : "Zertifikat holen";
+  $("issue").disabled = d.busy;
+  if (d.busy) msg("certMsg", "Läuft … das dauert meist 1–3 Minuten.");
+  else if (d.error) msg("certMsg", d.error, true);
+  else if (d.last_ok) msg("certMsg", d.last_ok);
+  const lg = $("log"); lg.hidden = !d.log.length; lg.textContent = d.log.join("\n"); lg.scrollTop = lg.scrollHeight;
+  if (d.server && d.server.error) msg("onMsg", "HTTPS-Server: " + d.server.error, true);
+
+  // Hinweise für das Heimnetz
+  const h = $("hints"); h.replaceChildren();
+  if (s.domain && !d.dns_enabled) {
+    const w = el("div", "warn");
+    w.append(el("b", null, "Wichtig für die Fritz!Box: "), document.createTextNode(
+      `Der Pi ist nicht dein DNS-Server. Damit ${s.domain} im Heimnetz funktioniert, trag die Adresse in der Fritz!Box ein: ` +
+      `Heimnetz → Netzwerk → Netzwerkeinstellungen → „DNS-Rebind-Schutz“ → Ausnahme „${s.domain}“. ` +
+      `Und lass sie öffentlich auf ${d.lan_ip} zeigen (Schalter unten).`));
+    h.append(w);
+  } else if (s.domain && d.dns_enabled) {
+    h.append(el("div", "ok", `Der Pi beantwortet ${s.domain} im Heimnetz selbst mit ${d.lan_ip} – der öffentliche Eintrag ist dafür nicht nötig.`));
+  }
+}
+async function load() { try { render(await api("/api/https")); } catch (e) { $("state").textContent = e.message; } }
+function watch() {
+  clearInterval(poll);
+  poll = setInterval(async () => { const d = await api("/api/https").catch(() => null); if (!d) return; render(d); if (!d.busy) { clearInterval(poll); poll = null; } }, 2000);
+}
+
+$("provider").onchange = () => render(D);
+$("f").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = {provider: $("provider").value, domain: $("domain").value, point_dns: $("point").checked};
+  if ($("token").value.trim()) body.token = $("token").value.trim();
+  try { const r = await api("/api/https/settings", {https: body}); msg("setMsg", r.message); formFilled = false; load(); }
+  catch (err) { msg("setMsg", err.message, true); }
+};
+$("issue").onclick = async () => {
+  try { await api("/api/https/issue", {}); msg("certMsg", "Läuft … das dauert meist 1–3 Minuten."); watch(); load(); }
+  catch (e) { msg("certMsg", e.message, true); }
+};
+$("pointNow").onclick = async () => {
+  try { const r = await api("/api/https/point", {}); msg("certMsg", r.message); } catch (e) { msg("certMsg", e.message, true); }
+};
+$("enabled").onchange = async (e) => {
+  try { const r = await api("/api/https/settings", {https: {enabled: e.target.checked}}); msg("onMsg", r.message); setTimeout(load, 800); }
+  catch (err) { msg("onMsg", err.message, true); e.target.checked = !e.target.checked; }
+};
+load();
+</script>
+</body>
+</html>

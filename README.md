@@ -54,7 +54,7 @@ Läuft automatisch mit: **http://eink.local:8080** (Hostname aus der Installatio
 - Einstellungen wirken sofort und werden in `settings.json` gespeichert (überschreiben `config.toml`).
 - Steuern, Verlauf, Playlists und Neuheiten brauchen zusätzliche Spotify-Berechtigungen. Hast du `auth.py` schon vor diesem Update ausgeführt: `.spotify_cache` löschen und `auth.py` erneut ausführen.
 - Beim ersten Öffnen legst du ein **Admin-Konto** an. Weitere Benutzer unter System → Benutzer.
-- Die Webapp läuft ohne HTTPS und ist fürs Heimnetz gedacht: nicht per Portfreigabe ins Internet stellen.
+- Die Webapp ist fürs Heimnetz gedacht: nicht per Portfreigabe ins Internet stellen. Verschlüsselt per **HTTPS** mit echtem Zertifikat geht trotzdem, siehe unten.
 
 ### Benutzer & Rollen
 
@@ -140,6 +140,14 @@ Gut zu wissen: Der Abruf startet die Playlist für einen Sekundenbruchteil. Das 
 ## Cover auf dem Display
 
 Das Album- bzw. Podcast-Cover wird geladen, auf 110×110 Pixel verkleinert, für E-Ink aufbereitet (Kontrast, Mitteltöne, Schärfe) und gerastert. Standard ist **Atkinson** (klare Konturen), alternativ **Floyd-Steinberg** (mehr Graustufen), umschaltbar unter System → Einstellungen. Cover werden in `cache/covers` zwischengespeichert (max. 300). Das Noten- bzw. Mikrofon-Symbol erscheint nur, wenn kein Cover geladen werden kann (z. B. ohne Internet).
+
+## HTTPS
+
+Unter **System → HTTPS** (nur Admin). Echtes Let's-Encrypt-Zertifikat für eine Adresse wie `ben-eink.dedyn.io`, **ohne offenen Port im Router**: Der Pi beweist über einen kurzen DNS-Eintrag beim Anbieter, dass ihm die Adresse gehört ([acme.sh](https://github.com/acmesh-official/acme.sh), wird automatisch geladen).
+
+- Anbieter: **deSEC** (empfohlen, kostenlos), dynv6, ipv64, DuckDNS oder Cloudflare mit eigener Domain. Adresse und Token eintragen, „Zertifikat holen“, einschalten.
+- Im Heimnetz zeigt die Adresse auf den Pi: automatisch, wenn der Pi dein DNS-Server ist; sonst setzt der Pi den öffentlichen Eintrag auf seine Heimnetz-IP (deSEC, DuckDNS) und in der Fritz!Box braucht es eine Ausnahme beim DNS-Rebind-Schutz – die Seite sagt Bescheid.
+- Erneuerung automatisch etwa 30 Tage vor Ablauf, ohne Neustart. `http://Adresse` leitet auf https um, über die IP-Adresse bleibt `http://…:8080` erreichbar.
 
 ## DNS-Server
 
@@ -230,6 +238,8 @@ python main.py --preview live.png          # echte Spotify-Daten, schreibt alle 
 | `users.py` | Benutzer, Rollen, Passwörter; auch als Kommandozeile |
 | `dns.py`, `dnsctl.py` | DNS-Server: Konfiguration, Blocklisten, Statistik; Root-Hilfsprogramm mit Positivliste |
 | `backup.py` | Backup auf NAS (SMB) oder Ordner |
+| `tls.py` | HTTPS: Zertifikat über acme.sh (DNS-Nachweis), Erneuerung |
+| `updater.py` | Updates per Knopf mit automatischem Zurücksetzen |
 | `scheduler.py` | Zeitplaner: tägliche Playlists, monatliches Backup, Temperatur-Verlauf |
 | `sysinfo.py` | Systemwerte des Pi |
 | `web/nav.js` | gemeinsame Navigation aller Seiten |

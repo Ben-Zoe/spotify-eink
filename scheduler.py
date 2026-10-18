@@ -59,6 +59,14 @@ class Scheduler(threading.Thread):
                 log.info("Playlists nachgeholt: %d ok, %d mit Fehler",
                          sum(r["ok"] for r in res), sum(not r["ok"] for r in res))
 
+        # HTTPS-Zertifikat: einmal am Tag nachsehen, ob die Erneuerung fällig ist (acme.sh entscheidet)
+        tls = getattr(self.s, "tls", None)
+        if tls and tls.has_cert():
+            today = now.date().isoformat()
+            if h.get("tls_renew_day") != today and now.hour >= 5:
+                h.set("tls_renew_day", today)
+                tls.renew()
+
         # Discover Weekly (Mo) und Release Radar (Fr) sichern, solange gerade nichts läuft
         if getattr(self.s, "mixes", None):
             self.s.mixes.run_due(now)

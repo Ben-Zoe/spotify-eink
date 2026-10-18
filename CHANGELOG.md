@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **HTTPS mit echtem Let's-Encrypt-Zertifikat** unter System → HTTPS: deSEC, dynv6, ipv64, DuckDNS oder Cloudflare; Nachweis per DNS, kein offener Port; Adresse zeigt im Heimnetz automatisch auf den Pi (eigener DNS-Server oder öffentlicher Eintrag auf die Heimnetz-IP); automatische Erneuerung ohne Neustart; `http://Adresse` leitet um; QR-Code zeigt die https-Adresse; Zertifikat ist im Backup
 - **Updates per Knopf** unter System → Software & Gerät: prüft alle 6 Stunden, zeigt „Was ist neu?“, installiert ohne SSH und startet neu; bei Fehlern automatisch zurück auf die bisherige Version, „Vorherige Version wiederherstellen“ jederzeit. Punkt am Zahnrad, wenn ein Update bereitliegt. Hinweis, wenn Systemteile ein `./update.sh` per SSH brauchen
 - App-Neustart, Pi-Neustart und Herunterfahren stehen jetzt oben auf der System-Seite
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
