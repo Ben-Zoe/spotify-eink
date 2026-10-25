@@ -541,7 +541,16 @@ class SpotifyClient:
         self._call(self.sp.next_track)
 
     def previous(self):
-        self._call(self.sp.previous_track)
+        """Zurück. Beim ersten Song einer Playlist/eines Albums lehnt Spotify das ab
+        („Restriction violated“) – dann wie in der App den Song von vorn beginnen."""
+        try:
+            self._call(self.sp.previous_track)
+        except spotipy.SpotifyException as e:
+            if e.http_status == 403 and "Restriction violated" in str(e):
+                log.info("Kein vorheriger Titel – Song beginnt von vorn")
+                self._call(self.sp.seek_track, 0)
+                return
+            raise
 
     def volume(self, percent: int, device_id: str | None = None):
         self._call(self.sp.volume, max(0, min(100, int(percent))), device_id=device_id)

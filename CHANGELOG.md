@@ -23,6 +23,7 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
 ### Behoben
+- „Zurück“ beim ersten Song einer Playlist oder eines Albums: statt „Geht gerade nicht“ beginnt der Song jetzt von vorn (wie in der Spotify-App)
 - Seite Neu: Meldung „Wird abgerufen …“ war auf ein Wort pro Zeile zusammengedrückt (Klassenname doppelt belegt)
 - Statistik „Am meisten gehört“ (und Entdeckungen): Künstlername stand etwas weiter links als der Songtitel
 - `setup_connect.sh` ohne USB-Soundkarte: Inklang läuft jetzt stumm (Ausgabe nach /dev/null) statt an der fehlenden Tonausgabe zu scheitern – reicht fürs Sichern von Discover Weekly/Release Radar

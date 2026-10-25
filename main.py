@@ -71,6 +71,14 @@ class TlsOnHttpFilter(logging.Filter):
         return False
 
 
+class FirstTrackPreviousFilter(logging.Filter):
+    """spotipy meldet „Zurück“ beim ersten Song als ERROR; Inklang springt dann an den Songanfang."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        return not ("player/previous" in msg and "Restriction violated" in msg)
+
+
 class _Stop(BaseException):
     """SIGTERM (systemctl stop/restart). BaseException, damit es nicht im
     "except Exception" der Hauptschleife hängen bleibt und ignoriert wird."""
@@ -266,6 +274,7 @@ def main() -> None:
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     logging.getLogger("werkzeug").addFilter(TlsOnHttpFilter())
+    logging.getLogger("spotipy.client").addFilter(FirstTrackPreviousFilter())
     logging.getLogger("smbprotocol").setLevel(logging.WARNING)
     logging.getLogger().addHandler(RING)
     from core import version
