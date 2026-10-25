@@ -541,6 +541,9 @@ class SpotifyClient:
     def next(self):
         self._call(self.sp.next_track)
 
+    def seek(self, position_ms: int = 0):
+        self._call(self.sp.seek_track, max(0, int(position_ms)))
+
     def previous(self):
         """Zurück. Beim ersten Song einer Playlist/eines Albums lehnt Spotify das ab
         („Restriction violated“) – dann wie in der App den Song von vorn beginnen."""

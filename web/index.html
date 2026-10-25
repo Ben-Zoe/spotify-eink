@@ -272,7 +272,12 @@ $("playpause").onclick = () => {
   control(playing ? "pause" : "play");
 };
 $("next").onclick = () => control("next");
-$("prev").onclick = () => control("previous");
+$("prev").onclick = () => {
+  const pb = state?.playback;
+  const pos = pb ? pb.progress_ms + (pb.is_playing ? Date.now() - stateAt : 0) : 0;
+  if (pb && pb.duration_ms && pos > 10000) { pb.progress_ms = 0; stateAt = Date.now(); tick(); }   // sofort an den Anfang zeigen
+  control("previous");
+};
 $("shuffle").onclick = () => {
   const pb = state?.playback; if (!pb) return;
   const next = !pb.shuffle;

@@ -37,6 +37,7 @@ ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "
 ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq", "/api/picture")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
+RESTART_AFTER_MS = 10_000      # „Zurück“ springt danach an den Songanfang statt zum vorherigen Titel
 
 
 def required_role(path: str, method: str) -> str | None:
@@ -556,6 +557,16 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             elif action == "next":
                 sp.next()
             elif action == "previous":
+                # Wie in der Spotify-App: nach den ersten 10 Sekunden erst an den Songanfang
+                pb = shared.playback
+                pos = 0
+                if pb and pb.duration_ms:
+                    pos = pb.progress_ms + (int((time.time() - shared.playback_time) * 1000) if pb.is_playing else 0)
+                if pos > RESTART_AFTER_MS:
+                    sp.seek(0)
+                    pb.progress_ms, shared.playback_time = 0, time.time()
+                    threading.Timer(0.8, shared.poke).start()
+                    return jsonify(ok=True, restarted=True)
                 sp.previous()
             elif action == "volume":
                 sp.volume(int(body.get("value", 50)))

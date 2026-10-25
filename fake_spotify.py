@@ -207,12 +207,14 @@ class FakeSpotify:
         with self.lock:
             self.idx, self.pos = (self.idx + 1) % len(self.items), 0
 
+    def seek(self, position_ms: int = 0):
+        with self.lock:
+            self._tick()
+            self.pos, self.t = int(position_ms), time.time()
+
     def previous(self):
         with self.lock:
-            if self.pos > 3000:
-                self.pos = 0
-            else:
-                self.idx, self.pos = (self.idx - 1) % len(self.items), 0
+            self.idx, self.pos = (self.idx - 1) % len(self.items), 0
 
     def volume(self, percent: int, device_id: str | None = None):
         for d in self.devices_:
