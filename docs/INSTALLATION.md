@@ -362,7 +362,7 @@ Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben bei allen Upd
 Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt keine genauen Zahlen. Ist es aufgebraucht, sperrt Spotify einzelne Funktionen (z. B. „Pause“ oder „Künstler-Alben“) für bis zu 24 Stunden. Inklang geht damit so um:
 
 - **Sparsam abfragen:** beim Abspielen alle 30 Sekunden und zusätzlich genau zum Songende, im Sleep-Modus alle 2 Minuten, nachts alle 5 Minuten. Nur bei offener Webapp alle 10 Sekunden. Spielt der Pi selbst (Soloist), fragt Inklang Spotify gar nicht.
-- **Hintergrund gedrosselt:** Neuheiten, Genres und Playlists teilen sich höchstens 20 Anfragen pro Stunde (`background_per_hour` in `config.toml`). Genres kommen zuerst von MusicBrainz.
+- **Hintergrund gedrosselt:** Neuheiten, Genres und Playlists teilen sich höchstens 20 Anfragen pro Stunde (`background_per_hour` in `config.toml`). Genres kommen von Apple Music und Deezer, nicht von Spotify.
 - **Sperre erkannt:** Display und Webapp zeigen „Spotify-Pause – weiter um …“. Gesperrt bleibt nur die betroffene Funktion; Inklang fragt dort alle 10 Minuten einmal vorsichtig nach. Automatische Playlists werden nach der Sperre nachgeholt.
 - **Überblick:** Die System-Seite zeigt „Spotify-Anfragen heute“ und gesperrte Funktionen. Im Spotify-Dashboard siehst du unter deiner App die Anfragen pro Tag.
 

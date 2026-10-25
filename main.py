@@ -365,9 +365,9 @@ def main() -> None:
             shared.tracker = Tracker(shared.history, cfg["behaviour"]["poll_seconds"])
             shared.stats = Stats(shared.history)
             from genres import WEB_LOOKUPS
-            online = not args.fake and cfg["history"].get("musicbrainz", True)   # ein Schalter für alle freien Quellen
-            shared.enricher = Enricher(shared.history, sp, mb_lookup=musicbrainz_or_none(cfg) if online else None,
-                                       web_lookups=WEB_LOOKUPS if online else ())
+            h = cfg["history"]       # „musicbrainz“ ist der alte Name des Schalters
+            online = not args.fake and h.get("online_genres", h.get("musicbrainz", True))
+            shared.enricher = Enricher(shared.history, sp, web_lookups=WEB_LOOKUPS if online else ())
             shared.enricher.start()
             from backup import Backup
             from playlists import AutoPlaylists
@@ -433,13 +433,6 @@ def main() -> None:
         if shared.tracker:
             shared.tracker.flush()
         disp.close()
-
-
-def musicbrainz_or_none(cfg: dict):
-    if not cfg["history"].get("musicbrainz", True):
-        return None
-    from genres import musicbrainz_genres
-    return musicbrainz_genres
 
 
 if __name__ == "__main__":

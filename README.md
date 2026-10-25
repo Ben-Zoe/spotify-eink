@@ -104,7 +104,7 @@ Läuft automatisch mit, Seiten **Verlauf** und **Statistik** in der Webapp.
 - **Mitschreiben:** Bei jeder Abfrage notiert der Pi, was auf deinem Spotify-Konto läuft, egal auf welchem Gerät, solange der Pi an ist. Ein Song zählt ab 30 s als gehört (wie bei Spotify), darunter als übersprungen. Unter 5 s wird nichts gespeichert.
 - **Lücken:** Alle 30 Min holt der Pi zusätzlich Spotifys „Zuletzt gespielt“ (die letzten 50 Songs) und ergänzt, was lief, während er aus war. Podcasts liefert Spotify dort nicht.
 - **Vergangenheit importieren:** spotify.com → Konto → Datenschutzeinstellungen → „Erweiterter Streamingverlauf“ anfordern. Die ZIP-Datei aus der Mail auf der Verlauf-Seite hochladen. Doppelte Einträge werden erkannt. Auch die einfachen „Kontodaten“ (letztes Jahr) gehen.
-- **Genres:** kommen von [MusicBrainz](https://musicbrainz.org), sonst aus der Apple-Music-Suche (iTunes) und von Deezer (jeweils kostenlos, nur der Künstlername wird gesendet), Spotify nur als letzter Ersatz. Die feinen Genres werden zu Hauptgenres wie Hip-Hop, Rock oder Elektronik zusammengefasst (`genres.py`). Abschalten (alle drei freien Quellen): `[history] musicbrainz = false`.
+- **Genres:** kommen aus der Apple-Music-Suche (iTunes) und von Deezer (kostenlos, nur der Künstlername wird gesendet), Spotify nur als letzter Ersatz. Die feinen Genres werden zu Hauptgenres wie Hip-Hop, Rock oder Elektronik zusammengefasst (`genres.py`). Abschalten: `[history] online_genres = false`.
 - **Daten:** alles lokal in `history.db` (SQLite) und im NAS-Backup.
 
 ## Was das Display zeigt
@@ -248,7 +248,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](do
 | `webapp.py`, `web/*.html`, `web/style.css` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System, DNS, HTTPS, Benutzer, Konto, Login |
 | `history.py` | Mitschreiben, Lücken füllen, Import des Spotify-Datenexports |
 | `stats.py` | Auswertungen für Verlauf & Statistik |
-| `genres.py` | Hauptgenre-Zuordnung, Nachladen über MusicBrainz, Apple Music, Deezer, Spotify |
+| `genres.py` | Hauptgenre-Zuordnung, Nachladen über Apple Music, Deezer, Spotify |
 | `playlists.py` | Automatische Playlists |
 | `releases.py` | Neuheiten: Bibliothek lesen, Künstler prüfen, neue Podcast-Folgen |
 | `mixes.py` | Discover Weekly & Release Radar wöchentlich sichern |

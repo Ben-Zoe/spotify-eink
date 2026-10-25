@@ -1,7 +1,8 @@
 """Genres: Hauptgenre-Zuordnung und Nachladen im Hintergrund.
 
-Quellen der Reihe nach (alle kostenlos, ohne Schlüssel): MusicBrainz, Apple Music (iTunes-Suche),
-Deezer, zuletzt Spotify (kostet Tageskontingent, liefert im Development Mode oft nichts mehr).
+Quellen der Reihe nach: Apple Music (iTunes-Suche) und Deezer (beide kostenlos, ohne Schlüssel),
+zuletzt Spotify (kostet Tageskontingent, liefert im Development Mode oft nichts mehr).
+MusicBrainz ist raus: kannte nur gut 10 % der gehörten Künstler. Dort gefundene Genres bleiben.
 """
 from __future__ import annotations
 
@@ -71,42 +72,7 @@ def main_genre(genres: list[str]) -> str:
     return score.most_common(1)[0][0] if score else "Sonstiges"
 
 
-# ------------------------------------------------------------------ MusicBrainz
-_MB = "https://musicbrainz.org/ws/2"
-_UA = "spotify-eink/1.0 (Raspberry Pi E-Ink Display; https://github.com/)"
-_mb_lock = threading.Lock()
-_mb_last = 0.0
-
-
-def _mb_get(path: str, params: dict) -> dict:
-    global _mb_last
-    with _mb_lock:  # MusicBrainz erlaubt höchstens 1 Anfrage pro Sekunde
-        wait = 1.1 - (time.time() - _mb_last)
-        if wait > 0:
-            time.sleep(wait)
-        url = f"{_MB}/{path}?{urllib.parse.urlencode({**params, 'fmt': 'json'})}"
-        req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=15) as r:
-                return json.loads(r.read())
-        finally:
-            _mb_last = time.time()
-
-
-def musicbrainz_genres(name: str) -> list[str]:
-    q = f'artist:"{name}"'
-    res = _mb_get("artist", {"query": q, "limit": 3})
-    cands = [a for a in res.get("artists") or [] if int(a.get("score") or 0) >= 90]
-    if not cands:
-        return []
-    exact = [a for a in cands if a.get("name", "").lower() == name.lower()]
-    a = (exact or cands)[0]
-    det = _mb_get(f"artist/{a['id']}", {"inc": "genres"})
-    genres = [g["name"] for g in sorted(det.get("genres") or [], key=lambda g: -int(g.get("count") or 0))]
-    if not genres:  # Ersatz: Tags, die nach Genre aussehen
-        tags = sorted(a.get("tags") or [], key=lambda t: -int(t.get("count") or 0))
-        genres = [t["name"] for t in tags if main_genre_of(t["name"])]
-    return genres[:8]
+_UA = "Inklang/1.0 (Raspberry Pi E-Ink Display)"
 
 
 # ------------------------------------------------------------------ Apple Music / Deezer
@@ -171,9 +137,9 @@ WEB_LOOKUPS = (("itunes", itunes_genres), ("deezer", deezer_genres))
 class Enricher(threading.Thread):
     """Schlägt im Hintergrund Genres nach – meistgehörte Künstler zuerst, gedrosselt."""
 
-    def __init__(self, hist, sp, interval: float = 3.0, mb_lookup=musicbrainz_genres, web_lookups=WEB_LOOKUPS):
+    def __init__(self, hist, sp, interval: float = 3.0, web_lookups=WEB_LOOKUPS):
         super().__init__(name="genres", daemon=True)
-        self.h, self.sp, self.interval, self.mb, self.web = hist, sp, interval, mb_lookup, web_lookups
+        self.h, self.sp, self.interval, self.web = hist, sp, interval, web_lookups
 
     # Künstler, die früher ohne Ergebnis blieben, noch einmal bei den neuen Quellen versuchen
     RETRY = "genres = '[]' AND COALESCE(genre_source, '') <> 'none2'"
@@ -212,17 +178,8 @@ class Enricher(threading.Thread):
         if not rows:
             return self._retry()
         r = rows[0]
-        genres, source = [], ""
-        # Zuerst MusicBrainz (kostenlos), Spotify nur als Ersatz – jede Spotify-Anfrage
-        # zählt gegen das Tageskontingent der App.
-        if self.mb:
-            try:
-                genres, source = self.mb(r["name"]), "musicbrainz"
-            except Exception as e:
-                log.info("MusicBrainz für %s nicht erreichbar: %s", r["name"], e)
-                return True  # später nochmal
-        if not genres:
-            genres, source = self._web(r["name"])
+        # Zuerst die freien Quellen, Spotify nur als Ersatz – jede Spotify-Anfrage zählt gegen das Tageskontingent
+        genres, source = self._web(r["name"])
         if not genres and r["spotify_id"]:
             try:
                 genres, source = self.sp.artist_genres(r["spotify_id"]), "spotify"

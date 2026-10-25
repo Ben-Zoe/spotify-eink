@@ -49,7 +49,7 @@ DEFAULTS = {
               "port": 443, "redirect_port": 80},
     "web": {"enabled": True, "host": "0.0.0.0", "port": 8080, "public_url": "",
             "idle_logout_minutes": 30},    # 0 = nie automatisch abmelden
-    "history": {"enabled": True, "file": "history.db", "musicbrainz": True},
+    "history": {"enabled": True, "file": "history.db"},
     "eq": {"enabled": False, "gains": [0.0] * 10},    # Equalizer für den Pi-Lautsprecher (eq.py)
 }
 # Was die Webapp ändern darf: Abschnitt -> Schlüssel -> (Typ, Min, Max)

@@ -393,7 +393,7 @@ function renderGenres() {
   const unk = G.items.find(g => g.share == null);
   let note = known.length ? `Genre bekannt für ${pct(G.known_share)} der Musik-Hörzeit.` : "Noch keine Genres bekannt.";
   if (data.genres_pending) note += ` ${data.genres_pending} Künstler werden gerade nachgeschlagen, die Werte werden genauer.`;
-  else if (unk) note += ` Für den Rest liefern weder Spotify noch MusicBrainz ein Genre.`;
+  else if (unk && G.known_share < .995) note += ` Für den Rest kennen weder Apple Music noch Deezer ein Genre.`;
   $("genreNote").textContent = note;
 }
 async function toggleGenre(li, b, g) {

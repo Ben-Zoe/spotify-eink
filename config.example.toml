@@ -86,4 +86,4 @@ idle_logout_minutes = 30   # nach so vielen Minuten ohne Bedienung abmelden, 0 =
 [history]
 enabled = true             # Verlauf & Statistik mitschreiben
 file = "history.db"        # SQLite-Datenbank im Programmordner
-musicbrainz = true         # fehlende Genres bei MusicBrainz nachschlagen
+online_genres = true       # fehlende Genres bei Apple Music und Deezer nachschlagen
