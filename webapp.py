@@ -1003,7 +1003,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             except Exception as e:
                 return jsonify(error=f"Nicht möglich: {e}"), 500
             if r.returncode:
-                return jsonify(error="Dafür fehlen Rechte (sudo ohne Passwort). Siehe README."), 403
+                return jsonify(error="Dafür fehlen Rechte (sudo ohne Passwort). Einmal ./update.sh ausführen."), 403
             shared.busy = dict(kind=action, since=time.time())
             return jsonify(ok=True, message="Der Pi startet neu." if action == "reboot" else "Der Pi fährt herunter. "
                            "Nach etwa 20 Sekunden kannst du den Strom trennen.")
