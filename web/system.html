@@ -277,7 +277,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
   return d;
 }
-const MODE = {off: "nichts (ausgeschaltet)", playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", limit: "Spotify-Pause (Limit erreicht)", start: "startet"};
+const MODE = {off: "nichts (ausgeschaltet)", picture: "dein eigenes Bild", playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", limit: "Spotify-Pause (Limit erreicht)", start: "startet"};
 
 /* ---------- Systemwerte ---------- */
 async function loadSystem() {

@@ -189,7 +189,7 @@ Woche, Monat oder Jahr, mit Pfeilen durchblätterbar: Minuten gehört, Hörtyp (
 - **Equalizer** für den Pi-Lautsprecher (siehe oben).
 - **Stabilität**: Hängt etwas, repariert sich der Pi selbst – ein **Wachhund** startet Inklang neu, wenn Hauptschleife oder Webapp hängen; der **WLAN-Wächter** verbindet das WLAN neu, startet den Netzwerkdienst bzw. den WLAN-Treiber neu, wenn der Router nicht mehr antwortet; der **Hardware-Watchdog** startet den Pi neu, wenn er komplett steht. Eine **Blackbox** merkt sich jede Minute Arbeitsspeicher, Temperatur, Stromversorgung und WLAN: nach einem Ausfall zeigt die System-Seite, was zuletzt los war, und listet WLAN-Aussetzer (inkl. Hinweis auf eine WLAN-Nachtschaltung am Router).
 - **Software**: zeigt neue Versionen mit „Was ist neu?“, installiert per Knopf ohne SSH und setzt bei Fehlern automatisch zurück; „Vorherige Version wiederherstellen“ jederzeit. Ändert ein Update Systemteile, sagt die Seite, dass einmal `./update.sh` nötig ist.
-- **Display & Pi** (Seite Jetzt, nur Admin): Display aus- und einschalten (bleibt weiß, der Verlauf zählt weiter), App neu starten, Pi neu starten, herunterfahren.
+- **Display & Pi** (Seite Jetzt, nur Admin): Display aus- und einschalten (bleibt weiß, der Verlauf zählt weiter), **eigenes Bild** dauerhaft zeigen (Bild auswählen, „Füllen“ oder „Ganz zeigen“; das letzte Bild bleibt gespeichert), App neu starten, Pi neu starten, herunterfahren.
 - **Backup**: NAS-Adresse, Freigabe, Benutzer und Passwort eintragen, **Verbindung testen**, **Jetzt sichern**. SMB 2/3 (Synology, QNAP, Fritz!Box-NAS, Windows-Freigaben) oder ein eingehängter Ordner.
   - Inhalt: `history.db`, `config.toml`, `settings.json`, Benutzer, Spotify-Anmeldung, HTTPS-Zertifikat, Anleitung zum Wiederherstellen.
   - Automatisch einmal im Monat; war der Pi aus oder das NAS nicht erreichbar, wird es nachgeholt. Die letzten 12 Backups bleiben (einstellbar).
@@ -238,6 +238,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](do
 | `spotify_client.py` | Spotify Web API mit Kontingent-Schutz (Drosselung, Sperren je Funktion) |
 | `soloist_client.py` | Status vom lokalen Spotify-Soloist-Lautsprecher (WebSocket) |
 | `eq.py` | Equalizer für den Pi-Lautsprecher (PipeWire-Filter, live per `pw-cli`) |
+| `picture.py` | Eigenes Bild fürs Display (speichern, auf 400×300 rastern) |
 | `health.py` | Wachhund für systemd und Blackbox (Vorfälle nach unerwarteten Neustarts, WLAN-Aussetzer) |
 | `render.py` | Layout aller Bildschirme |
 | `display.py` | Waveshare-Treiber, Teil-/Voll-Refresh, eigener Zeichen-Thread, PNG-Vorschau |

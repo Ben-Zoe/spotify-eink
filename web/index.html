@@ -89,6 +89,18 @@
     <section aria-labelledby="hSettings" id="settingsHint" hidden>
       <h2 id="hSettings">Display &amp; Pi</h2>
       <div class="row dev-row"><label for="dispOn">Display an<small id="dispSub">zeigt, was gerade läuft</small></label><input class="switch" id="dispOn" type="checkbox" checked></div>
+      <div class="row"><label for="picOn">Eigenes Bild zeigen<small id="picSub">statt Musik dauerhaft ein Bild deiner Wahl</small></label><input class="switch" id="picOn" type="checkbox"></div>
+      <div class="picbox">
+        <img id="picThumb" alt="Dein gespeichertes Bild, so wie es auf dem Display erscheint" hidden>
+        <div class="picctl">
+          <button class="btn small secondary" type="button" id="picPick">Bild auswählen …</button>
+          <div class="seg picfit" id="picFit" role="group" aria-label="Bildausschnitt">
+            <button type="button" data-v="fill" aria-pressed="true">Füllen</button><button type="button" data-v="fit" aria-pressed="false">Ganz zeigen</button>
+          </div>
+          <span class="picmsg" id="picMsg" role="status"></span>
+        </div>
+        <input type="file" id="picFile" accept="image/*" hidden>
+      </div>
       <div class="devacts">
         <button class="btn small secondary" type="button" data-act="restart">App neu starten</button>
         <button class="btn small secondary" type="button" data-act="reboot">Pi neu starten</button>
@@ -139,7 +151,7 @@ async function loadState() {
     notice(state.limited_until ? state.error
          : state.error ? "Spotify ist gerade nicht erreichbar. Das Display versucht es weiter."
          : state.display_error ? "Das E-Ink-Display reagiert nicht – Stecker und Kabel prüfen. (" + state.display_error + ")" : "");
-    renderState(); renderDisp();
+    renderState(); renderDisp(); renderPic();
   } catch { notice("Der Pi antwortet nicht. Ist er eingeschaltet und im selben WLAN?"); }
 }
 
@@ -289,7 +301,8 @@ let dispBusy = false;
 function renderDisp() {
   if (dispBusy || !state) return;
   $("dispOn").checked = state.display_on !== false;
-  $("dispSub").textContent = state.display_on === false ? "aus: das Display bleibt weiß, der Verlauf zählt weiter" : "zeigt, was gerade läuft";
+  $("dispSub").textContent = state.display_on === false ? "aus: das Display bleibt weiß, der Verlauf zählt weiter"
+    : state.picture && state.picture.on && state.picture.saved ? "zeigt dein Bild" : "zeigt, was gerade läuft";
   if (state.mode === "off") $("drawnAt").textContent = "Display ist aus";
   $("redraw").hidden = state.display_on === false;
 }
@@ -302,6 +315,51 @@ $("dispOn").onchange = async () => {
     state.display_on = on; dispBusy = false; renderDisp(); setTimeout(loadState, 2500);
   } catch (e) { dispBusy = false; $("dispOn").checked = !on; notice(e.message); }
 };
+/* Eigenes Bild */
+let picBusy = false, picStamp = null;
+function renderPic() {
+  const P = state && state.picture; if (!P || picBusy) return;
+  $("picOn").checked = P.on && P.saved;
+  $("picSub").textContent = !P.saved ? "noch kein Bild: „Bild auswählen“ tippen"
+    : state.display_on === false ? "Display ist aus – erst einschalten, dann erscheint das Bild"
+    : P.on ? "das Display zeigt dein Bild, bis du es ausschaltest" : "statt Musik dauerhaft ein Bild deiner Wahl";
+  document.querySelectorAll("#picFit button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === P.fit)));
+  $("picFit").hidden = !P.saved;
+  $("picPick").textContent = P.saved ? "Anderes Bild …" : "Bild auswählen …";
+  if (P.saved && P.stamp !== picStamp) { picStamp = P.stamp; $("picThumb").src = "/api/picture.png?t=" + P.stamp; $("picThumb").hidden = false; }
+  if (!P.saved) $("picThumb").hidden = true;
+}
+const picMsg = (t) => { $("picMsg").textContent = t || ""; };
+$("picPick").onclick = () => $("picFile").click();
+$("picFile").onchange = async () => {
+  const f = $("picFile").files[0]; $("picFile").value = ""; if (!f) return;
+  picBusy = true; $("picPick").disabled = true; picMsg("Wird vorbereitet …");
+  try {
+    const fd = new FormData(); fd.append("file", f);
+    const r = await fetch("/api/picture", {method: "POST", body: fd}); const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
+    picMsg(""); toast("Bild gespeichert, das Display zeichnet es gleich");
+    state.picture = {...state.picture, on: true, saved: true, stamp: d.stamp};
+  } catch (e) { picMsg(e.message); }
+  picBusy = false; $("picPick").disabled = false; renderPic(); setTimeout(loadState, 4000);
+};
+$("picOn").onchange = async () => {
+  const on = $("picOn").checked;
+  if (on && !(state.picture && state.picture.saved)) { $("picOn").checked = false; $("picFile").click(); return; }
+  picBusy = true;
+  try { const r = await api("/api/settings", {display: {picture: on}}); if (r.errors) throw new Error(r.errors.join(", "));
+    state.picture.on = on; toast(on ? "Display zeigt dein Bild" : "Display zeigt wieder die Musik"); }
+  catch (e) { $("picOn").checked = !on; notice(e.message); }
+  picBusy = false; renderPic(); setTimeout(loadState, 3000);
+};
+document.querySelectorAll("#picFit button").forEach(b => b.onclick = async () => {
+  if (b.getAttribute("aria-pressed") === "true") return;
+  picBusy = true; picMsg("Wird vorbereitet …");
+  try { const d = await api("/api/picture/fit", {fit: b.dataset.v}); state.picture = {...state.picture, fit: b.dataset.v, stamp: d.stamp}; picMsg(""); }
+  catch (e) { picMsg(e.message); }
+  picBusy = false; renderPic();
+});
+
 const CONFIRM = {restart: "Inklang jetzt neu starten? Das dauert ein paar Sekunden.",
                  reboot: "Den Pi jetzt neu starten? Das dauert etwa eine Minute.",
                  poweroff: "Den Pi wirklich herunterfahren? Zum Einschalten musst du danach kurz den Strom trennen."};

@@ -264,6 +264,12 @@ button:hover .cv .pl, button:focus-visible .cv .pl { opacity: 1; }
 .dev-row { border-top: 1px solid var(--rule); margin-top: 6px; }
 .devacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .devhint { margin-top: 16px; }
+.picbox { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0 14px; border-bottom: 1px solid var(--rule); }
+.picbox img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid var(--ink); background: #fff; flex: none; image-rendering: pixelated; }
+.picctl { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.picfit button { padding: 6px 12px; font-size: 14px; }
+.picmsg { font-size: 14px; color: var(--ink-soft); }
+.picmsg:empty { display: none; }
 /* Sperrbildschirm bei Update/Neustart (nav.js) */
 .inkbusy { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px;
   background: color-mix(in srgb, var(--paper) 80%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }

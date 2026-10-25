@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from flask import Flask, Response, g, has_request_context, jsonify, redirect, request, send_file, send_from_directory, session
 
 import core
+import picture as _pic
 from users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
 
 log = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", 
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
 ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq")
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq", "/api/picture")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 
@@ -537,6 +538,8 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             data["queue"] = [asdict(q) for q in shared.queue]
         return jsonify(mode=shared.mode, playback=data, error=shared.error,
                        display_on=bool(shared.cfg["display"].get("enabled", True)),
+                       picture=dict(on=bool(shared.cfg["display"].get("picture")), saved=_pic.exists(),
+                                    fit=shared.cfg["display"].get("picture_fit", "fill"), stamp=_pic.stamp()),
                        display_error=getattr(shared.display, "error", ""),
                        limited_until=shared.limited_until,
                        image_time=shared.image_time, server_time=time.time())
@@ -919,6 +922,41 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             return jsonify(ok=True, message="Der Pi startet neu." if action == "reboot" else "Der Pi fährt herunter. "
                            "Nach etwa 20 Sekunden kannst du den Strom trennen.")
         return jsonify(error="Unbekannte Aktion"), 400
+
+    # ------------------------------------------------ Eigenes Bild aufs Display
+    def _pic_style() -> str:
+        return shared.cfg["behaviour"].get("cover_style", "atkinson")
+
+    @app.post("/api/picture")
+    def picture_upload():
+        f = request.files.get("file")
+        if not f:
+            return jsonify(error="Keine Datei ausgewählt."), 400
+        try:
+            _pic.save_upload(f.read(_pic.MAX_BYTES + 1), shared.cfg["display"].get("picture_fit", "fill"), _pic_style())
+        except _pic.PictureError as e:
+            return jsonify(error=str(e)), 400
+        core.apply_settings(shared.cfg, {"display": {"picture": True}})
+        shared.poke(redraw=True)
+        log.info("Eigenes Bild hochgeladen von %s", g.user["name"])
+        return jsonify(ok=True, stamp=_pic.stamp())
+
+    @app.post("/api/picture/fit")
+    def picture_fit():
+        fit = (request.get_json(silent=True) or {}).get("fit")
+        if fit not in ("fill", "fit"):
+            return jsonify(error="Ungültig."), 400
+        core.apply_settings(shared.cfg, {"display": {"picture_fit": fit}})
+        if _pic.ORIGINAL.exists():
+            _pic.rerender(fit, _pic_style())
+            shared.poke(redraw=True)
+        return jsonify(ok=True, stamp=_pic.stamp())
+
+    @app.get("/api/picture.png")
+    def picture_png():
+        if not _pic.exists():
+            return jsonify(error="Noch kein Bild gespeichert."), 404
+        return send_file(_pic.SHOWN, mimetype="image/png", max_age=0)
 
     # ------------------------------------------------ Equalizer (Pi-Lautsprecher)
     @app.get("/api/eq")
