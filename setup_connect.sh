@@ -119,12 +119,16 @@ systemctl --user restart inklang-soloist.service
 sleep 5
 if systemctl --user is-active --quiet inklang-soloist.service; then
   sink="$(pactl list short sinks 2>/dev/null | awk '$2 ~ /usb/ {print $2; exit}')"
+  # PipeWire startet neue Ausgaben oft sehr leise – einmal auf 100 % (WirePlumber merkt sich das).
+  # Geregelt wird danach in Spotify bzw. am Verstärker/DAC.
+  if [ -n "$sink" ]; then pactl set-sink-volume "$sink" 100% 2>/dev/null || true; fi
   cat <<EOF
 
 Fertig. "$NAME" ist jetzt ein Spotify-Connect-Lautsprecher (Spotify Soloist).
   Ausgabe: ${sink:-Standardausgabe (keine USB-Soundkarte gefunden)}
   1. Spotify-App am Handy öffnen (gleiches WLAN) -> Geräte-Symbol -> "$NAME" wählen und abspielen.
-  2. Kein Ton? Lautstärke der Soundkarte: alsamixer   (F6 = Soundkarte wählen)
+  2. Zu leise? PipeWire steht auf 100 %; lauter in der Spotify-App oder am Verstärker/DAC.
+     Prüfen: wpctl get-volume @DEFAULT_AUDIO_SINK@   (1.00 = 100 %)
   Protokoll: journalctl --user -u inklang-soloist -f
 EOF
 else

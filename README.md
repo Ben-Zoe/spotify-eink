@@ -218,7 +218,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](do
 | „Spotify-Pause – weiter um …“ | Tageskontingent aufgebraucht, abwarten; andere Apps im selben Entwicklerkonto abschalten |
 | Webapp: „Fehlende Berechtigung“ | `.spotify_cache` löschen, `auth.py` neu ausführen |
 | Pi-Lautsprecher spielt nicht | `./setup_connect.sh` (stellt auf Soloist um); Protokoll: `journalctl --user -u inklang-soloist -n 50` |
-| Kein Ton | `alsamixer` (F6 → USB-Karte, `M` hebt Stummschaltung auf) |
+| Kein Ton oder sehr leise | `wpctl set-volume @DEFAULT_AUDIO_SINK@ 100%`; DAC mit eigenem Knopf (z. B. Fosi ZD3): am Gerät regeln, Eingang USB |
 | Pi fällt aus dem WLAN | `install.sh` erneut ausführen (WLAN-Stromsparmodus aus); Netzteil prüfen |
 | QR-Code führt ins Leere | Pi hat eine neue IP bekommen: im Router feste IP vergeben oder `public_url` setzen |
 | Backup: „NAS ist nicht aufgewacht“ | Wake on LAN am NAS einschalten, MAC prüfen, NAS per Kabel anschließen |

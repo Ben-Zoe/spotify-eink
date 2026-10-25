@@ -256,7 +256,8 @@ systemctl --user restart inklang-soloist     # neu starten
 ./setup_connect.sh --new-key                 # neuen API-Key eintragen
 ./setup_connect.sh "Küche"                   # anderen Namen in der Spotify-App
 ./soloist_update.sh                          # sofort nach neuer Soloist-Version sehen
-alsamixer                                    # Lautstärke der Soundkarte (F6 = Karte wählen)
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 100%   # PipeWire-Lautstärke (richtet setup_connect.sh schon ein)
+alsamixer                                    # Regler der Soundkarte, falls sie welche hat (F6 = Karte wählen)
 ```
 
 Auf der Seite **Neu** unter „Für dich von Spotify“ → Einrichtung muss als „Name des Pi-Lautsprechers“ derselbe Name stehen (Standard `Inklang`). Den Lautsprecher braucht Inklang auch für das automatische Sichern von Discover Weekly und Release Radar.
@@ -375,7 +376,7 @@ Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt kein
 | Pause meldet „Geht gerade nicht“ | Die Wiedergabe ist vermutlich schon pausiert, oder das Gerät erlaubt es nicht |
 | Pi-Lautsprecher spielt nicht, Fortschritt bleibt bei 0 | Altes raspotify mit „error audio key“: `./setup_connect.sh` stellt auf Soloist um (Abschnitt 9) |
 | Soloist startet nicht | `journalctl --user -u inklang-soloist -n 50`; API-Key prüfen (`./setup_connect.sh --new-key`); Soundkarte an der Buchse „USB“? |
-| Kein Ton | `alsamixer` (F6 → USB-Karte, mit `M` Stummschaltung aufheben); `pactl list short sinks` zeigt die Ausgaben |
+| Kein Ton oder sehr leise | PipeWire-Lautstärke: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 100%`; Soundkarten mit Reglern: `alsamixer` (F6 → USB-Karte, `M` hebt Stummschaltung auf). DACs mit eigenem Lautstärkeknopf (z. B. Fosi ZD3) haben in alsamixer keine Regler – dann am Gerät regeln und den Eingang auf USB stellen |
 | Protokoll: „versucht https auf dem http-Port“ | Harmlos: Browser probiert zuerst https. Verschwindet mit HTTPS (Abschnitt 12) |
 | HTTPS: „Zertifikat holen“ scheitert | Nameserver noch nicht umgestellt (ein paar Stunden warten); Token und Adresse prüfen; der Ablauf steht auf der Seite |
 | Backup: „NAS ist nicht aufgewacht“ | Wake on LAN am NAS einschalten, MAC prüfen, NAS per Kabel anschließen |
