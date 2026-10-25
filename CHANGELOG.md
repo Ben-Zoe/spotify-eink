@@ -10,6 +10,7 @@
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
 ### Behoben
+- Protokoll: „ERROR werkzeug … code 400, Bad request version ('\x00…')“ bei jedem Aufruf aus Browsern, die zuerst https probieren. Jetzt einmal am Tag pro Gerät ein Hinweis statt Fehler; echte fehlerhafte Anfragen werden weiter gezeigt
 - Automatische Playlists zeigten nach einer Spotify-Sperre dauerhaft „Spotify-Limit erreicht … um 19:30 Uhr“. Jetzt: „wird automatisch nachgeholt“, und der Zeitplaner holt die Aktualisierung nach Ablauf der Sperre nach (auch nach einem Neustart)
 - **Spotify-Limit:** Spotify gibt neuen Apps nur ein Tageskontingent. Beim ersten Start war es nach gut einer halben Stunde aufgebraucht (Neuheiten- und Genre-Suche fragten alle 3–4 Sekunden), danach hing die App bis zu 24 Stunden, weil spotipy das „Retry-After“ abwartete. Jetzt:
   - 429 wird nie automatisch abgewartet; die App merkt sich die Sperre, sperrt nur die betroffene Aufrufart (z. B. Pause), fragt dort alle 10 Minuten einmal nach (Spotify hebt Sperren oft früher auf) und zeigt „Spotify-Pause – weiter um …“ auf Display und Webapp

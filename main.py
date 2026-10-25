@@ -45,6 +45,32 @@ def demo_state(name: str) -> NowPlaying | None:
 
 
 # ---------------------------------------------------------------- Hauptschleife
+class TlsOnHttpFilter(logging.Filter):
+    """Browser, die zuerst https probieren, schicken einen TLS-Handshake an den http-Port.
+
+    werkzeug meldet das als ERROR "code 400, message Bad request version ('\\x00…')". Das ist harmlos –
+    der Browser fällt danach auf http zurück. Statt eines Fehlers bei jedem Aufruf: einmal am Tag
+    pro Gerät ein freundlicher Hinweis.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.seen: dict[str, str] = {}
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        if "code 400, message Bad request" not in msg and "Bad HTTP/0.9 request type" not in msg:
+            return True
+        if "\\x" not in msg:              # lesbarer Text = echter Fehler, zeigen
+            return True
+        ip, day = msg.split(" ", 1)[0], time.strftime("%Y-%m-%d")
+        if self.seen.get(ip) != day:
+            self.seen[ip] = day
+            log.info("%s versucht https auf dem http-Port (Browser probiert zuerst verschlüsselt) – harmlos, "
+                     "fällt auf http zurück. Mit HTTPS unter System → HTTPS verschwindet das.", ip)
+        return False
+
+
 class _Stop(BaseException):
     """SIGTERM (systemctl stop/restart). BaseException, damit es nicht im
     "except Exception" der Hauptschleife hängen bleibt und ignoriert wird."""
@@ -230,6 +256,7 @@ def main() -> None:
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    logging.getLogger("werkzeug").addFilter(TlsOnHttpFilter())
     logging.getLogger("smbprotocol").setLevel(logging.WARNING)
     logging.getLogger().addHandler(RING)
     from core import version
