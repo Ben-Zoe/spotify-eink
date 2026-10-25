@@ -1,5 +1,7 @@
 # Inklang
 
+<img src="docs/bilder/inklang-icon.png" width="96" align="right" alt="Inklang-Icon">
+
 **Spotify auf E-Ink:** Ein Raspberry Pi Zero 2 W mit Waveshare-4.2"-Display zeigt, was gerade läuft. Dazu gibt es eine Webapp als Fernbedienung, Statistik und Rückblick, Neuheiten deiner Künstler, einen eigenen Spotify-Lautsprecher, NAS-Backup, DNS-Werbeblocker und HTTPS.
 
 **Version 1.0.0-beta.2** · [Änderungen](CHANGELOG.md) · [Installation](docs/INSTALLATION.md) · [Mitmachen](CONTRIBUTING.md)

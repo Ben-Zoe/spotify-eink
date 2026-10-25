@@ -6,6 +6,7 @@ Läuft als Thread im selben Prozess wie die Display-Schleife.
 from __future__ import annotations
 
 import logging
+import mimetypes
 import tempfile
 import threading
 import time
@@ -21,11 +22,12 @@ import core
 from users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
 
 log = logging.getLogger(__name__)
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 # ---------------------------------------------------------------- Zugriffsregeln
 # Alles, was hier nicht steht, braucht mindestens die Rolle "member".
-PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup"}
+PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico"}
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
@@ -133,6 +135,10 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                 return jsonify(error="Dafür fehlen dir die Rechte."), 403
             return redirect("/" if g.user["role"] == "guest" else "/konto")
         return None
+
+    @app.get("/favicon.ico")
+    def favicon():      # Browser fragen das oft direkt an, auch ohne <link rel="icon">
+        return send_from_directory(WEB_DIR / "icons", "favicon.ico", max_age=7 * 86400)
 
     @app.get("/login")
     def page_login():
