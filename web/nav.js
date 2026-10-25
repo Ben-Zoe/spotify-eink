@@ -4,6 +4,7 @@
   const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const tabs = [
     ["/", "Jetzt", '<rect x="3" y="4" width="18" height="14" rx="1.5"/><path d="M9 21h6"/>', "guest"],
+    ["/buehne", "Bühne", '<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/>', "guest"],
     ["/musik", "Musik", '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', "guest"],
     ["/neu", "Neu", '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>', "member"],
     ["/verlauf", "Verlauf", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', "member"],

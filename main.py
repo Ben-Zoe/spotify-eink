@@ -394,6 +394,8 @@ def main() -> None:
             shared.soloist.start()
         from eq import Equalizer
         shared.eq = Equalizer(cfg)
+        from viz import Visualizer
+        shared.viz = Visualizer(shared)
         from tls import Tls
         shared.tls = Tls(cfg, APP_DIR)
         from updater import Updater

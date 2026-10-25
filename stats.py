@@ -278,6 +278,29 @@ class Stats:
             " ORDER BY p.ended_at DESC LIMIT 8", (FINISHED_SLACK_MS, time.time() - days * 86400))
         return [dict(r) for r in rows]
 
+    # ------------------------------------------------------------ Bühne: Fakten zum laufenden Song
+    def track_facts(self, item_id: str) -> dict:
+        """Wie oft gehört, wann zuerst, Platz im aktuellen Monat, heute (nur gezählte Wiedergaben)."""
+        q = self.h.query
+        row = q("SELECT COUNT(*) AS n, MIN(started_at) AS first, MAX(started_at) AS last FROM plays"
+                " WHERE kind='track' AND item_key=? AND listened_ms >= ?", (item_id, COUNTED_MS))[0]
+        out = dict(plays=row["n"] or 0, first=row["first"], last=row["last"], rank=None, today=0, month="")
+        if not out["plays"]:
+            return out
+        now = datetime.now()
+        start = datetime(now.year, now.month, 1).timestamp()
+        today = datetime(now.year, now.month, now.day).timestamp()
+        out["month"] = MONTHS[now.month - 1]
+        out["today"] = q("SELECT COUNT(*) AS n FROM plays WHERE kind='track' AND item_key=? AND listened_ms >= ?"
+                         " AND started_at >= ?", (item_id, COUNTED_MS, today))[0]["n"]
+        ranks = q("SELECT item_key, COUNT(*) AS n FROM plays WHERE kind='track' AND listened_ms >= ? AND started_at >= ?"
+                  " GROUP BY item_key ORDER BY n DESC LIMIT 100", (COUNTED_MS, start))
+        for i, r in enumerate(ranks, 1):
+            if r["item_key"] == item_id:
+                out["rank"] = i
+                break
+        return out
+
     # ------------------------------------------------------------ Rückblick
     def wrapped(self, rng: str = "year", offset: int = 0) -> dict:
         o = self.overview(rng, offset)

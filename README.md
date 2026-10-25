@@ -24,6 +24,7 @@
 - „Spotify-Pause“-Hinweis mit Uhrzeit, falls Spotify die App kurz sperrt
 
 **Webapp fürs Handy**
+- **Bühne**: Vollbild-Visualisierung des laufenden Songs mit sechs Darstellungen – **Ring** (Cover mit Frequenzring, Fortschritt und deinen Fakten zum Song: wie oft gehört, Platz im Monat, zum ersten Mal), **Röhren** (zwei leuchtende Pegelröhren nach dem Vorbild der Fosi-Visualizer), **Balken** (LED-Blöcke mit Spitzen-Kappe), **Säulen**, **Welle** (gespiegelte Leuchtlinien) und **Linie** (Punktmatrix). Eine Farbe für alle Darstellungen (oder „Cover“: Farben des Albums), Steuerung wie auf Jetzt, Vollbild hält den Bildschirm wach, Tasten 1–6/F/Leertaste/←→. **Live zur Musik** nur, wenn sie über den Pi-Lautsprecher läuft (der Pi misst das Klangspektrum, Spotify liefert dafür keine Daten mehr); sonst wählbare Muster (Atmen, Wellen, Puls, Funkeln, Ruhig)
 - **Jetzt**: Play/Pause/Skip, Lautstärke, Zufall, Lautsprecher wechseln (Spotify Connect), Live-Bild des Displays
 - **Musik**: Spotify durchsuchen und abspielen, automatische Playlists, deine Playlists
 - **Neu**: neue Alben/Singles deiner Künstler, neue Podcast-Folgen, **Discover Weekly und Release Radar jede Woche gesichert**
@@ -238,6 +239,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](do
 | `spotify_client.py` | Spotify Web API mit Kontingent-Schutz (Drosselung, Sperren je Funktion) |
 | `soloist_client.py` | Status vom lokalen Spotify-Soloist-Lautsprecher (WebSocket) |
 | `eq.py` | Equalizer für den Pi-Lautsprecher (PipeWire-Filter, live per `pw-cli`) |
+| `viz.py` | Live-Klangdaten für die Bühne (PipeWire-Monitor → 64 Bänder, Pegel, Wellenform per SSE) |
 | `picture.py` | Eigenes Bild fürs Display (speichern, auf 400×300 rastern) |
 | `health.py` | Wachhund für systemd und Blackbox (Vorfälle nach unerwarteten Neustarts, WLAN-Aussetzer) |
 | `render.py` | Layout aller Bildschirme |

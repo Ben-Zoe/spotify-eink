@@ -23,6 +23,9 @@ install_system() {
   fi
   command -v iw >/dev/null && sudo iw dev wlan0 set power_save off 2>/dev/null || true
 
+  echo "==> numpy für die Live-Anzeige der Bühne"
+  python3 -c "import numpy" 2>/dev/null || sudo apt-get install -y -qq python3-numpy >/dev/null || echo "    numpy nicht installiert – die Bühne zeigt dann nur Muster"
+
   echo "==> WLAN-Wächter: holt das WLAN zurück, wenn der Router nicht mehr antwortet"
   sudo install -d -m 755 /var/lib/inklang
   sudo tee /usr/local/lib/spotify-eink/netwatch.sh >/dev/null <<'NETWATCH'
@@ -106,7 +109,7 @@ fi
 echo "==> Pakete installieren"
 sudo apt-get update
 sudo apt-get install -y git python3-venv python3-pil python3-spidev python3-gpiozero python3-lgpio python3-flask python3-qrcode python3-cryptography \
-  wireless-tools fonts-dejavu-core dnsmasq
+  wireless-tools fonts-dejavu-core dnsmasq python3-numpy
 # dnsmasq erst starten, wenn der DNS-Server in der Webapp eingeschaltet wird
 if [ ! -f /etc/dnsmasq.d/spotify-eink.conf ]; then
   sudo systemctl disable --now dnsmasq 2>/dev/null || true

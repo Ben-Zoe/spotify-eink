@@ -30,7 +30,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 # Alles, was hier nicht steht, braucht mindestens die Rolle "member".
 PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico", "/healthz", "/api/busy"}
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
-GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
+GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
 ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
@@ -139,6 +139,63 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         return None
 
     running_version = core.version()      # Stand dieses Prozesses (git HEAD ändert sich schon während des Updates)
+
+    # ------------------------------------------------ Bühne (Visualisierung)
+    @app.get("/buehne")
+    def page_buehne():
+        return send_file(WEB_DIR / "buehne.html")
+
+    @app.get("/api/viz/stream")
+    def viz_stream():
+        if not shared.viz:
+            return jsonify(error="Nicht verfügbar."), 404
+        resp = Response(shared.viz.stream(), mimetype="text/event-stream")
+        resp.headers["Cache-Control"] = "no-cache"
+        resp.headers["X-Accel-Buffering"] = "no"
+        return resp
+
+    @app.get("/api/viz/palette")
+    def viz_palette():
+        """Drei kräftige Farben aus dem aktuellen Cover (für „Farbe: Cover“)."""
+        pb = shared.playback
+        url = pb.cover_url if pb else None
+        if not url:
+            return jsonify(colors=[])
+        try:
+            import io
+            from PIL import Image
+            if not url.startswith("http"):                       # Demo-Modus: lokale Datei
+                from fake_spotify import DEMO_COVER_DIR
+                data = (DEMO_COVER_DIR / Path(url).name).read_bytes()
+            else:
+                import render
+                data = render._download(url)
+            img = Image.open(io.BytesIO(data)).convert("RGB").resize((48, 48))
+            pal = img.quantize(colors=8, method=Image.Quantize.MEDIANCUT)
+            counts = sorted(pal.getcolors() or [], reverse=True)
+            p = pal.getpalette()
+            cols = []
+            import colorsys
+            for n, i in counts:
+                r, gg, b = p[i * 3:i * 3 + 3]
+                h, s, v = colorsys.rgb_to_hsv(r / 255, gg / 255, b / 255)
+                cols.append((s * min(v, 0.9) * (n ** 0.3), (h, s, v)))
+            cols.sort(reverse=True)
+            out = []
+            for _, (h, s, v) in cols[:3]:
+                r, gg, b = colorsys.hsv_to_rgb(h, max(s, 0.55), max(v, 0.85))     # für dunklen Hintergrund aufhellen
+                out.append("#%02x%02x%02x" % (int(r * 255), int(gg * 255), int(b * 255)))
+            return jsonify(colors=out, url=url)
+        except Exception as e:
+            log.debug("Cover-Farben: %s", e)
+            return jsonify(colors=[])
+
+    @app.get("/api/track-facts")
+    def track_facts():
+        if not shared.stats:
+            return jsonify(plays=0)
+        item = request.args.get("id", "")
+        return jsonify(shared.stats.track_facts(item) if item else dict(plays=0))
 
     @app.get("/api/busy")
     def busy():

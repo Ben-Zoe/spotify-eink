@@ -281,6 +281,7 @@ class Shared:
         self.soloist = None             # lokaler Spotify-Soloist-Lautsprecher (WebSocket)
         self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)
         self.health = None              # Wachhund + Blackbox (health.py)
+        self.viz = None                 # Live-Klangdaten für die Bühne (viz.py)
         self.busy = None                # Webapp-Sperrbildschirm: {"kind": "restart"|"reboot"|"poweroff", ...}
         self.sp = None
 
