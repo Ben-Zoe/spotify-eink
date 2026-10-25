@@ -77,6 +77,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .bars li { padding: 9px 0; border-bottom: 1px solid var(--rule); }
 .bars .head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .bars .name { font-weight: 700; overflow-wrap: anywhere; }
+.bars .name.edit { cursor: text; border-bottom: 1px dashed transparent; }
+.bars .name.edit:hover { border-bottom-color: var(--ink-soft); }
+.bars .orig { font-size: 13px; color: var(--ink-soft); font-weight: 400; margin-left: 6px; }
+.bars input.rename { font: inherit; font-weight: 700; padding: 2px 6px; border: 2px solid var(--ink); background: var(--paper);
+  color: var(--ink); width: min(260px, 60vw); border-radius: 0; }
 .bars .sub { color: var(--ink-soft); font-size: 14px; }
 .bars .val { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 15px; }
 .bars .track { height: 8px; margin-top: 6px; }
@@ -176,6 +181,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 
       <section aria-labelledby="hDev">
         <h2 id="hDev">Geräte</h2>
+        <p class="hint">Doppelklick (am Handy zweimal tippen) auf einen Namen, um ihn umzubenennen. Leer lassen stellt den Originalnamen wieder her.</p>
         <ul class="bars" id="devices"></ul>
       </section>
     </div>
@@ -476,11 +482,41 @@ function renderHeat() {
 function renderDevices() {
   const ul = $("devices"); ul.replaceChildren();
   const max = data.devices[0]?.share || 1;
-  for (const d of data.devices) {
-    const li = el("li"); const head = el("div", "head");
-    head.append(el("span", "name", d.name), el("span", "val", `${hours(d.ms)}, ${pct(d.share)}`));
-    li.append(head, bar(d.share / max)); ul.append(li);
+  if (data.devices.some(d => d.raw.includes("~recent"))) {
+    const li = el("li", "sub", "„Nachgetragen“: Songs, die der Pi nicht live mitbekommen hat (er war aus oder Spotify hatte gerade gesperrt). Er holt sie später aus deinem Spotify-Verlauf, dort steht aber kein Gerät.");
+    li.style.borderBottom = "0"; ul.append(li);
   }
+  for (const d of data.devices) {
+    const li = el("li"); const head = el("div", "head"), left = el("span");
+    const nm = el("span", "name edit", d.name); nm.tabIndex = 0; nm.title = "Doppelklick zum Umbenennen";
+    nm.setAttribute("role", "button"); nm.setAttribute("aria-label", `${d.name} umbenennen`);
+    left.append(nm); if (d.original) left.append(el("span", "orig", d.original));
+    head.append(left, el("span", "val", `${hours(d.ms)}, ${pct(d.share)}`));
+    li.append(head, bar(d.share / max)); ul.append(li);
+    let lastTap = 0;
+    const start = () => renameDevice(d, nm, left);
+    nm.addEventListener("dblclick", start);
+    nm.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { const t = Date.now(); if (t - lastTap < 400) start(); lastTap = t; } });
+    nm.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); start(); } });
+  }
+}
+function renameDevice(d, nm, box) {
+  if (box.querySelector("input")) return;
+  const inp = el("input", "rename"); inp.value = d.name; inp.setAttribute("aria-label", "Neuer Name");
+  nm.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = async (saveIt) => {
+    if (done) return; done = true;
+    const name = inp.value.trim();
+    if (!saveIt || name === d.name) { inp.replaceWith(nm); return; }
+    try {
+      const r = await fetch("/api/devices/alias", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({raw: d.raw, name})});
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`);
+      toast(name ? `Heißt jetzt „${name}“` : "Originalname wiederhergestellt"); await load();
+    } catch (e) { toast(e.message); inp.replaceWith(nm); }
+  };
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); });
+  inp.addEventListener("blur", () => finish(true));
 }
 
 /* ---------- Rekorde & Entdeckungen ---------- */

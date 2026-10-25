@@ -364,8 +364,10 @@ def main() -> None:
                 seed_history(shared.history)
             shared.tracker = Tracker(shared.history, cfg["behaviour"]["poll_seconds"])
             shared.stats = Stats(shared.history)
-            shared.enricher = Enricher(shared.history, sp,
-                                       mb_lookup=None if args.fake else musicbrainz_or_none(cfg))
+            from genres import WEB_LOOKUPS
+            online = not args.fake and cfg["history"].get("musicbrainz", True)   # ein Schalter für alle freien Quellen
+            shared.enricher = Enricher(shared.history, sp, mb_lookup=musicbrainz_or_none(cfg) if online else None,
+                                       web_lookups=WEB_LOOKUPS if online else ())
             shared.enricher.start()
             from backup import Backup
             from playlists import AutoPlaylists

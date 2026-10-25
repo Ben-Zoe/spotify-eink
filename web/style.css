@@ -265,12 +265,13 @@ button:hover .cv .pl, button:focus-visible .cv .pl { opacity: 1; }
 .toast.show { opacity: 1; }
 .btn.danger { border-color: var(--red); color: var(--red); background: transparent; }
 /* Jetzt: Display & Pi */
-.dev-row { border-top: 1px solid var(--rule); margin-top: 6px; }
+.dev-row { margin-top: 6px; }
+#settingsHint .row { border: 0; }
 .devacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .pi-h { margin-top: 26px; }
 .devhint { margin-top: 16px; }
 .picbox[hidden] { display: none; }
-.picbox { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0 14px; border-bottom: 1px solid var(--rule); }
+.picbox { display: flex; gap: 14px; align-items: flex-start; padding: 6px 0 10px; }
 .picbox img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid var(--ink); background: #fff; flex: none; image-rendering: pixelated; }
 .picctl { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
 .picfit button { padding: 6px 12px; font-size: 14px; }

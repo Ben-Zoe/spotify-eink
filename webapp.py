@@ -687,6 +687,19 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         return jsonify(items=shared.stats.recent(before, request.args.get("limit", 60, type=int),
                                                   request.args.get("kind", ""), request.args.get("q", "").strip()))
 
+    @app.post("/api/devices/alias")
+    def device_alias():
+        if (r := need_history()):
+            return r
+        b = request.get_json(silent=True) or {}
+        raws = b.get("raw") if isinstance(b.get("raw"), list) else [b.get("raw")]
+        raws = [str(x) for x in raws if x]
+        if not raws:
+            return jsonify(error="Welches Gerät?"), 400
+        for raw in raws:                    # zusammengefasste Geräte bekommen alle den neuen Namen
+            shared.stats.set_device_alias(raw, str(b.get("name") or ""))
+        return jsonify(ok=True, aliases=shared.stats.device_aliases())
+
     @app.get("/api/resume")
     def resume():
         if (r := need_history()):

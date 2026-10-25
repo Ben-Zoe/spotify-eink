@@ -15,6 +15,9 @@ MONTHS_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", 
 WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 WD_SHORT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 LOCAL = "'unixepoch','localtime'"
+NO_DEVICE_RECENT = "~recent"     # nachgetragene Songs: Spotify nennt kein Gerät
+NO_DEVICE = "~none"
+DEVICE_LABEL = {NO_DEVICE_RECENT: "Nachgetragen (Gerät unbekannt)", NO_DEVICE: "Unbekannt"}
 
 
 # ---------------------------------------------------------------- Zeitraum
@@ -158,11 +161,20 @@ class Stats:
         hours = [sum(heat[d][h] for d in range(7)) for h in range(24)]
         days = [sum(heat[d]) for d in range(7)]
 
-        devices = [dict(r) for r in q(
-            f"SELECT COALESCE(NULLIF(device,''),'Unbekannt') AS name, SUM(listened_ms) AS ms FROM plays"
-            f" WHERE {w} GROUP BY name ORDER BY ms DESC", a)]
+        # Ohne Gerät: vom Pi nachgetragen (Spotify nennt dafür kein Gerät) bzw. aus dem Import
+        raw = q(f"SELECT CASE WHEN COALESCE(device,'') <> '' THEN device WHEN source='recent' THEN '{NO_DEVICE_RECENT}'"
+                f" ELSE '{NO_DEVICE}' END AS raw, SUM(listened_ms) AS ms FROM plays WHERE {w} GROUP BY raw", a)
+        alias, merged = self.device_aliases(), {}
+        for r in raw:
+            name = self.device_name(r["raw"], alias)
+            d = merged.setdefault(name, dict(name=name, ms=0, raw=[], renamed=False))
+            d["ms"] += r["ms"] or 0
+            d["raw"].append(r["raw"])
+            d["renamed"] = d["renamed"] or r["raw"] in alias
+        devices = sorted(merged.values(), key=lambda d: -d["ms"])
         for d in devices:
             d["share"] = d["ms"] / totals["ms"] if totals["ms"] else 0
+            d["original"] = ", ".join(DEVICE_LABEL.get(x, x) for x in d["raw"]) if d["renamed"] else ""
 
         disc = q("SELECT item_key, MIN(title) AS title, MIN(artist) AS artist, MIN(started_at) AS first,"
                  " SUM(CASE WHEN started_at >= ? AND started_at < ? THEN 1 ELSE 0 END) AS n"
@@ -249,6 +261,26 @@ class Stats:
         return dict(current=cur, longest=best)
 
     # ------------------------------------------------------------ Verlauf
+    # ------------------------------------------------------------ Geräte umbenennen
+    def device_aliases(self) -> dict[str, str]:
+        try:
+            return json.loads(self.h.get("device_aliases") or "{}")
+        except ValueError:
+            return {}
+
+    def set_device_alias(self, raw: str, name: str) -> None:
+        al = self.device_aliases()
+        name = (name or "").strip()[:60]
+        if name and name != DEVICE_LABEL.get(raw, raw):
+            al[raw] = name
+        else:
+            al.pop(raw, None)
+        self.h.set("device_aliases", json.dumps(al, ensure_ascii=False))
+
+    @staticmethod
+    def device_name(raw: str, alias: dict) -> str:
+        return alias.get(raw) or DEVICE_LABEL.get(raw, raw)
+
     def recent(self, before: float | None = None, limit: int = 60, kind: str = "", q: str = "") -> list[dict]:
         sql, args = "SELECT * FROM plays WHERE started_at < ?", [before or time.time() + 60]
         if kind in ("track", "episode"):
@@ -259,12 +291,14 @@ class Stats:
             args += [f"%{q}%"] * 3
         sql += " ORDER BY started_at DESC LIMIT ?"
         args.append(max(1, min(200, limit)))
-        out = []
+        out, alias = [], self.device_aliases()
         for r in self.h.query(sql, args):
             d = dict(r)
             d["skipped"] = d["kind"] == "track" and d["listened_ms"] < COUNTED_MS
             d["finished"] = bool(d["kind"] == "episode" and d["duration_ms"] and d["position_ms"] is not None
                                  and d["position_ms"] >= d["duration_ms"] - FINISHED_SLACK_MS)
+            if d.get("device"):
+                d["device"] = self.device_name(d["device"], alias)
             out.append(d)
         return out
 
