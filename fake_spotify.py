@@ -288,6 +288,9 @@ class FakeSpotify:
             self.items = pool
             self.idx, self.pos, self.playing, self.t = 0, 0, True, time.time()
 
+    def play_liked(self, device_id: str | None = None):
+        self.start_uris([t["uri"] for t in random.Random(7).sample(TRACKS, 15)], device_id)
+
     # ---- Suche & Playlists (simuliert)
     SEARCH_TYPES = ("track", "artist", "album", "playlist", "show", "episode")
 

@@ -83,6 +83,7 @@
     <section aria-labelledby="hQueue">
       <h2 id="hQueue">Als Nächstes</h2>
       <ol class="queue" id="queue"><li class="empty" style="display:block">Die Warteschlange ist leer.</li></ol>
+      <ul class="starts" id="starts" hidden aria-label="Etwas abspielen"></ul>
     </section>
 
     <section aria-labelledby="hSettings" id="settingsHint" hidden>
@@ -169,11 +170,50 @@ function renderState() {
   if (!volOk) $("volOut").textContent = "–";
 
   const q = has ? pb.queue : [];
-  $("queue").innerHTML = q.length
+  $("queue").hidden = !has; $("starts").hidden = has;
+  if (has) $("queue").innerHTML = q.length
     ? q.map(i => `<li><div><b>${esc(i.title)}</b><span>${esc(i.subtitle)}</span></div></li>`).join("")
     : `<li class="empty" style="display:block">Die Warteschlange ist leer.</li>`;
+  else renderStarts();
   tick();
 }
+
+/* ---------- Wenn nichts läuft: Lieblingssongs + angefangene Podcasts ---------- */
+const PLAYSVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15L20 12z"/></svg>';
+const HEART = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.8 4 7.4 4c2 0 3.5 1.1 4.6 2.6C13.1 5.1 14.6 4 16.6 4c3.6 0 5.8 3.6 4.6 7.1-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+let resume = null, resumeAt = 0, startsKey = "";
+const left = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 60 ? `noch ${Math.floor(m / 60)} Std ${m % 60} Min` : `noch ${m} Min`; };
+async function renderStarts() {
+  if (!resume || Date.now() - resumeAt > 60000) {
+    resumeAt = Date.now();
+    try { resume = (await api("/api/resume")).items.slice(0, 2); } catch { resume = resume || []; }
+  }
+  const key = JSON.stringify(resume.map(r => [r.uri, r.position_ms]));
+  if (key === startsKey && $("starts").children.length) return;      // nicht neu bauen: Hover/Fokus bleiben
+  startsKey = key;
+  const row = (tile, title, sub, attrs, extra = "") => `<li><button type="button" ${attrs}>
+      <span class="cv"><span class="tile ${tile[0]}">${tile[1]}</span><span class="pl">${PLAYSVG}</span></span>
+      <span class="t"><b>${esc(title)}</b><span>${esc(sub)}</span>${extra}</span></button></li>`;
+  let html = row(["liked", HEART], "Lieblingssongs", "Deine gespeicherten Songs abspielen", `data-liked="1" aria-label="Lieblingssongs abspielen"`);
+  if (resume.length) {
+    html += `<li class="lbl">Weiterhören</li>`;
+    html += resume.map(r => row(["pod", MIC], r.title, `${r.artist || "Podcast"}, ${left(r.duration_ms - r.position_ms)}`,
+      `data-uri="${esc(r.uri)}" data-pos="${r.position_ms}" aria-label="${esc(r.title)} weiterhören"`,
+      `<span class="epbar" aria-hidden="true"><i style="width:${(100 * r.position_ms / r.duration_ms).toFixed(1)}%"></i></span>`)).join("");
+  }
+  $("starts").innerHTML = html;
+}
+$("starts").onclick = async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  b.setAttribute("aria-busy", "true");
+  try {
+    if (b.dataset.liked) { await api("/api/play", {liked: true}); toast("Spielt deine Lieblingssongs"); }
+    else { await api("/api/play", {uri: b.dataset.uri, position_ms: +b.dataset.pos}); toast(`Weiter ab ${fmt(+b.dataset.pos)}`); resumeAt = 0; }
+    setTimeout(() => { loadState(); loadDevices(); }, 1500);
+  } catch (err) { notice(err.message); }
+  b.removeAttribute("aria-busy");
+};
 
 function tick() {
   const pb = state && state.playback;

@@ -391,6 +391,27 @@ class SpotifyClient:
         """Eine Liste von Songs abspielen (z. B. ein gespeicherter Wochen-Schnappschuss)."""
         self._call(self.sp.start_playback, device_id=device_id, uris=uris[:100])
 
+    def play_liked(self, device_id: str | None = None):
+        """Lieblingssongs abspielen – als Kontext wie in der App, sonst die neuesten 50 als Liste."""
+        try:
+            if not getattr(self, "_me_id", None):
+                self._me_id = (self._call(self.sp.me) or {}).get("id")
+            if self._me_id:
+                self.start_context(f"spotify:user:{self._me_id}:collection", device_id)
+                return
+        except RateLimited:
+            raise
+        except spotipy.SpotifyException as e:
+            if e.http_status in (401, 403, 404):          # kein Gerät / keine Berechtigung: Liste hilft nicht
+                raise
+            log.info("Lieblingssongs als Kontext abgelehnt (%s), spiele sie als Liste", e.http_status)
+        data = self._call(self.sp.current_user_saved_tracks, limit=50) or {}
+        uris = [(it.get("track") or {}).get("uri") for it in data.get("items") or [] if it]
+        uris = [u for u in uris if u]
+        if not uris:
+            raise ValueError("Du hast noch keine Lieblingssongs.")
+        self.start_uris(uris, device_id)
+
     def queue_tracks(self) -> list[dict]:
         """Aktueller Song + Warteschlange als Liste (für den Discover-Weekly-Schnappschuss)."""
         data = self._call(self.sp.queue) or {}

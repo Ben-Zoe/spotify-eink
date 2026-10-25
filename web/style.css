@@ -188,6 +188,32 @@ h2 { font-size: 22px; font-weight: 800; margin: 0 0 4px; letter-spacing: -0.01em
 .devices [aria-current="true"] .ring { border-color: var(--red); background: radial-gradient(circle, var(--red) 0 5px, transparent 6px); }
 .devices [aria-current="true"] .dicon { color: var(--red); }
 
+/* Cover mit Play-Symbol beim Drüberfahren (Song-Listen) */
+.cv { position: relative; display: block; flex: none; line-height: 0; }
+.cv .pl { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); color: #fff;
+  opacity: 0; transition: opacity .12s; pointer-events: none; }
+.cv .pl svg { width: 46%; height: 46%; }
+button:hover .cv .pl, button:focus-visible .cv .pl { opacity: 1; }
+@media (hover: none) { button:hover .cv .pl { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cv .pl { transition: none; } }
+
+/* Jetzt: Vorschläge, wenn nichts läuft */
+.starts { list-style: none; margin: 0; padding: 0; }
+.starts .lbl { font-size: 14px; font-weight: 700; color: var(--ink-soft); margin: 16px 0 2px; }
+.starts button { width: 100%; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center;
+  padding: 8px 6px 8px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.starts button:hover, .starts button:focus-visible { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.starts .tile { width: 48px; height: 48px; display: grid; place-items: center; color: #fff; }
+.starts .tile svg { width: 22px; height: 22px; }
+.starts .tile.liked { background: linear-gradient(135deg, var(--c-music), color-mix(in srgb, var(--c-music) 45%, #fff)); }
+.starts .tile.pod { background: var(--c-podcast); }
+.starts .t { min-width: 0; }
+.starts .t b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.starts .t > span { display: block; color: var(--ink-soft); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.starts .epbar { display: block; height: 4px; margin-top: 6px; background: var(--track); max-width: 220px; }
+.starts .epbar i { display: block; height: 100%; background: var(--c-podcast); }
+.starts button[aria-busy="true"] { opacity: .55; }
+
 .queue { list-style: none; margin: 0; padding: 0; counter-reset: q; }
 .queue li { display: grid; grid-template-columns: 28px 1fr; padding: 8px 0; counter-increment: q; }
 .queue li::before {

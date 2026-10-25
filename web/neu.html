@@ -61,10 +61,10 @@ a.linkbtn { display: inline-block; }
 .empty { color: var(--ink-soft); padding: 6px 0; }
 .status { font-size: 15px; color: var(--ink-soft); margin: 4px 0 0; }
 .status b { color: var(--ink); }
-.busy { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; color: var(--ink-soft); }
-.busy::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c-music); animation: pulse 1.2s infinite; }
+.busyline { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; color: var(--ink-soft); }
+.busyline::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c-music); animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { .busy::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .busyline::before { animation: none; } }
 .toggle-line { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 
 /* Für dich von Spotify */
@@ -93,6 +93,8 @@ a.linkbtn { display: inline-block; }
                  padding: 7px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; }
 .tracks .n { font-weight: 800; color: var(--ink-soft); font-variant-numeric: tabular-nums; text-align: right; }
 .tracks img, .tracks .ph { width: 44px; height: 44px; object-fit: cover; background: var(--track); }
+.tracks button { cursor: pointer; }
+.tracks button:hover, .tracks button:focus-visible { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .tracks .t { min-width: 0; }
 .tracks .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tracks .t span { display: block; font-size: 14px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -285,7 +287,7 @@ function render() {
   const S = D.status, set = D.settings;
   const parts = [`<b>${S.artists}</b> Künstler werden beobachtet`, `<b>${S.scanned}</b> davon in den letzten 24 Stunden geprüft`, `<b>${S.shows}</b> Podcasts abonniert`];
   $("status").innerHTML = parts.join(", ") + ".";
-  $("busy").replaceChildren(); if (S.busy) $("busy").append(el("span", "busy", S.busy));
+  $("busy").replaceChildren(); if (S.busy) $("busy").append(el("span", "busyline", S.busy));
   $("r_liked").checked = set.use_liked; $("r_min").value = set.min_liked; $("r_feat").checked = set.include_features;
   $("r_follow").checked = set.use_followed; $("r_hist").checked = set.use_history;
 }
@@ -407,7 +409,9 @@ function renderMix() {
   X.tracks.forEach((t, i) => {
     const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("aria-label", `${t.title} von ${t.artist} abspielen`);
     b.append(el("span", "n", String(i + 1)));
-    if (t.image) { const img = el("img"); img.src = t.image; img.alt = ""; img.loading = "lazy"; b.append(img); } else b.append(el("span", "ph"));
+    const cv = el("span", "cv");
+    if (t.image) { const img = el("img"); img.src = t.image; img.alt = ""; img.loading = "lazy"; cv.append(img); } else cv.append(el("span", "ph"));
+    const pl = el("span", "pl"); pl.innerHTML = PLAY; cv.append(pl); b.append(cv);
     const tx = el("span", "t"); tx.append(el("b", null, t.title), el("span", null, t.artist)); b.append(tx);
     b.append(t.heard ? el("span", "tag", "gehört") : el("span"));
     b.onclick = () => X.current ? play(t.uri, t.title, {context: X.uri}) : play(t.uri, t.title, {uris: X.tracks.slice(i).map(x => x.uri)});

@@ -124,6 +124,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
     wait = 30.0
 
     while True:
+        if shared.health:
+            shared.health.beat()
         try:
             b = cfg["behaviour"]     # jedes Mal neu lesen -> Webapp-Änderungen wirken sofort
             poll, refresh = b["poll_seconds"], b["refresh_seconds"]
@@ -302,6 +304,15 @@ def main() -> None:
             disp.show(img, force_full=True)
             return
 
+        from health import Health
+        w = cfg["web"]
+        web_url = None
+        if w["enabled"] and not args.no_web:
+            host = "127.0.0.1" if w["host"] in ("0.0.0.0", "::", "") else w["host"]
+            web_url = f"http://{host}:{int(w['port'])}/healthz"
+        shared.health = Health(shared, APP_DIR / "cache", web_url)
+        shared.health.start()
+
         if args.fake:
             from fake_spotify import FakeSpotify
             sp = FakeSpotify()
@@ -377,6 +388,8 @@ def main() -> None:
         run(shared, sp, disp)
     except (KeyboardInterrupt, _Stop):
         log.info("Beende …")
+        if shared.health:
+            shared.health.stop_clean()
         # Notbremse: hängt irgendetwas beim Aufräumen (Display, Netz), nach 15 s hart beenden,
         # statt systemd 90 s warten zu lassen
         import os

@@ -63,6 +63,18 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 .target-smb, .target-folder { display: contents; }
 .macbox { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .macbox input { width: 11.5em; font-variant-numeric: tabular-nums; }
+.warn h3 { margin: 0 0 4px; font-size: 18px; }
+.warn p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+.warn details { margin-top: 8px; font-size: 14px; }
+.warn summary { cursor: pointer; font-weight: 700; }
+.warn .log { margin-top: 6px; max-height: 220px; }
+.warn .actions { margin-top: 10px; }
+.evlist { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
+.evlist li { padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.evlist b { font-variant-numeric: tabular-nums; }
+.evlist span { display: block; color: var(--ink-soft); }
+.tipbox { border-left: 4px solid var(--c-podcast); padding: 10px 12px; margin-top: 14px; font-size: 15px;
+  background: color-mix(in srgb, var(--c-podcast) 9%, transparent); }
 /* Equalizer */
 .eqpresets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .eqpresets button { border: 2px solid var(--ink); background: transparent; color: var(--ink); padding: 6px 12px; font-weight: 700; font-size: 15px; }
@@ -92,6 +104,7 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
   <p class="lede" id="lede">Wird geladen …</p>
   <div class="tiles" id="tiles"></div>
   <div id="power"></div>
+  <div id="incident"></div>
 
   <section aria-labelledby="hDev" id="geraet">
     <h2 id="hDev">Software &amp; Gerät</h2>
@@ -125,6 +138,13 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
       <ul class="facts" id="appFacts"></ul>
     </section>
   </div>
+
+  <section aria-labelledby="hStab" id="stabilitaet">
+    <h2 id="hStab">Stabilität</h2>
+    <p class="hint">Neustarts und WLAN-Aussetzer der letzten 14 Tage. Hängt etwas, starten Wachhund, WLAN-Wächter und Hardware-Watchdog es von selbst neu.</p>
+    <ul class="facts" id="stabFacts"></ul>
+    <div id="stabMore"></div>
+  </section>
 
   <section aria-labelledby="hSet" id="einstellungen">
     <h2 id="hSet">Einstellungen</h2>
@@ -320,6 +340,69 @@ async function loadSystem() {
 
   renderTemps(d.temps);
   renderBackupFacts(d.backup);
+  if (d.health) renderHealth(d.health);
+}
+
+/* ---------- Stabilität: Vorfälle, WLAN-Aussetzer, Schutz ---------- */
+let healthKey = "";
+const dt = (t, o = {}) => new Date(t * 1000).toLocaleString("de-DE", {weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", ...o});
+const hm = (t) => new Date(t * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+const span = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} Std ${m % 60} Min` : `${Math.max(1, m)} Min`; };
+function lastState(s) {
+  const th = s.throttled ? parseInt(s.throttled, 16) : 0;
+  return [s.mem_available != null ? `${Math.round(s.mem_available / 1048576)} MB Arbeitsspeicher frei` : "",
+          s.swap_used ? `${Math.round(s.swap_used / 1048576)} MB ausgelagert` : "",
+          s.temp != null ? `${s.temp.toLocaleString("de-DE")} °C` : "",
+          s.wifi_dbm != null ? `WLAN ${s.wifi_dbm} dBm` : s.wlan ? "WLAN nicht verbunden" : "",
+          s.throttled == null ? "" : (th & 0x10001) ? "Unterspannung gemessen" : "Stromversorgung in Ordnung"].filter(Boolean).join(", ");
+}
+function renderHealth(H) {
+  const key = JSON.stringify(H); if (key === healthKey) return; healthKey = key;
+  const box = $("incident"); box.replaceChildren();
+  const inc = (H.incidents || []).find(i => !i.seen);
+  if (inc) {
+    const w = el("div", "warn"); w.setAttribute("role", "alert");
+    w.append(el("h3", null, "Unerwarteter Neustart"));
+    w.append(el("p", null, inc.kind === "pi"
+      ? `Der Pi ist am ${dt(inc.time)} Uhr ausgefallen und hat neu gestartet (zuletzt gesehen um ${hm(inc.time)}, wieder da um ${hm(inc.detected)}).`
+      : `Inklang ist am ${dt(inc.time)} Uhr hängen geblieben oder abgestürzt und wurde automatisch neu gestartet. Der Pi selbst lief weiter.`));
+    w.append(el("p", null, "Letzter Stand davor: " + lastState(inc.last) + "."));
+    w.append(el("p", null, inc.causes.length ? "Wahrscheinliche Ursache: " + inc.causes.join("; ") + "."
+      : "Im letzten Messwert war nichts auffällig. Typisch für einen kurzen Stromausfall, einen Wackelkontakt am Netzteilkabel oder einen kompletten Hänger, den der Hardware-Watchdog abgefangen hat."));
+    if (inc.log && inc.log.length) {
+      const d = el("details"); d.append(el("summary", null, "Letzte Warnungen vor dem Ausfall"));
+      const lg = el("div", "log"); inc.log.forEach(l => lg.append(el("div", null, l))); d.append(lg); w.append(d);
+    }
+    const a = el("div", "actions"), b = el("button", "btn small secondary", "Gesehen"); b.type = "button";
+    b.onclick = async () => { await api("/api/system/incidents/seen", {}).catch(() => {}); healthKey = ""; loadSystem(); };
+    a.append(b); w.append(a); box.append(w);
+  }
+
+  const since = Date.now() / 1000 - 14 * 86400;
+  const incs = (H.incidents || []).filter(i => i.time > since), outs = H.outages || [];
+  const f = $("stabFacts"); f.replaceChildren();
+  const add = (k, v) => { const li = el("li"); li.append(el("span", null, k), el("span", null, v)); f.append(li); };
+  add("Unerwartete Neustarts", incs.length ? `${incs.length}, zuletzt ${dt(incs[0].time)} Uhr` : "keine");
+  add("WLAN-Aussetzer", outs.length ? `${outs.length}, zuletzt ${dt(outs[0].start)} Uhr` : "keine");
+  const P = H.protection || {}, NAMES = {app_watchdog: "Wachhund", netwatch: "WLAN-Wächter", hw_watchdog: "Hardware-Watchdog", journal: "Dauerhaftes Protokoll"};
+  const miss = Object.keys(NAMES).filter(k => !P[k]);
+  add("Schutz", miss.length ? `fehlt: ${miss.map(k => NAMES[k]).join(", ")}` : "alles aktiv");
+
+  const more = $("stabMore"); more.replaceChildren();
+  if (miss.length) more.append(el("div", "tipbox", "Einmal per SSH ausführen, dann ist alles eingerichtet: cd ~/spotify-eink && ./update.sh"));
+  // Aussetzer, die nachts anfangen und morgens enden: sieht nach WLAN-Nachtschaltung am Router aus
+  const nightly = outs.filter(o => o.end && o.end - o.start > 2 * 3600 && [21, 22, 23, 0, 1, 2, 3].includes(new Date(o.start * 1000).getHours()));
+  if (nightly.length >= 2) more.append(el("div", "tipbox", `${nightly.length}× war das WLAN nachts für Stunden weg und kam morgens wieder. Das sieht nach einer WLAN-Nachtschaltung am Router aus (Fritz!Box: WLAN → Zeitschaltung). Morgens verbindet sich Inklang zwar wieder, nachts geht ohne WLAN aber nichts – dann die Zeitschaltung abschalten.`));
+  if (outs.length || incs.length) {
+    const d = el("details"); d.append(el("summary", null, "Verlauf anzeigen")); d.style.marginTop = "10px";
+    const ul = el("ul", "evlist");
+    const ev = [...outs.map(o => ({t: o.start, html: [`WLAN weg ${dt(o.start)}${o.end ? "–" + hm(o.end) + " (" + span(o.end - o.start) + ")" : ", noch nicht zurück"}`,
+                                                    o.steps.length ? [...new Set(o.steps)].join(", ") : "kam von selbst wieder"]})),
+                ...incs.map(i => ({t: i.time, html: [`${i.kind === "pi" ? "Pi neu gestartet" : "Inklang neu gestartet"} ${dt(i.time)}`,
+                                                    i.causes.length ? i.causes.join("; ") : lastState(i.last)]}))].sort((a, b) => b.t - a.t);
+    ev.forEach(e => { const li = el("li"); li.append(el("b", null, e.html[0]), el("span", null, e.html[1])); ul.append(li); });
+    d.append(ul); more.append(d);
+  }
 }
 
 function renderTemps(T) {

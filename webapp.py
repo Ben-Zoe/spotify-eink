@@ -27,12 +27,12 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 
 # ---------------------------------------------------------------- Zugriffsregeln
 # Alles, was hier nicht steht, braucht mindestens die Rolle "member".
-PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico"}
+PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico", "/healthz"}
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
-ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action"}
+ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
 ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
@@ -135,6 +135,10 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                 return jsonify(error="Dafür fehlen dir die Rechte."), 403
             return redirect("/" if g.user["role"] == "guest" else "/konto")
         return None
+
+    @app.get("/healthz")
+    def healthz():      # für den eigenen Wachhund (health.py): antwortet die Webapp?
+        return Response("ok", mimetype="text/plain")
 
     @app.get("/favicon.ico")
     def favicon():      # Browser fragen das oft direkt an, auch ohne <link rel="icon">
@@ -618,16 +622,37 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         return jsonify(shared.stats.genre_detail(request.args.get("name", ""), request.args.get("range", "month"),
                                                  request.args.get("offset", 0, type=int)))
 
+    def _start_device() -> str | None:
+        """Wohin abspielen: laufendes Gerät; läuft nichts, das aktive – sonst der Pi-Lautsprecher."""
+        pb = shared.playback
+        if pb and pb.device_id:
+            return pb.device_id
+        try:
+            devices = sp.devices()
+        except Exception:
+            return None
+        active = next((d for d in devices if d.is_active), None)
+        if active:
+            return active.id
+        names = {(shared.cfg["mixes"].get("device_name") or "").strip().lower(), "inklang", "spotify display"}
+        pi = next((d for d in devices if d.name.strip().lower() in names), None)
+        return pi.id if pi else None
+
     @app.post("/api/play")
     def play_uri():
         body = request.get_json(silent=True) or {}
         uri = str(body.get("uri") or "")
+        if body.get("liked"):
+            uri = "spotify:collection:tracks"
         if not uri.startswith("spotify:"):
             return jsonify(error="Dieser Eintrag hat keine Spotify-Adresse."), 400
         kind = uri.split(":")[1] if uri.count(":") >= 2 else ""
-        pb = shared.playback
-        device = pb.device_id if pb and pb.device_id else None
+        device = _start_device()
         try:
+            if body.get("liked"):                               # Lieblingssongs
+                sp.play_liked(device)
+                threading.Timer(1.2, shared.poke).start()
+                return jsonify(ok=True)
             if body.get("uris"):                                # gesicherte Woche ab einem Song abspielen
                 sp.start_uris([str(u) for u in body["uris"]][:100], device)
                 threading.Timer(1.2, shared.poke).start()
@@ -816,6 +841,17 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             return jsonify(error=msg), status
 
     # ------------------------------------------------ System
+    def _health() -> dict:
+        import health
+        hl = shared.health
+        return dict(incidents=hl.incidents() if hl else [], outages=health.outages(), protection=health.protection())
+
+    @app.post("/api/system/incidents/seen")
+    def incidents_seen():
+        if shared.health:
+            shared.health.dismiss()
+        return jsonify(ok=True)
+
     @app.get("/api/system")
     def system():
         import sysinfo
@@ -836,6 +872,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             backup=dict(**(shared.backup.status() if shared.backup else {}), next=sch.next_backup() if sch else None),
             playlists_last_day=h.get("playlists_last_day") if h is not None else None,
             soloist=shared.soloist.status() if shared.soloist else None,
+            health=_health(),
             spotify=dict(**(sp.usage.snapshot() if hasattr(sp, "usage") else {}),
                          limited_until=shared.limited_until,
                          blocked=sp.blocked() if hasattr(sp, "blocked") else {},

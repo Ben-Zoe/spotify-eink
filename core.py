@@ -277,6 +277,7 @@ class Shared:
         self.servers = None
         self.soloist = None             # lokaler Spotify-Soloist-Lautsprecher (WebSocket)
         self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)
+        self.health = None              # Wachhund + Blackbox (health.py)
         self.sp = None
 
     def poke(self, redraw: bool = False) -> None:
