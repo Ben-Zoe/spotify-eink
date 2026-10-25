@@ -112,7 +112,7 @@ class Mixes:
         try:
             prev = self.sp.playback()
             if prev and prev.is_playing:
-                return dict(ok=False, retry=True, message="Gerade läuft Musik, der Pi versucht es später noch einmal.")
+                return dict(ok=False, retry=True, message="Gerade läuft Musik, und der Abruf würde sie kurz unterbrechen. Pausiere sie und tippe nochmal auf „Jetzt abrufen“ – sonst holt der Pi es später von selbst nach.")
             dev = self._device()
             if not dev:
                 return dict(ok=False, retry=True, message=f"Pi-Lautsprecher „{self.c['device_name']}“ nicht gefunden. "

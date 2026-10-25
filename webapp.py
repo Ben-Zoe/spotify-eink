@@ -777,7 +777,9 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             return jsonify(error="Unbekannt"), 400
         res = shared.mixes.capture(kind)
         shared.history.set(f"mix_last_{kind}", dict(res, time=time.time()))
-        return jsonify(res), (200 if res["ok"] else 409)
+        if res["ok"]:
+            return jsonify(res)
+        return jsonify(error=res.get("message") or "Abruf nicht möglich.", **res), 409   # Grund sichtbar machen
 
     @app.post("/api/mixes/save")
     def mixes_save():

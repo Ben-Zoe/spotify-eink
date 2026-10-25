@@ -170,7 +170,7 @@ details.mixset summary { cursor: pointer; color: var(--ink-soft); font-size: 15p
     <p class="note muted" style="font-size:14px;margin-top:12px">Spotify erlaubt eigenen Apps nur wenige Anfragen. Deshalb prüft der Pi die Künstler verteilt über den Tag, etwa einen alle 4 Sekunden, und jeden einmal täglich. Die Playlist <a href="/musik">„Neuheiten“</a> sammelt die neuen Songs automatisch.</p>
   </section>
 </div>
-<div class="notice" id="notice" role="alert" hidden style="position:fixed;left:16px;right:16px;bottom:96px;z-index:25;background:var(--paper)"></div>
+<div class="notice" id="notice" role="alert" hidden style="position:fixed;left:max(16px, calc(50% - 520px));right:max(16px, calc(50% - 520px));bottom:96px;z-index:25;background:var(--paper)"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -319,7 +319,7 @@ function renderMix() {
   let meta;
   if (!X.tracks.length) meta = X.current ? "Für diese Woche ist noch nichts gesichert." : "Für diese Woche gibt es keine Songs.";
   else if (X.complete) meta = `${X.tracks.length} Songs, gesichert ${new Date(X.captured_at * 1000).toLocaleString("de-DE", {weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}. ${heard} davon gehört.`;
-  else meta = `${X.tracks.length} Songs mitgehört. Vollständig nach dem nächsten automatischen Abruf.`;
+  else meta = `${X.tracks.length} ${X.tracks.length === 1 ? "Song" : "Songs"} mitgehört. Vollständig nach dem nächsten automatischen Abruf.`;
   if (X.last && !X.last.ok && X.current && !X.complete) meta += ` Letzter Versuch: ${X.last.message}`;
   box.append(el("p", "mixmeta", meta));
   const acts = el("div", "mixacts");
