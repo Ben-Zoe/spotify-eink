@@ -49,6 +49,18 @@ def _creators(entity: dict | None) -> list[tuple[str, str]]:
     return out
 
 
+def _repeat(opts: dict) -> str:
+    """Wiederhol-Modus aus den Soloist-Optionen (verschiedene Schreibweisen abdecken)."""
+    r = opts.get("repeat")
+    if isinstance(r, str) and r in ("off", "context", "track"):
+        return r
+    if opts.get("repeat_track") or opts.get("repeating_track"):
+        return "track"
+    if opts.get("repeat_context") or opts.get("repeating_context") or r is True:
+        return "context"
+    return "off"
+
+
 def _parent(entity: dict | None) -> dict:
     return ((((entity or {}).get("decorations") or {}).get("parent") or {}).get("entity")) or {}
 
@@ -183,7 +195,7 @@ class Soloist(threading.Thread):
             progress = max(0, min(progress, duration))
         opts = s.get("options") or {}
         common = dict(progress_ms=progress, is_playing=status in ("playing", "buffering"), device=device,
-                      device_id="", volume=s.get("volume"), shuffle=bool(opts.get("shuffle")),
+                      device_id="", volume=s.get("volume"), shuffle=bool(opts.get("shuffle")), repeat=_repeat(opts),
                       context_uri=(s.get("context") or {}).get("uri") or "")
         if etype == "ad":
             return NowPlaying("ad", "ad", "Werbung", "Gleich geht's weiter", "", duration_ms=0, **common)

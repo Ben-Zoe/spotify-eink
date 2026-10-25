@@ -171,6 +171,7 @@ class FakeSpotify:
             dev = next(d for d in self.devices_ if d.is_active)
             np = self._np(self.items[self.idx], self.pos, dev)
             np.shuffle = self.shuffle_on
+            np.repeat = getattr(self, "repeat_state", "off")
             np.context_uri = getattr(self, "context", "")
             return np
 
@@ -217,6 +218,9 @@ class FakeSpotify:
         for d in self.devices_:
             if (d.id == device_id) if device_id else d.is_active:
                 d.volume = percent
+
+    def repeat(self, state: str):
+        self.repeat_state = state
 
     def shuffle(self, state: bool):
         self.shuffle_on = bool(state)

@@ -27,6 +27,7 @@ class NowPlaying:
     # Für die Webapp
     volume: int | None = None
     shuffle: bool = False
+    repeat: str = "off"        # "off" | "context" (Playlist/Album) | "track" (Song)
     device_id: str = ""
     # Für Verlauf & Statistik
     uri: str = ""

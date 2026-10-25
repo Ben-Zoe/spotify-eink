@@ -561,6 +561,11 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                 sp.volume(int(body.get("value", 50)))
             elif action == "shuffle":
                 sp.shuffle(bool(body.get("value")))
+            elif action == "repeat":
+                v = str(body.get("value") or "off")
+                if v not in ("off", "context", "track"):
+                    return jsonify(error="Unbekannter Wiederhol-Modus"), 400
+                sp.repeat(v)
             else:
                 return jsonify(error="Unbekannte Aktion"), 400
         except Exception as e:

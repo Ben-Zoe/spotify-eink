@@ -148,6 +148,10 @@ button { cursor: pointer; }
 .icon-btn.toggle { width: 44px; height: 44px; color: var(--ink-soft); }
 .icon-btn.toggle svg { width: 22px; height: 22px; }
 .icon-btn.toggle[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.icon-btn.repeat { position: relative; }
+.icon-btn.repeat .rep1 { display: none; position: absolute; right: 2px; top: 2px; min-width: 15px; height: 15px; border-radius: 8px;
+  background: var(--ink); color: var(--btn-ink); font-size: 10px; line-height: 15px; font-weight: 800; text-align: center; }
+.icon-btn.repeat[data-mode="track"] .rep1 { display: block; }
 .icon-btn:disabled { opacity: .35; cursor: default; }
 
 .volume { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
@@ -262,7 +266,8 @@ button:hover .cv .pl, button:focus-visible .cv .pl { opacity: 1; }
 .btn.danger { border-color: var(--red); color: var(--red); background: transparent; }
 /* Jetzt: Display & Pi */
 .dev-row { border-top: 1px solid var(--rule); margin-top: 6px; }
-.devacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.devacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pi-h { margin-top: 26px; }
 .devhint { margin-top: 16px; }
 .picbox { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0 14px; border-bottom: 1px solid var(--rule); }
 .picbox img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border: 2px solid var(--ink); background: #fff; flex: none; image-rendering: pixelated; }

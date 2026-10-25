@@ -203,6 +203,7 @@ def parse_playback(data: dict | None) -> NowPlaying | None:
         device_id=dev.get("id") or "",
         volume=dev.get("volume_percent"),
         shuffle=bool(data.get("shuffle_state")),
+        repeat=data.get("repeat_state") if data.get("repeat_state") in ("off", "context", "track") else "off",
         context_uri=(data.get("context") or {}).get("uri") or "",
     )
     item = data.get("item")
@@ -557,6 +558,10 @@ class SpotifyClient:
 
     def shuffle(self, state: bool):
         self._call(self.sp.shuffle, bool(state))
+
+    def repeat(self, state: str):
+        """Wiederholen: "off", "context" (Playlist/Album) oder "track" (Song)."""
+        self._call(self.sp.repeat, state if state in ("off", "context", "track") else "off")
 
     def transfer(self, device_id: str, play: bool = True):
         """Spotify Connect: Wiedergabe auf ein anderes Gerät verschieben."""
