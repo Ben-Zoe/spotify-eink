@@ -11,6 +11,7 @@
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
 ### Behoben
+- `setup_connect.sh` brach mit „/etc/raspotify/conf fehlt“ ab, obwohl raspotify installiert war: raspotify macht den Ordner nur für root lesbar, die Prüfung läuft jetzt mit sudo
 - Protokoll: „ERROR werkzeug … code 400, Bad request version ('\x00…')“ bei jedem Aufruf aus Browsern, die zuerst https probieren. Jetzt einmal am Tag pro Gerät ein Hinweis statt Fehler; echte fehlerhafte Anfragen werden weiter gezeigt
 - Automatische Playlists zeigten nach einer Spotify-Sperre dauerhaft „Spotify-Limit erreicht … um 19:30 Uhr“. Jetzt: „wird automatisch nachgeholt“, und der Zeitplaner holt die Aktualisierung nach Ablauf der Sperre nach (auch nach einem Neustart)
 - **Spotify-Limit:** Spotify gibt neuen Apps nur ein Tageskontingent. Beim ersten Start war es nach gut einer halben Stunde aufgebraucht (Neuheiten- und Genre-Suche fragten alle 3–4 Sekunden), danach hing die App bis zu 24 Stunden, weil spotipy das „Retry-After“ abwartete. Jetzt:

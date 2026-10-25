@@ -17,7 +17,8 @@ if ! dpkg -s raspotify >/dev/null 2>&1; then
   sudo apt-get install -y curl
   curl -sL https://dtcooper.github.io/raspotify/install.sh | sh
 fi
-[ -f "$CONF" ] || { echo "$CONF fehlt – raspotify-Installation prüfen." >&2; exit 1; }
+# raspotify macht /etc/raspotify nur für root lesbar (chmod 600) – darum mit sudo prüfen
+sudo test -f "$CONF" || { echo "$CONF fehlt – raspotify-Installation prüfen." >&2; exit 1; }
 
 echo "==> USB-Soundkarte suchen"
 CARD="$(awk -F'[][]' '/USB-Audio/ {gsub(/ /, "", $2); print $2; exit}' /proc/asound/cards || true)"
