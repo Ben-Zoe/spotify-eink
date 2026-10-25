@@ -85,4 +85,107 @@
     }
   }
   render(cached);   // sofort aus dem Zwischenspeicher, dann mit der echten Rolle
+
+  /* ---------- Sperrbildschirm bei Update und Neustart ----------
+     Während ein Update läuft oder Inklang/der Pi neu startet, funktioniert nichts – darum legt sich
+     auf allen offenen Seiten eine Hinweisfläche darüber. Ist der Pi wieder da, lädt die Seite neu. */
+  const TEXT = {
+    update: ["Update wird installiert", "Bitte nichts antippen, die Seite lädt danach von selbst neu. Dauert meist unter einer Minute."],
+    rollback: ["Vorherige Version wird wiederhergestellt", "Bitte nichts antippen, die Seite lädt danach von selbst neu."],
+    restart: ["Inklang startet neu", "Einen Moment, die Seite lädt gleich von selbst neu."],
+    reboot: ["Der Pi startet neu", "Das dauert etwa eine Minute. Die Seite lädt danach von selbst neu."],
+    poweroff: ["Der Pi fährt herunter", "Nach etwa 20 Sekunden kannst du den Strom trennen."],
+    offline: ["Keine Verbindung zum Pi", "Ist er eingeschaltet und im WLAN? Die Seite versucht es weiter und macht von selbst weiter, sobald er antwortet."],
+  };
+  const DONE = {update: "Update installiert", rollback: "Vorherige Version wiederhergestellt", restart: "Inklang läuft wieder", reboot: "Der Pi ist wieder da"};
+  const B = {kind: null, down: false, since: 0, version: "", fails: 0, timer: null, box: null};
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  function overlay() {
+    if (B.box) return B.box;
+    const d = document.createElement("div");
+    d.className = "inkbusy"; d.hidden = true; d.setAttribute("role", "alertdialog"); d.setAttribute("aria-modal", "true");
+    d.setAttribute("aria-live", "assertive"); d.setAttribute("aria-labelledby", "inkbusyT"); d.tabIndex = -1;
+    document.body.append(d); B.box = d; return d;
+  }
+  function setInert(on) { for (const n of document.body.children) if (n !== B.box) n.inert = on; }
+  function show(kind, o = {}) {
+    const d = overlay(), [title, text] = TEXT[kind];
+    const steps = (o.log || []).map((l) => l.replace(/^\d\d:\d\d:\d\d /, ""));
+    const t = o.title || title, x = o.text || text;
+    d.innerHTML = `<div class="box"><span class="spin${o.stopped ? " stop" : ""}" aria-hidden="true"></span>
+      <h2 id="inkbusyT">${esc(t)}</h2><p>${esc(x)}</p>
+      ${steps.length ? `<ol>${steps.map((s, i) => `<li class="${i === steps.length - 1 && !o.stopped ? "cur" : ""}">${esc(s)}</li>`).join("")}</ol>` : ""}
+      ${o.hint ? `<p class="hint2">${esc(o.hint)}</p>` : ""}
+      ${o.button ? `<button class="btn small secondary" type="button">${esc(o.button)}</button>` : ""}</div>`;
+    if (o.button) d.querySelector("button").onclick = o.onButton;
+    if (d.hidden) { d.hidden = false; setInert(true); d.focus(); }
+  }
+  function hide() { if (B.box && !B.box.hidden) { B.box.hidden = true; setInert(false); } B.kind = null; B.down = false; }
+  function reload() {
+    try { sessionStorage.setItem("inkDone", JSON.stringify({kind: B.kind, from: B.version})); } catch (e) {}
+    location.reload();
+  }
+  async function poll() {
+    let d = null;
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 4000);
+      const r = await _fetch("/api/busy", {cache: "no-store", signal: ctl.signal}); clearTimeout(to);
+      if (!r.ok) throw new Error(r.status); d = await r.json();
+    } catch (e) { d = null; }
+    const mins = (Date.now() - B.since) / 60000;
+    if (!d) {                                             // Pi antwortet nicht
+      B.fails++;
+      if (B.kind && B.kind !== "offline") {
+        B.down = true;
+        if (B.kind === "poweroff") show("poweroff", {title: "Der Pi ist aus", text: "Du kannst jetzt den Strom trennen. Zum Einschalten den Stecker wieder einstecken, die Seite macht dann von selbst weiter.", stopped: true});
+        else show(B.kind, {log: B.kind === "update" || B.kind === "rollback"
+                              ? [...(B.log || []).filter((l) => !/startet neu/.test(l)), "Inklang startet neu"] : [],
+                            hint: mins > 4 ? "Dauert ungewöhnlich lange. Per SSH nachsehen: journalctl -u spotify-eink -n 50" : ""});
+      } else if (B.fails >= 3) {
+        if (!B.kind) { B.kind = "offline"; B.since = Date.now(); }
+        show("offline", {button: "Ausblenden", onButton: () => { hide(); B.fails = -20; }});   // ~2 Min Ruhe
+      }
+      return schedule();
+    }
+    B.fails = 0;
+    if (d.busy) {
+      if (!B.kind || B.kind === "offline") { B.kind = d.busy.kind; B.since = Date.now(); B.version = B.version || d.version; }
+      B.log = d.busy.log;
+      show(B.kind, {log: d.busy.log});
+    } else if (B.kind === "offline") hide();
+    else if (B.kind) {                                    // fertig
+      if (B.down || (B.version && d.version !== B.version)) return reload();
+      if (d.error) show(B.kind, {title: "Update fehlgeschlagen", text: d.error, stopped: true,
+                               button: "Schließen", onButton: () => { hide(); dispatchEvent(new Event("inkbusy-done")); }});
+      else { hide(); dispatchEvent(new Event("inkbusy-done")); }
+      return schedule(true);
+    } else B.version = d.version;
+    schedule();
+  }
+  function schedule(slow) {
+    clearTimeout(B.timer);
+    const active = B.kind && B.kind !== "offline";
+    const ms = slow ? 8000 : !active ? 6000 : B.kind === "poweroff" && B.down ? 10000 : 1500;
+    B.timer = setTimeout(() => { if (document.visibilityState === "visible" || active) poll(); else schedule(); }, ms);
+  }
+  // Von der System-Seite: sofort anzeigen, nicht erst beim nächsten Nachfragen
+  window.INKBUSY = {
+    start(kind) { B.kind = kind; B.since = Date.now(); B.down = false; B.log = []; show(kind); clearTimeout(B.timer); B.timer = setTimeout(poll, 800); },
+  };
+  // Nach dem Neuladen: kurz bestätigen, dass alles wieder läuft
+  try {
+    const done = JSON.parse(sessionStorage.getItem("inkDone") || "null");
+    sessionStorage.removeItem("inkDone");
+    if (done && DONE[done.kind]) {
+      _fetch("/api/busy", {cache: "no-store"}).then((r) => r.json()).then((d) => {
+        const n = document.createElement("div"); n.className = "inkdone"; n.setAttribute("role", "status");
+        const v = (done.kind === "update" || done.kind === "rollback") && d.version ? ` · jetzt ${d.version}` : "";
+        n.innerHTML = `<span aria-hidden="true">✓</span> ${esc(DONE[done.kind] + v)}`;
+        document.body.append(n); requestAnimationFrame(() => n.classList.add("show"));
+        setTimeout(() => { n.classList.remove("show"); setTimeout(() => n.remove(), 400); }, 6000);
+      }).catch(() => {});
+    }
+  } catch (e) {}
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { clearTimeout(B.timer); poll(); } });
+  schedule();
 })();

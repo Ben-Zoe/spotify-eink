@@ -580,18 +580,6 @@ async function loadUpdate() {
     if (u.available && !u.checked_at && !u.running && !u.pinned) renderUpdate(await api("/api/update/check", {}));   // direkt nach dem Start noch nie geprüft
   } catch {}
 }
-function watchUpdate(before) {
-  // Während des Updates mitlesen; nach dem Neustart ist die App kurz weg, dann neu laden
-  clearInterval(updPoll); let gone = false;
-  updPoll = setInterval(async () => {
-    try {
-      const u = await api("/api/update");
-      if (gone || (u.current && u.current !== before && !u.running)) { clearInterval(updPoll); location.reload(); return; }
-      renderUpdate(u);
-      if (!u.running && (u.error || u.last_result === "Schon auf dem neuesten Stand.")) clearInterval(updPoll);
-    } catch { gone = true; $("updLine").replaceChildren(el("b", null, "App startet neu … "), document.createTextNode("die Seite lädt gleich von selbst.")); }
-  }, 2000);
-}
 $("uCheck").onclick = async () => {
   $("uCheck").disabled = true; $("updLine").textContent = "Suche nach Updates …";
   try { renderUpdate(await api("/api/update/check", {})); } catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
@@ -599,12 +587,12 @@ $("uCheck").onclick = async () => {
 };
 $("uInstall").onclick = async () => {
   if (!confirm(`Update installieren? Die App startet danach kurz neu (etwa 20 Sekunden).`)) return;
-  try { const before = U.current; await api("/api/update/install", {}); watchUpdate(before); loadUpdate(); }
+  try { await api("/api/update/install", {}); window.INKBUSY.start("update"); }
   catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
 };
 $("uBack").onclick = async () => {
   if (!confirm("Zur vorherigen Version zurückkehren? Die App startet danach kurz neu.")) return;
-  try { const before = U.current; await api("/api/update/rollback", {}); watchUpdate(before); loadUpdate(); }
+  try { await api("/api/update/rollback", {}); window.INKBUSY.start("rollback"); }
   catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
 };
 
@@ -724,7 +712,7 @@ document.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
   if (a === "redraw") { await api("/api/refresh", {}); toast("Display wird neu gezeichnet"); return; }
   if (!confirm(CONFIRM[a])) return;
   try { const r = await api("/api/system/action", {action: a}); $("devMsg").className = "msg"; $("devMsg").textContent = r.message;
-    if (a === "restart") setTimeout(() => location.reload(), 6000); }
+    window.INKBUSY.start(a); }
   catch (e) { $("devMsg").className = "msg err"; $("devMsg").textContent = e.message; }
 });
 
@@ -741,6 +729,7 @@ $("onlyWarn").onchange = loadLog;
 loadSystem(); loadSettings(); loadLog(); loadEq();
 setInterval(loadSystem, 10000); setInterval(loadLog, 10000);
 loadUpdate(); setInterval(() => { if (!updPoll) loadUpdate(); }, 60000);
+addEventListener("inkbusy-done", loadUpdate);     // Update ohne Neustart beendet (z. B. Fehler): Stand neu zeigen
 if (["#einstellungen", "#equalizer"].includes(location.hash)) setTimeout(() => $(location.hash.slice(1)).scrollIntoView(), 300);
 </script>
 </body>

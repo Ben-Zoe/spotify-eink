@@ -232,6 +232,8 @@ class Health(threading.Thread):
                 log.error("Wachhund: %s – %s", why,
                           "systemd startet Inklang gleich neu" if self.watchdog else "kein systemd-Wachhund aktiv")
                 last_snap = 0.0                  # Grund sofort in die Blackbox
+            if self._stop.is_set():              # gerade sauber beendet: Markierung nicht überschreiben
+                break
             if now - last_snap >= SNAP_EVERY:
                 last_snap = now
                 try:

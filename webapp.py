@@ -27,7 +27,7 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 
 # ---------------------------------------------------------------- Zugriffsregeln
 # Alles, was hier nicht steht, braucht mindestens die Rolle "member".
-PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico", "/healthz"}
+PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico", "/healthz", "/api/busy"}
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
@@ -135,6 +135,15 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                 return jsonify(error="Dafür fehlen dir die Rechte."), 403
             return redirect("/" if g.user["role"] == "guest" else "/konto")
         return None
+
+    running_version = core.version()      # Stand dieses Prozesses (git HEAD ändert sich schon während des Updates)
+
+    @app.get("/api/busy")
+    def busy():
+        """Sperrbildschirm: alle Seiten fragen hier nach, ob gerade ein Update oder Neustart läuft."""
+        u = shared.updater
+        b = (u.busy() if u else None) or shared.busy
+        return jsonify(busy=b, version=running_version, error=(u.state.get("error") or "") if u else "")
 
     @app.get("/healthz")
     def healthz():      # für den eigenen Wachhund (health.py): antwortet die Webapp?
@@ -892,6 +901,9 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         action = (request.get_json(silent=True) or {}).get("action")
         if action == "restart":
             log.info("Neustart der App über die Webapp")
+            shared.busy = dict(kind="restart", since=time.time())
+            if shared.health:
+                shared.health.stop_clean()        # gewollter Neustart, kein Vorfall
             threading.Timer(1.0, lambda: os._exit(3)).start()   # systemd startet sie neu
             return jsonify(ok=True, message="App startet neu, die Seite lädt in ein paar Sekunden wieder.")
         if action in ("reboot", "poweroff"):
@@ -902,6 +914,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                 return jsonify(error=f"Nicht möglich: {e}"), 500
             if r.returncode:
                 return jsonify(error="Dafür fehlen Rechte (sudo ohne Passwort). Siehe README."), 403
+            shared.busy = dict(kind=action, since=time.time())
             return jsonify(ok=True, message="Der Pi startet neu." if action == "reboot" else "Der Pi fährt herunter. "
                            "Nach etwa 20 Sekunden kannst du den Strom trennen.")
         return jsonify(error="Unbekannte Aktion"), 400

@@ -53,7 +53,8 @@ class Updater(threading.Thread):
         self.restart = restart or self._restart_self
         self.lock = threading.Lock()
         self.state = dict(checked_at=None, behind=0, commits=[], system_changes=False, error="", running=False,
-                          step="", log=[], pinned=False, dirty=False, last_result="")
+                          step="", log=[], pinned=False, dirty=False, last_result="", action="update",
+                          restarting=False)
 
     # ------------------------------------------------------------ Hilfen
     def _git(self, *args: str, timeout: float = 60) -> str:
@@ -76,6 +77,14 @@ class Updater(threading.Thread):
             return self.stamp.read_text().strip() != system_fingerprint(self.dir)
         except OSError:
             return None
+
+    def busy(self) -> dict | None:
+        """Für den Sperrbildschirm der Webapp: läuft gerade ein Update (oder der Neustart danach)?"""
+        with self.lock:
+            if not (self.state["running"] or self.state["restarting"]):
+                return None
+            return dict(kind=self.state["action"], step=self.state["step"], log=list(self.state["log"])[-6:],
+                        restarting=self.state["restarting"])
 
     def status(self) -> dict:
         with self.lock:
@@ -135,7 +144,8 @@ class Updater(threading.Thread):
         with self.lock:
             if self.state["running"]:
                 return False
-            self.state.update(running=True, log=[], error="", last_result="")
+            self.state.update(running=True, log=[], error="", last_result="", step="",
+                              action="update" if target == "@{u}" else "rollback")
         threading.Thread(target=self._install, args=(target,), name="update-install", daemon=True).start()
         return True
 
@@ -176,8 +186,9 @@ class Updater(threading.Thread):
                 if self.system_outdated() else ""
             self._log("Fertig, App startet neu")
             with self.lock:
-                self.state.update(running=False, last_result=f"Version {new[:7]} installiert.{hint}", behind=0, commits=[])
-            threading.Timer(1.5, self.restart).start()
+                self.state.update(running=False, last_result=f"Version {new[:7]} installiert.{hint}", behind=0, commits=[],
+                                  restarting=True)
+            threading.Timer(1.5, self._do_restart).start()
         except Exception as e:
             log.error("Update fehlgeschlagen: %s", e)
             msg = str(e)
@@ -195,6 +206,13 @@ class Updater(threading.Thread):
     def start_rollback(self) -> bool:
         prev = self._previous()
         return bool(prev) and self.start_install(prev)
+
+    def _do_restart(self) -> None:
+        self.restart()
+        # Läuft der Prozess danach noch (Demo-Modus), den Sperrbildschirm nicht ewig stehen lassen
+        t = threading.Timer(60, lambda: self.state.update(restarting=False))
+        t.daemon = True
+        t.start()
 
     @staticmethod
     def _restart_self() -> None:

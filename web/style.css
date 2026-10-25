@@ -259,6 +259,32 @@ button:hover .cv .pl, button:focus-visible .cv .pl { opacity: 1; }
   padding: 10px 18px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+/* Sperrbildschirm bei Update/Neustart (nav.js) */
+.inkbusy { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px;
+  background: color-mix(in srgb, var(--paper) 80%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.inkbusy[hidden] { display: none; }
+.inkbusy:focus { outline: none; }
+.inkbusy .box { width: min(460px, 100%); background: var(--paper); border: 2px solid var(--ink); padding: 22px 22px 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
+.inkbusy h2 { margin: 14px 0 6px; font-size: 22px; line-height: 1.2; }
+.inkbusy p { margin: 0; color: var(--ink-soft); line-height: 1.5; }
+.inkbusy .hint2 { margin-top: 12px; font-size: 14px; }
+.inkbusy .spin { display: block; width: 34px; height: 34px; border: 3px solid var(--track); border-top-color: var(--ink);
+  border-radius: 50%; animation: inkspin .9s linear infinite; }
+.inkbusy .spin.stop { animation: none; border-color: var(--ink-soft); }
+@keyframes inkspin { to { transform: rotate(360deg); } }
+.inkbusy ol { list-style: none; padding: 12px 0 0; margin: 14px 0 0; border-top: 1px solid var(--rule); font-size: 15px; }
+.inkbusy li { display: flex; gap: 8px; padding: 3px 0; color: var(--ink-soft); }
+.inkbusy li::before { content: "✓"; flex: none; width: 1.1em; font-weight: 800; color: var(--c-music); }
+.inkbusy li.cur { color: var(--ink); font-weight: 700; }
+.inkbusy li.cur::before { content: "›"; color: var(--ink); animation: inkblink 1s ease-in-out infinite; }
+@keyframes inkblink { 50% { opacity: .2; } }
+.inkbusy .btn { margin-top: 16px; }
+.inkdone { position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top)); z-index: 200; transform: translate(-50%, -12px);
+  background: var(--ink); color: var(--btn-ink); padding: 11px 18px; font-weight: 700; opacity: 0; transition: opacity .25s, transform .25s;
+  max-width: calc(100% - 32px); }
+.inkdone.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .inkbusy .spin, .inkbusy li.cur::before { animation: none; } .inkdone { transition: none; } }
 .empty { color: var(--ink-soft); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
