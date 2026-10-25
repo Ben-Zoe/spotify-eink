@@ -93,7 +93,7 @@
       <h2 id="hSettings">Display</h2>
       <div class="row dev-row"><label for="dispOn">Display an<small id="dispSub">zeigt, was gerade läuft</small></label><input class="switch" id="dispOn" type="checkbox" checked></div>
       <div class="row"><label for="picOn">Eigenes Bild zeigen<small id="picSub">statt Musik dauerhaft ein Bild deiner Wahl</small></label><input class="switch" id="picOn" type="checkbox"></div>
-      <div class="picbox">
+      <div class="picbox" id="picBox" hidden>
         <img id="picThumb" alt="Dein gespeichertes Bild, so wie es auf dem Display erscheint" hidden>
         <div class="picctl">
           <button class="btn small secondary" type="button" id="picPick">Bild auswählen …</button>
@@ -336,7 +336,8 @@ let picBusy = false, picStamp = null;
 function renderPic() {
   const P = state && state.picture; if (!P || picBusy) return;
   $("picOn").checked = P.on && P.saved;
-  $("picSub").textContent = !P.saved ? "noch kein Bild: „Bild auswählen“ tippen"
+  $("picBox").hidden = !(P.on && P.saved);       // Bild-Steuerung nur, solange das Bild gezeigt wird
+  $("picSub").textContent = !P.saved ? "einschalten und ein Bild auswählen"
     : state.display_on === false ? "Display ist aus – erst einschalten, dann erscheint das Bild"
     : P.on ? "das Display zeigt dein Bild, bis du es ausschaltest" : "statt Musik dauerhaft ein Bild deiner Wahl";
   document.querySelectorAll("#picFit button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === P.fit)));
