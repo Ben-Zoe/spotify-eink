@@ -81,9 +81,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .bars .val { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 15px; }
 .bars .track { height: 8px; margin-top: 6px; }
 .bars .fill { height: 100%; background: var(--c-music); border-radius: 0 4px 4px 0; min-width: 2px; }
+.bars .ind { padding-left: var(--ind); }
+.bars .track.ind { padding-left: 0; margin-left: var(--ind); }
 .bars button.rowbtn { all: unset; display: block; width: 100%; cursor: pointer; }
 .bars button.rowbtn:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
-.bars .rank { display: inline-block; width: 1.8em; color: var(--ink-soft); font-weight: 800; font-variant-numeric: tabular-nums; }
+.bars { --ind: 1.8rem; }   /* Einzug fest in rem, damit Titel, Untertitel (14px) und Balken bündig sind */
+.bars .rank { display: inline-block; width: var(--ind); color: var(--ink-soft); font-weight: 800; font-variant-numeric: tabular-nums; }
 .genre-detail { padding: 10px 0 4px; font-size: 15px; }
 .genre-detail .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .genre-detail .chips span { border: 1.5px solid var(--rule); padding: 2px 8px; font-size: 14px; }
@@ -418,8 +421,8 @@ function renderTops() {
     left.append(el("span", "rank", String(i + 1)), el("span", "name", name));
     head.append(left, el("span", "val", val));
     li.append(head);
-    if (sub) { const s = el("div", "sub", sub); s.style.paddingLeft = "1.8em"; li.append(s); }
-    const tr = bar(v / max); tr.style.marginLeft = "1.8em"; li.append(tr);
+    if (sub) { const s = el("div", "sub ind", sub); li.append(s); }
+    const tr = bar(v / max); tr.classList.add("ind"); li.append(tr);
     if (uri) {
       li.style.cursor = "pointer"; li.tabIndex = 0; li.title = "Antippen zum Abspielen";
       const go = async () => { const r = await fetch("/api/play", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({uri})});
@@ -497,8 +500,8 @@ function renderFacts() {
     const li = el("li"); const head = el("div", "head"); const left = el("span");
     left.append(el("span", "rank", String(i + 1)), el("span", "name", t.title));
     head.append(left, el("span", "val", `${t.plays}×`));
-    const s = el("div", "sub", t.artist); s.style.paddingLeft = "1.8em";
-    const tr = bar(t.plays / max); tr.style.marginLeft = "1.8em";
+    const s = el("div", "sub ind", t.artist);
+    const tr = bar(t.plays / max); tr.classList.add("ind");
     li.append(head, s, tr); ol.append(li);
   });
 }

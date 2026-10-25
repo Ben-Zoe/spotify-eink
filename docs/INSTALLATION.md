@@ -260,6 +260,18 @@ wpctl set-volume @DEFAULT_AUDIO_SINK@ 100%   # PipeWire-Lautstärke (richtet set
 alsamixer                                    # Regler der Soundkarte, falls sie welche hat (F6 = Karte wählen)
 ```
 
+### Equalizer
+
+Unter **System → Equalizer** stellst du den Klang des Pi-Lautsprechers ein: 10 Bänder von 31 Hz bis 16 kHz (±12 dB) oder eine Voreinstellung („Mehr Bass“, „Loudness“, „Stimme & Podcast“, „Kleine Lautsprecher“ …). Änderungen sind sofort zu hören. Damit nichts übersteuert, senkt Inklang die Grundlautstärke um so viel, wie die Kurve anhebt – bei kräftigem Bass also etwas lauter am Verstärker oder in Spotify drehen.
+
+Technisch ist das ein kleiner PipeWire-Filter (Benutzerdienst `inklang-eq`) zwischen Soloist und Soundkarte. Ausgeschaltet stehen alle Bänder auf 0 dB, der Klang bleibt dann unverändert. `setup_connect.sh` richtet ihn mit ein; hast du den Lautsprecher schon vorher eingerichtet, einmal auf der Seite **Equalizer einrichten** tippen (Soloist startet dabei kurz neu).
+
+```bash
+systemctl --user status inklang-eq           # läuft der Filter?
+journalctl --user -u inklang-eq -n 30        # Protokoll
+.venv/bin/python eq.py install               # neu einrichten (z. B. nach Wechsel der Soundkarte)
+```
+
 Auf der Seite **Neu** unter „Für dich von Spotify“ → Einrichtung muss als „Name des Pi-Lautsprechers“ derselbe Name stehen (Standard `Inklang`). Den Lautsprecher braucht Inklang auch für das automatische Sichern von Discover Weekly und Release Radar.
 
 ---
@@ -375,6 +387,7 @@ Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt kein
 | Display bleibt auf einem Song stehen, Fortschritt bewegt sich nicht | Die Spotify-App am PC hängt: komplett beenden (Taskleiste → Beenden) und neu starten. Inklang wertet so einen Stand nach kurzer Zeit als pausiert |
 | Pause meldet „Geht gerade nicht“ | Die Wiedergabe ist vermutlich schon pausiert, oder das Gerät erlaubt es nicht |
 | Pi-Lautsprecher spielt nicht, Fortschritt bleibt bei 0 | Altes raspotify mit „error audio key“: `./setup_connect.sh` stellt auf Soloist um (Abschnitt 9) |
+| Equalizer ohne Wirkung | System → Equalizer zeigt „läuft nicht“: „Equalizer neu einrichten“; nach Wechsel der Soundkarte ebenfalls neu einrichten. Prüfen: `pactl list short sinks` muss `inklang_eq` zeigen |
 | Soloist startet nicht | `journalctl --user -u inklang-soloist -n 50`; API-Key prüfen (`./setup_connect.sh --new-key`); Soundkarte an der Buchse „USB“? |
 | Kein Ton oder sehr leise | PipeWire-Lautstärke: `wpctl set-volume @DEFAULT_AUDIO_SINK@ 100%`; Soundkarten mit Reglern: `alsamixer` (F6 → USB-Karte, `M` hebt Stummschaltung auf). DACs mit eigenem Lautstärkeknopf (z. B. Fosi ZD3) haben in alsamixer keine Regler – dann am Gerät regeln und den Eingang auf USB stellen |
 | Protokoll: „versucht https auf dem http-Port“ | Harmlos: Browser probiert zuerst https. Verschwindet mit HTTPS (Abschnitt 12) |

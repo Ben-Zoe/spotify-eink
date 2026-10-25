@@ -8,6 +8,7 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Pi-Lautsprecher mit Spotify Soloist** statt raspotify/librespot (das bei neueren Spotify-Konten mit „error audio key“ nichts mehr abspielt): `setup_connect.sh` entfernt raspotify, installiert PipeWire und Soloist als Dienst unter deinem Benutzer, wählt die USB-Soundkarte und holt wöchentlich die neue Soloist-Version (Spotify lässt jede nach 90 Tagen ablaufen; abgelaufene Version wird beim Start sofort ersetzt). Der API-Key liegt nur für dich lesbar in `~/.config/inklang/soloist.env`
 - **Status direkt vom Pi-Lautsprecher:** Läuft Musik über Soloist, liest Inklang Titel, Fortschritt und Warteschlange über dessen lokale Schnittstelle – sofortige Anzeige, keine Spotify-Anfragen. System-Seite zeigt den Lautsprecher-Status
 - Standardname im Heimnetz jetzt `inklang.home`
+- **Equalizer** für den Pi-Lautsprecher unter System → Equalizer: 10 Bänder, Voreinstellungen, Frequenzgang-Kurve, live ohne Aussetzer, automatischer Übersteuerungsschutz. `setup_connect.sh` richtet ihn mit ein, sonst per Knopf auf der Seite
 - Seite Neu: Zeitraum 1 Tag, 3 Tage (Standard), 7, 30 oder 90 Tage
 - Seite Neu: verständliche Meldungen, wenn Discover Weekly/Release Radar nicht abgerufen werden kann (statt „Fehler 409“), mit „Pausieren und abrufen“ bzw. „Nochmal versuchen“
 - **Eigenes Icon** für Browser-Tab, Lesezeichen und Startbildschirm (iPhone/Android, als App installierbar); Seitentitel „Inklang · Musik“ usw.
@@ -19,6 +20,7 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
 ### Behoben
+- Statistik „Am meisten gehört“ (und Entdeckungen): Künstlername stand etwas weiter links als der Songtitel
 - `setup_connect.sh` ohne USB-Soundkarte: Inklang läuft jetzt stumm (Ausgabe nach /dev/null) statt an der fehlenden Tonausgabe zu scheitern – reicht fürs Sichern von Discover Weekly/Release Radar
 - `setup_connect.sh` brach mit „/etc/raspotify/conf fehlt“ ab, obwohl raspotify installiert war: raspotify macht den Ordner nur für root lesbar, die Prüfung läuft jetzt mit sudo
 - Protokoll: „ERROR werkzeug … code 400, Bad request version ('\x00…')“ bei jedem Aufruf aus Browsern, die zuerst https probieren. Jetzt einmal am Tag pro Gerät ein Hinweis statt Fehler; echte fehlerhafte Anfragen werden weiter gezeigt

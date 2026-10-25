@@ -79,8 +79,8 @@ mkdir -p "$UNIT_DIR"
 cat > "$UNIT_DIR/inklang-soloist.service" <<EOF
 [Unit]
 Description=Inklang Spotify-Lautsprecher (Spotify Soloist)
-After=pipewire.service pipewire-pulse.service wireplumber.service network-online.target
-Wants=pipewire.service pipewire-pulse.service wireplumber.service
+After=pipewire.service pipewire-pulse.service wireplumber.service inklang-eq.service network-online.target
+Wants=pipewire.service pipewire-pulse.service wireplumber.service inklang-eq.service
 
 [Service]
 EnvironmentFile=$ENV_FILE
@@ -114,6 +114,13 @@ EOF
 systemctl --user daemon-reload
 systemctl --user enable --now inklang-soloist-update.timer >/dev/null
 systemctl --user enable inklang-soloist.service >/dev/null
+
+echo "==> Equalizer einrichten (in der Webapp unter System → Equalizer, anfangs aus)"
+if [ -x "$APP_DIR/.venv/bin/python" ]; then
+  "$APP_DIR/.venv/bin/python" "$APP_DIR/eq.py" install || echo "    Equalizer übersprungen – später in der Webapp einrichten."
+else
+  echo "    übersprungen (erst install.sh ausführen) – später in der Webapp einrichten."
+fi
 systemctl --user restart inklang-soloist.service
 
 sleep 5

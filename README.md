@@ -92,6 +92,8 @@ Das richtet [Spotify Soloist](https://developer.spotify.com/documentation/solois
 
 Danach in der Spotify-App das Gerät „Inklang“ wählen. Läuft Musik darüber, liest Inklang den Status direkt von Soloist: Songwechsel erscheinen sofort, und Spotifys Tageskontingent wird nicht belastet.
 
+**Equalizer** unter System → Equalizer: 10 Bänder (31 Hz bis 16 kHz, ±12 dB), Voreinstellungen wie „Mehr Bass“, „Loudness“, „Stimme & Podcast“ oder „Kleine Lautsprecher“, Frequenzgang-Kurve. Änderungen hört man sofort, ohne Aussetzer. Die Grundlautstärke sinkt automatisch so weit, dass nichts übersteuert. `setup_connect.sh` richtet ihn mit ein (anfangs aus); bei bestehenden Installationen einmal „Equalizer einrichten“ tippen.
+
 raspotify/librespot (früher hier verwendet) spielt bei vielen neueren Spotify-Konten nichts mehr ab („error audio key“). `setup_connect.sh` entfernt es automatisch.
 
 ## Verlauf & Statistik
@@ -184,6 +186,7 @@ Woche, Monat oder Jahr, mit Pfeilen durchblätterbar: Minuten gehört, Hörtyp (
 ## System, Updates & Backup
 
 - **Werte**: CPU-Temperatur (mit 24-h-Verlauf), Last, Arbeitsspeicher, SD-Karte, WLAN, Stromversorgung (meldet Unterspannung), Pi-Lautsprecher, Verlauf, Spotify-Anfragen und -Sperren.
+- **Equalizer** für den Pi-Lautsprecher (siehe oben).
 - **Software & Gerät**: zeigt neue Versionen mit „Was ist neu?“, installiert per Knopf ohne SSH und setzt bei Fehlern automatisch zurück; „Vorherige Version wiederherstellen“ jederzeit. Ändert ein Update Systemteile, sagt die Seite, dass einmal `./update.sh` nötig ist. Dazu Display neu zeichnen, App neu starten, Pi neu starten, herunterfahren.
 - **Backup**: NAS-Adresse, Freigabe, Benutzer und Passwort eintragen, **Verbindung testen**, **Jetzt sichern**. SMB 2/3 (Synology, QNAP, Fritz!Box-NAS, Windows-Freigaben) oder ein eingehängter Ordner.
   - Inhalt: `history.db`, `config.toml`, `settings.json`, Benutzer, Spotify-Anmeldung, HTTPS-Zertifikat, Anleitung zum Wiederherstellen.
@@ -232,6 +235,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](do
 | `main.py` | Hauptschleife: Abfragen, Sleep-Logik, Refresh-Takt |
 | `spotify_client.py` | Spotify Web API mit Kontingent-Schutz (Drosselung, Sperren je Funktion) |
 | `soloist_client.py` | Status vom lokalen Spotify-Soloist-Lautsprecher (WebSocket) |
+| `eq.py` | Equalizer für den Pi-Lautsprecher (PipeWire-Filter, live per `pw-cli`) |
 | `render.py` | Layout aller Bildschirme |
 | `display.py` | Waveshare-Treiber, Teil-/Voll-Refresh, eigener Zeichen-Thread, PNG-Vorschau |
 | `core.py` | Konfiguration, Einstellungen, gemeinsamer Zustand |

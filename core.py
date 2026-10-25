@@ -49,6 +49,7 @@ DEFAULTS = {
     "web": {"enabled": True, "host": "0.0.0.0", "port": 8080, "public_url": "",
             "idle_logout_minutes": 30},    # 0 = nie automatisch abmelden
     "history": {"enabled": True, "file": "history.db", "musicbrainz": True},
+    "eq": {"enabled": False, "gains": [0.0] * 10},    # Equalizer für den Pi-Lautsprecher (eq.py)
 }
 # Was die Webapp ändern darf: Abschnitt -> Schlüssel -> (Typ, Min, Max)
 # Typen: int, bool, str, "time" (HH:MM), "secret" (wird nie ausgeliefert), "list", ("choice", ...)
@@ -74,6 +75,7 @@ EDITABLE = {
     "releases": {"enabled": (bool, None, None), "use_liked": (bool, None, None), "use_followed": (bool, None, None),
                  "use_history": (bool, None, None), "min_liked": (int, 1, 20), "include_features": (bool, None, None)},
     "web": {"idle_logout_minutes": (int, 0, 1440)},
+    "eq": {"enabled": (bool, None, None), "gains": ("raw", None, None)},   # gains vorher eq.clean_gains
     "https": {"enabled": (bool, None, None), "provider": (("choice", "desec", "dynv6", "ipv64", "duckdns", "cloudflare"), None, None),
               "domain": (str, None, 253), "token": ("secret", None, 300), "point_dns": (bool, None, None)},
     "backup": {"enabled": (bool, None, None), "target": (("choice", "smb", "folder"), None, None),
@@ -274,6 +276,7 @@ class Shared:
         self.tls = None
         self.servers = None
         self.soloist = None             # lokaler Spotify-Soloist-Lautsprecher (WebSocket)
+        self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)
         self.sp = None
 
     def poke(self, redraw: bool = False) -> None:

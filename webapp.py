@@ -33,7 +33,7 @@ GUEST = {"/", "/musik", "/konto", "/display.png", "/api/state", "/api/control", 
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
 ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https")
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 
@@ -868,6 +868,38 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             return jsonify(ok=True, message="Der Pi startet neu." if action == "reboot" else "Der Pi fährt herunter. "
                            "Nach etwa 20 Sekunden kannst du den Strom trennen.")
         return jsonify(error="Unbekannte Aktion"), 400
+
+    # ------------------------------------------------ Equalizer (Pi-Lautsprecher)
+    @app.get("/api/eq")
+    def eq_get():
+        if not shared.eq:
+            return jsonify(error="Equalizer nicht verfügbar."), 404
+        return jsonify(shared.eq.status())
+
+    @app.post("/api/eq")
+    def eq_set():
+        if not shared.eq:
+            return jsonify(error="Equalizer nicht verfügbar."), 404
+        from eq import PRESETS, clean_gains
+        body = request.get_json(silent=True) or {}
+        new = {}
+        if "enabled" in body:
+            new["enabled"] = bool(body["enabled"])
+        if body.get("preset") in PRESETS:
+            new["gains"] = [float(x) for x in PRESETS[body["preset"]][1]]
+        elif "gains" in body:
+            new["gains"] = clean_gains(body["gains"])
+        if new:
+            core.apply_settings(shared.cfg, {"eq": new})
+        res = shared.eq.apply()
+        return jsonify(**shared.eq.status(running=res["live"]), live=res["live"])
+
+    @app.post("/api/eq/install")
+    def eq_install():
+        if not shared.eq:
+            return jsonify(error="Equalizer nicht verfügbar."), 404
+        res = shared.eq.install()
+        return jsonify(**shared.eq.status(), ok=res["ok"], message=res["message"])
 
     @app.post("/api/backup/run")
     def backup_run():

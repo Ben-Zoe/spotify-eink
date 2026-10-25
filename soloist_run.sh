@@ -13,8 +13,17 @@ args=(--device-name "${INKLANG_DEVICE_NAME:-Inklang}" --api-key "$SOLOIST_API_KE
       --ws "127.0.0.1:${INKLANG_SOLOIST_PORT:-47123}" --initial-volume "${INKLANG_INITIAL_VOLUME:-60}"
       --cache-size 300)
 
-# Ausgabe: eingestellte Soundkarte, sonst die erste USB-Soundkarte, sonst Standardausgabe
-sink="${INKLANG_SINK:-}"
+# Ausgabe: Equalizer (falls eingerichtet, er leitet zur Soundkarte weiter), sonst die eingestellte
+# Soundkarte, sonst die erste USB-Soundkarte, sonst Standardausgabe
+sink=""
+if systemctl --user -q is-enabled inklang-eq.service 2>/dev/null && command -v pactl >/dev/null; then
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx inklang_eq && { sink=inklang_eq; break; }
+    sleep 1
+  done
+  [ -n "$sink" ] || echo "Equalizer-Ausgabe fehlt, spiele direkt auf die Soundkarte."
+fi
+[ -n "$sink" ] || sink="${INKLANG_SINK:-}"
 if [ -z "$sink" ] && command -v pactl >/dev/null; then
   for _ in 1 2 3 4 5; do        # PipeWire braucht nach dem Booten manchmal ein paar Sekunden
     sink="$(pactl list short sinks 2>/dev/null | awk '$2 ~ /usb/ {print $2; exit}')"

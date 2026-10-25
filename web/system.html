@@ -63,6 +63,24 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 .target-smb, .target-folder { display: contents; }
 .macbox { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .macbox input { width: 11.5em; font-variant-numeric: tabular-nums; }
+/* Equalizer */
+.eqpresets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.eqpresets button { border: 2px solid var(--ink); background: transparent; color: var(--ink); padding: 6px 12px; font-weight: 700; font-size: 15px; }
+.eqpresets button[aria-pressed="true"] { background: var(--ink); color: var(--btn-ink); }
+.eqpresets .custom { border-style: dashed; cursor: default; }
+.eqbox { margin-top: 18px; max-width: 760px; transition: opacity .2s; }
+.eqbox.off { opacity: .45; }
+.eqcurve svg { display: block; width: 100%; overflow: visible; }
+.eqcurve text { fill: var(--ink-soft); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.eqbands { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); margin-top: 6px; }
+.eqband { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.eqband .gv { font-size: 13px; font-weight: 700; min-height: 1.3em; white-space: nowrap; }
+.eqband .fq { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.eqband input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 30px; height: 168px; margin: 0; padding: 0;
+  accent-color: var(--c-music); cursor: pointer; touch-action: none; }
+.eqband input[type=range]:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+@media (max-width: 600px) { .eqpresets { gap: 6px; } .eqpresets button { font-size: 14px; padding: 5px 10px; } }
+@media (prefers-reduced-motion: reduce) { .eqbox { transition: none; } }
 </style>
 </head>
 <body>
@@ -149,6 +167,25 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
       <div class="actions"><button class="btn" type="submit">Einstellungen speichern</button></div>
       <p class="msg" id="setMsg" role="status"></p>
     </form>
+  </section>
+
+  <section aria-labelledby="hEq" id="equalizer">
+    <h2 id="hEq">Equalizer</h2>
+    <p class="hint">Klang für den Pi-Lautsprecher „Inklang“. Änderungen hörst du sofort, sie gelten nur für Musik, die über den Pi läuft.</p>
+    <div id="eqSetup" hidden>
+      <p id="eqSetupText"></p>
+      <div class="actions"><button class="btn" type="button" id="eqInstall" hidden>Equalizer einrichten</button></div>
+    </div>
+    <div id="eqMain" hidden>
+      <div class="row"><label for="eqOn">Equalizer an<small id="eqPre"></small></label><input class="switch" id="eqOn" type="checkbox"></div>
+      <div class="eqpresets" id="eqPresets" role="group" aria-label="Voreinstellungen"></div>
+      <div class="eqbox" id="eqBox">
+        <div class="eqcurve" id="eqCurve"></div>
+        <div class="eqbands" id="eqBands"></div>
+      </div>
+      <div class="actions"><button class="btn secondary small" type="button" id="eqReset">Auf neutral</button></div>
+    </div>
+    <p class="msg" id="eqMsg" role="status"></p>
   </section>
 
   <section aria-labelledby="hBackup">
@@ -488,6 +525,114 @@ $("uBack").onclick = async () => {
   catch (e) { $("updMsg").className = "msg err"; $("updMsg").textContent = e.message; }
 };
 
+/* ---------- Equalizer ---------- */
+let EQ = null, eqBusy = false, eqPending = null;
+const dbf = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("de-DE", {maximumFractionDigits: d});
+const fqLabel = (f) => f >= 1000 ? `${f / 1000}k` : String(f);
+function eqMsg(t, err) { $("eqMsg").className = "msg" + (err ? " err" : ""); $("eqMsg").textContent = t || ""; }
+// Betragsgang wie PipeWires bq_peaking (RBJ), damit Kurve und Klang übereinstimmen
+function peakDb(f, f0, g) {
+  if (!g) return 0;
+  const A = 10 ** (g / 40), w0 = 2 * Math.PI * f0 / EQ.rate, al = Math.sin(w0) / (2 * EQ.q), c = Math.cos(w0);
+  const b = [1 + al * A, -2 * c, 1 - al * A], a = [1 + al / A, -2 * c, 1 - al / A], w = 2 * Math.PI * f / EQ.rate;
+  const re = (k) => k[0] + k[1] * Math.cos(w) + k[2] * Math.cos(2 * w), im = (k) => -(k[1] * Math.sin(w) + k[2] * Math.sin(2 * w));
+  return 10 * Math.log10((re(b) ** 2 + im(b) ** 2) / (re(a) ** 2 + im(a) ** 2));
+}
+const respDb = (gains, f) => gains.reduce((s, g, i) => s + peakDb(f, EQ.bands[i], g), 0);
+function preDb(gains) {
+  if (!gains.some(Boolean)) return 0;
+  let peak = 0; for (let i = 0; i <= 200; i++) peak = Math.max(peak, respDb(gains, 20 * 1000 ** (i / 200)));
+  return -Math.round(peak * 10) / 10;
+}
+function eqGains() { return [...$("eqBands").querySelectorAll("input")].map(i => +i.value); }
+function eqCurve() {
+  const box = $("eqCurve"), g = eqGains(), L = EQ.limit;
+  const W = Math.max(300, box.clientWidth), H = 140, pt = 8, ph = H - pt * 2, n = EQ.bands.length;
+  // Bänder liegen eine Oktave auseinander: gleichmäßig über die Breite, genau über den Reglern
+  const x = (f) => W * (Math.log2(f / 31.25) + 0.5) / n, y = (v) => pt + ph / 2 - v / L * ph / 2;
+  const s = sv("svg", {viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Frequenzgang des Equalizers"});
+  for (const v of [L, L / 2, 0, -L / 2, -L]) {
+    s.append(sv("line", {x1: 0, x2: W, y1: y(v), y2: y(v), stroke: css(v === 0 ? "--ink-soft" : "--grid"), "stroke-width": 1, "stroke-dasharray": v === 0 ? "" : "3 4"}));
+    if (v && Math.abs(v) === L) { const t = sv("text", {x: 2, y: y(v) + (v > 0 ? 11 : -3)}); t.textContent = `${dbf(v)} dB`; s.append(t); }
+  }
+  const pts = []; for (let i = 0; i <= 160; i++) { const f = 31.25 / Math.SQRT2 * 2 ** (n * i / 160); pts.push([x(f), y(Math.max(-L * 1.05, Math.min(L * 1.05, respDb(g, f))))]); }
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+  s.append(sv("path", {d: `${line}L${W},${y(0)}L0,${y(0)}Z`, fill: css("--c-music"), opacity: .14}));
+  s.append(sv("path", {d: line, fill: "none", stroke: css("--c-music"), "stroke-width": 2.5, "stroke-linejoin": "round"}));
+  EQ.bands.forEach((f, i) => s.append(sv("circle", {cx: x(f), cy: y(respDb(g, f)), r: 3.5, fill: css("--c-music"), stroke: css("--paper"), "stroke-width": 1.5})));
+  box.replaceChildren(s);
+}
+function eqMeta() {
+  const on = $("eqOn").checked, g = eqGains(), p = on ? preDb(g) : 0;
+  $("eqBox").classList.toggle("off", !on);
+  $("eqPre").textContent = !on ? "aus: der Klang bleibt unverändert" : p ? `Grundlautstärke ${dbf(p)} dB, damit nichts übersteuert` : "keine Anhebung, volle Lautstärke";
+  const key = (EQ.presets.find(pr => pr.gains.every((v, i) => v === g[i])) || {}).key || "custom";
+  $("eqPresets").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === key)));
+  $("eqPresets").querySelector(".custom").hidden = key !== "custom";
+}
+function eqBand(input) {
+  input.closest(".eqband").querySelector(".gv").textContent = dbf(+input.value);
+  input.setAttribute("aria-valuetext", `${dbf(+input.value)} Dezibel`);
+}
+async function eqSend(body) {
+  eqPending = {...(eqPending || {}), ...body};
+  if (body.gains) delete eqPending.preset; if (body.preset) delete eqPending.gains;
+  if (eqBusy) return;
+  eqBusy = true;
+  while (eqPending) {
+    const b = eqPending; eqPending = null;
+    try { const d = await api("/api/eq", b); EQ = {...EQ, ...d};
+      eqMsg(d.live ? "" : "Gespeichert. Der Equalizer-Dienst antwortet gerade nicht, die Werte gelten, sobald er wieder läuft.", !d.live); }
+    catch (e) { eqMsg(e.message, true); }
+  }
+  eqBusy = false;
+}
+function eqSet(gains) {
+  $("eqBands").querySelectorAll("input").forEach((inp, i) => { inp.value = gains[i]; eqBand(inp); });
+  eqCurve(); eqMeta();
+}
+function eqTurnOn() { if (!$("eqOn").checked) { $("eqOn").checked = true; return {enabled: true}; } return {}; }
+function eqRender() {
+  const st = EQ;
+  $("eqSetup").hidden = st.installed && st.running; $("eqMain").hidden = !st.installed;
+  $("eqInstall").hidden = !st.available;
+  $("eqInstall").textContent = st.installed ? "Equalizer neu einrichten" : "Equalizer einrichten";
+  $("eqSetupText").textContent = !st.available
+    ? "Der Equalizer braucht den Pi-Lautsprecher (Spotify Soloist mit PipeWire). Richte ihn zuerst mit ./setup_connect.sh ein."
+    : !st.installed ? "Einmal einrichten: Inklang legt dafür eine Klang-Ausgabe zwischen Soloist und Soundkarte. Soloist startet dabei kurz neu, laufende Musik setzt einen Moment aus."
+    : "Der Equalizer-Dienst läuft gerade nicht. Neu einrichten startet ihn wieder.";
+  if (!st.installed) return;
+  if (!$("eqBands").children.length) {
+    st.bands.forEach((f) => {
+      const c = el("div", "eqband"), inp = el("input");
+      Object.assign(inp, {type: "range", min: -st.limit, max: st.limit, step: 0.5});
+      inp.setAttribute("aria-label", f >= 1000 ? `${f / 1000} kHz` : `${f} Hz`);
+      inp.addEventListener("input", () => { eqBand(inp); eqCurve(); const on = eqTurnOn(); eqMeta(); eqSend({...on, gains: eqGains()}); });
+      c.append(el("span", "gv"), inp, el("span", "fq", fqLabel(f)));
+      $("eqBands").append(c);
+    });
+    const P = $("eqPresets");
+    st.presets.forEach(p => { const b = el("button", null, p.name); b.type = "button"; b.dataset.k = p.key;
+      b.onclick = () => { eqSet(p.gains); const on = eqTurnOn(); eqMeta(); eqSend({...on, preset: p.key}); }; P.append(b); });
+    const c = el("button", "custom", "Eigene"); c.type = "button"; c.dataset.k = "custom"; c.tabIndex = -1; c.setAttribute("aria-disabled", "true"); P.append(c);
+    $("eqOn").onchange = () => { eqMeta(); eqSend({enabled: $("eqOn").checked}); };
+    $("eqReset").onclick = () => { eqSet(st.presets.find(p => p.key === "flat").gains); eqSend({preset: "flat"}); };
+    addEventListener("resize", () => { clearTimeout(eqCurve.t); eqCurve.t = setTimeout(eqCurve, 150); });
+  }
+  $("eqOn").checked = st.enabled;
+  eqSet(st.gains);
+}
+async function loadEq() {
+  try { EQ = await api("/api/eq"); eqRender(); }
+  catch (e) { $("eqSetup").hidden = false; $("eqSetupText").textContent = "Equalizer nicht verfügbar."; }
+}
+$("eqInstall").onclick = async () => {
+  $("eqInstall").disabled = true; eqMsg("Richte den Equalizer ein …");
+  try { const d = await api("/api/eq/install", {}); EQ = d; eqRender(); eqMsg(d.message, !d.ok); }
+  catch (e) { eqMsg(e.message, true); }
+  $("eqInstall").disabled = false;
+};
+
 /* ---------- Gerät ---------- */
 const CONFIRM = {restart: "App jetzt neu starten?", reboot: "Den Pi jetzt neu starten? Das dauert etwa eine Minute.",
                  poweroff: "Den Pi wirklich herunterfahren? Danach musst du kurz den Strom trennen, um ihn wieder einzuschalten."};
@@ -510,10 +655,10 @@ async function loadLog() {
 }
 $("onlyWarn").onchange = loadLog;
 
-loadSystem(); loadSettings(); loadLog();
+loadSystem(); loadSettings(); loadLog(); loadEq();
 setInterval(loadSystem, 10000); setInterval(loadLog, 10000);
 loadUpdate(); setInterval(() => { if (!updPoll) loadUpdate(); }, 60000);
-if (location.hash === "#einstellungen") setTimeout(() => $("einstellungen").scrollIntoView(), 300);
+if (["#einstellungen", "#equalizer"].includes(location.hash)) setTimeout(() => $(location.hash.slice(1)).scrollIntoView(), 300);
 </script>
 </body>
 </html>

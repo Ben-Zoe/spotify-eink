@@ -352,6 +352,8 @@ def main() -> None:
             from soloist_client import Soloist
             shared.soloist = Soloist(on_change=shared.wake.set)
             shared.soloist.start()
+        from eq import Equalizer
+        shared.eq = Equalizer(cfg)
         from tls import Tls
         shared.tls = Tls(cfg, APP_DIR)
         from updater import Updater
