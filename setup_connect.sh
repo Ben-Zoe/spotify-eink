@@ -26,8 +26,12 @@ if [ -n "$CARD" ]; then
   DEVICE_LINE="LIBRESPOT_DEVICE=\"plughw:CARD=$CARD,DEV=0\""
   echo "    gefunden: $CARD"
 else
-  DEVICE_LINE="# LIBRESPOT_DEVICE: keine USB-Soundkarte gefunden – Standardausgabe wird benutzt"
-  echo "    Keine USB-Soundkarte gefunden. Einstecken und dieses Skript erneut ausführen." >&2
+  # Ohne Soundkarte stumm laufen lassen: so bleibt der Pi als Gerät nutzbar (z. B. für das
+  # Sichern von Discover Weekly / Release Radar), ohne an einer fehlenden Tonausgabe zu scheitern.
+  DEVICE_LINE=$'LIBRESPOT_BACKEND="pipe"\nLIBRESPOT_DEVICE="/dev/null"'
+  echo "    Keine USB-Soundkarte gefunden – \"$NAME\" läuft vorerst stumm."
+  echo "    Das reicht fürs Sichern von Discover Weekly und Release Radar."
+  echo "    Für Ton: Soundkarte über den OTG-Adapter an die Buchse USB stecken und dieses Skript erneut ausführen."
 fi
 
 echo "==> Konfiguration schreiben"
