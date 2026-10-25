@@ -26,6 +26,7 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
 ### Behoben
+- Jetzt: Zufallswiedergabe zeigt den neuen Stand sofort (mit Hinweis unten wie beim Wiederholen), statt erst nach Sekunden oder kurz zurückzuspringen
 - „Zurück“ beim ersten Song einer Playlist oder eines Albums: statt „Geht gerade nicht“ beginnt der Song jetzt von vorn (wie in der Spotify-App)
 - Seite Neu: Meldung „Wird abgerufen …“ war auf ein Wort pro Zeile zusammengedrückt (Klassenname doppelt belegt)
 - Statistik „Am meisten gehört“ (und Entdeckungen): Künstlername stand etwas weiter links als der Songtitel

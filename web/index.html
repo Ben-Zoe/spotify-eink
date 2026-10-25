@@ -118,6 +118,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+const pendingOpt = {};       // Zufall/Wiederholen gerade umgestellt: {schlüssel: {v, until}}
 let state = null, stateAt = 0, imageTime = 0, volBusy = false, volTimer = null;
 
 const ICONS = {
@@ -152,6 +153,11 @@ async function api(path, body) {
 async function loadState() {
   try {
     state = await api("/api/state"); stateAt = Date.now();
+    // Gerade umgestellt? Spotify meldet den neuen Stand teils erst nach Sekunden – solange den gewählten zeigen
+    for (const [k, p] of Object.entries(pendingOpt)) {
+      if (Date.now() > p.until || !state.playback || state.playback[k] === p.v) delete pendingOpt[k];
+      else state.playback[k] = p.v;
+    }
     notice(state.limited_until ? state.error
          : state.error ? "Spotify ist gerade nicht erreichbar. Das Display versucht es weiter."
          : state.display_error ? "Das E-Ink-Display reagiert nicht – Stecker und Kabel prüfen. (" + state.display_error + ")" : "");
@@ -258,7 +264,7 @@ function tick() {
 /* ---------- Steuerung ---------- */
 async function control(action, value) {
   try { await api("/api/control", {action, value}); setTimeout(loadState, 1200); }
-  catch (e) { notice(e.message); }
+  catch (e) { delete pendingOpt[action]; notice(e.message); loadState(); }
 }
 $("playpause").onclick = () => {
   const playing = state?.playback?.is_playing;
@@ -267,11 +273,17 @@ $("playpause").onclick = () => {
 };
 $("next").onclick = () => control("next");
 $("prev").onclick = () => control("previous");
-$("shuffle").onclick = () => control("shuffle", !(state?.playback?.shuffle));
+$("shuffle").onclick = () => {
+  const pb = state?.playback; if (!pb) return;
+  const next = !pb.shuffle;
+  pb.shuffle = next; pendingOpt.shuffle = {v: next, until: Date.now() + 10000}; renderState();
+  toast(next ? "Zufallswiedergabe an" : "Zufallswiedergabe aus");
+  control("shuffle", next);
+};
 $("repeat").onclick = () => {     // wie in der Spotify-App: aus → Playlist/Album → Song → aus
   const pb = state?.playback; if (!pb) return;
   const next = {off: "context", context: "track", track: "off"}[pb.repeat || "off"];
-  pb.repeat = next; renderState();
+  pb.repeat = next; pendingOpt.repeat = {v: next, until: Date.now() + 10000}; renderState();
   toast({off: "Wiederholen aus", context: "Playlist/Album wird wiederholt", track: "Song wird wiederholt"}[next]);
   control("repeat", next);
 };
