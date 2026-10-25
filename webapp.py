@@ -536,6 +536,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                                           int((time.time() - shared.playback_time) * 1000))
             data["queue"] = [asdict(q) for q in shared.queue]
         return jsonify(mode=shared.mode, playback=data, error=shared.error,
+                       display_on=bool(shared.cfg["display"].get("enabled", True)),
                        display_error=getattr(shared.display, "error", ""),
                        limited_until=shared.limited_until,
                        image_time=shared.image_time, server_time=time.time())

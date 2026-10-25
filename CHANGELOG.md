@@ -2,7 +2,7 @@
 
 ## 1.0.0-beta.2 – 25. Oktober 2026
 
-Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter System → Software & Gerät; einmal `./update.sh` per SSH, falls die Seite das meldet.
+Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter System → Software; einmal `./update.sh` per SSH, falls die Seite das meldet.
 
 ### Neu
 - **Pi-Lautsprecher mit Spotify Soloist** statt raspotify/librespot (das bei neueren Spotify-Konten mit „error audio key“ nichts mehr abspielt): `setup_connect.sh` entfernt raspotify, installiert PipeWire und Soloist als Dienst unter deinem Benutzer, wählt die USB-Soundkarte und holt wöchentlich die neue Soloist-Version (Spotify lässt jede nach 90 Tagen ablaufen; abgelaufene Version wird beim Start sofort ersetzt). Der API-Key liegt nur für dich lesbar in `~/.config/inklang/soloist.env`
@@ -19,8 +19,8 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Wake on LAN fürs Backup:** schläft das NAS, weckt der Pi es vor dem Backup (und beim Verbindungstest) und wartet, bis die Freigabe erreichbar ist (wiederholt den Weckruf alle 30 s, Höchstdauer einstellbar). MAC-Adresse per Knopf ermitteln, „NAS aufwecken“ zum Testen
 - **Neuer Name: Inklang.** Display-Kopfzeile, Webapp, Rückblick-Bild, Playlist-Beschreibungen und Standardname des Pi-Lautsprechers. Ordner, Dienst (`spotify-eink`) und Pfade bleiben, damit nichts neu eingerichtet werden muss; ein Pi-Lautsprecher mit dem alten Namen „Spotify Display“ wird weiter erkannt
 - **HTTPS mit echtem Let's-Encrypt-Zertifikat** unter System → HTTPS: deSEC, dynv6, ipv64, DuckDNS oder Cloudflare; Nachweis per DNS, kein offener Port; Adresse zeigt im Heimnetz automatisch auf den Pi (eigener DNS-Server oder öffentlicher Eintrag auf die Heimnetz-IP); automatische Erneuerung ohne Neustart; `http://Adresse` leitet um; QR-Code zeigt die https-Adresse; Zertifikat ist im Backup
-- **Updates per Knopf** unter System → Software & Gerät: prüft alle 6 Stunden, zeigt „Was ist neu?“, installiert ohne SSH und startet neu; bei Fehlern automatisch zurück auf die bisherige Version, „Vorherige Version wiederherstellen“ jederzeit. Punkt am Zahnrad, wenn ein Update bereitliegt. Hinweis, wenn Systemteile ein `./update.sh` per SSH brauchen
-- App-Neustart, Pi-Neustart und Herunterfahren stehen jetzt oben auf der System-Seite
+- **Updates per Knopf** unter System → Software: prüft alle 6 Stunden, zeigt „Was ist neu?“, installiert ohne SSH und startet neu; bei Fehlern automatisch zurück auf die bisherige Version, „Vorherige Version wiederherstellen“ jederzeit. Punkt am Zahnrad, wenn ein Update bereitliegt. Hinweis, wenn Systemteile ein `./update.sh` per SSH brauchen
+- **Display & Pi** auf der Seite Jetzt (nur Admin): Display aus-/einschalten (weiß, Verlauf zählt weiter; bleibt nach Neustart aus), App neu starten, Pi neu starten, Herunterfahren. Die Knöpfe auf der System-Seite sind dafür weg
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
 ### Behoben

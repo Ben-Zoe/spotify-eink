@@ -55,7 +55,7 @@ sudo systemctl start spotify-eink
 ./setup_connect.sh                   # optional: Pi als Lautsprecher (fragt nach dem Soloist-API-Key)
 ```
 
-Danach die Webapp öffnen: **http://inklang.local:8080**. Updates kommen per Knopf unter System → Software & Gerät.
+Danach die Webapp öffnen: **http://inklang.local:8080**. Updates kommen per Knopf unter System → Software.
 
 ## Webapp
 
@@ -188,7 +188,8 @@ Woche, Monat oder Jahr, mit Pfeilen durchblätterbar: Minuten gehört, Hörtyp (
 - **Werte**: CPU-Temperatur (mit 24-h-Verlauf), Last, Arbeitsspeicher, SD-Karte, WLAN, Stromversorgung (meldet Unterspannung), Pi-Lautsprecher, Verlauf, Spotify-Anfragen und -Sperren.
 - **Equalizer** für den Pi-Lautsprecher (siehe oben).
 - **Stabilität**: Hängt etwas, repariert sich der Pi selbst – ein **Wachhund** startet Inklang neu, wenn Hauptschleife oder Webapp hängen; der **WLAN-Wächter** verbindet das WLAN neu, startet den Netzwerkdienst bzw. den WLAN-Treiber neu, wenn der Router nicht mehr antwortet; der **Hardware-Watchdog** startet den Pi neu, wenn er komplett steht. Eine **Blackbox** merkt sich jede Minute Arbeitsspeicher, Temperatur, Stromversorgung und WLAN: nach einem Ausfall zeigt die System-Seite, was zuletzt los war, und listet WLAN-Aussetzer (inkl. Hinweis auf eine WLAN-Nachtschaltung am Router).
-- **Software & Gerät**: zeigt neue Versionen mit „Was ist neu?“, installiert per Knopf ohne SSH und setzt bei Fehlern automatisch zurück; „Vorherige Version wiederherstellen“ jederzeit. Ändert ein Update Systemteile, sagt die Seite, dass einmal `./update.sh` nötig ist. Dazu Display neu zeichnen, App neu starten, Pi neu starten, herunterfahren.
+- **Software**: zeigt neue Versionen mit „Was ist neu?“, installiert per Knopf ohne SSH und setzt bei Fehlern automatisch zurück; „Vorherige Version wiederherstellen“ jederzeit. Ändert ein Update Systemteile, sagt die Seite, dass einmal `./update.sh` nötig ist.
+- **Display & Pi** (Seite Jetzt, nur Admin): Display aus- und einschalten (bleibt weiß, der Verlauf zählt weiter), App neu starten, Pi neu starten, herunterfahren.
 - **Backup**: NAS-Adresse, Freigabe, Benutzer und Passwort eintragen, **Verbindung testen**, **Jetzt sichern**. SMB 2/3 (Synology, QNAP, Fritz!Box-NAS, Windows-Freigaben) oder ein eingehängter Ordner.
   - Inhalt: `history.db`, `config.toml`, `settings.json`, Benutzer, Spotify-Anmeldung, HTTPS-Zertifikat, Anleitung zum Wiederherstellen.
   - Automatisch einmal im Monat; war der Pi aus oder das NAS nicht erreichbar, wird es nachgeholt. Die letzten 12 Backups bleiben (einstellbar).

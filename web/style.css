@@ -259,6 +259,11 @@ button:hover .cv .pl, button:focus-visible .cv .pl { opacity: 1; }
   padding: 10px 18px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+.btn.danger { border-color: var(--red); color: var(--red); background: transparent; }
+/* Jetzt: Display & Pi */
+.dev-row { border-top: 1px solid var(--rule); margin-top: 6px; }
+.devacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.devhint { margin-top: 16px; }
 /* Sperrbildschirm bei Update/Neustart (nav.js) */
 .inkbusy { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px;
   background: color-mix(in srgb, var(--paper) 80%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }

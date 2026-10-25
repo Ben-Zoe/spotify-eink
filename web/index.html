@@ -87,8 +87,14 @@
     </section>
 
     <section aria-labelledby="hSettings" id="settingsHint" hidden>
-      <h2 id="hSettings">Display</h2>
-      <p class="hint">Nachtmodus, Sonntags-Rückblick, Refresh und alle anderen Einstellungen findest du unter <a href="/system#einstellungen">System</a>.</p>
+      <h2 id="hSettings">Display &amp; Pi</h2>
+      <div class="row dev-row"><label for="dispOn">Display an<small id="dispSub">zeigt, was gerade läuft</small></label><input class="switch" id="dispOn" type="checkbox" checked></div>
+      <div class="devacts">
+        <button class="btn small secondary" type="button" data-act="restart">App neu starten</button>
+        <button class="btn small secondary" type="button" data-act="reboot">Pi neu starten</button>
+        <button class="btn small secondary danger" type="button" data-act="poweroff">Herunterfahren</button>
+      </div>
+      <p class="hint devhint">Nachtmodus, Sonntags-Rückblick, Refresh und alle anderen Einstellungen findest du unter <a href="/system#einstellungen">System</a>.</p>
     </section>
   </div>
 </div>
@@ -133,7 +139,7 @@ async function loadState() {
     notice(state.limited_until ? state.error
          : state.error ? "Spotify ist gerade nicht erreichbar. Das Display versucht es weiter."
          : state.display_error ? "Das E-Ink-Display reagiert nicht – Stecker und Kabel prüfen. (" + state.display_error + ")" : "");
-    renderState();
+    renderState(); renderDisp();
   } catch { notice("Der Pi antwortet nicht. Ist er eingeschaltet und im selben WLAN?"); }
 }
 
@@ -277,6 +283,34 @@ $("redraw").onclick = async () => {
   toast("Display wird neu gezeichnet");
   setTimeout(loadState, 4000);
 };
+
+/* ---------- Display & Pi (nur Admin) ---------- */
+let dispBusy = false;
+function renderDisp() {
+  if (dispBusy || !state) return;
+  $("dispOn").checked = state.display_on !== false;
+  $("dispSub").textContent = state.display_on === false ? "aus: das Display bleibt weiß, der Verlauf zählt weiter" : "zeigt, was gerade läuft";
+  if (state.mode === "off") $("drawnAt").textContent = "Display ist aus";
+  $("redraw").hidden = state.display_on === false;
+}
+$("dispOn").onchange = async () => {
+  const on = $("dispOn").checked; dispBusy = true;
+  try {
+    const r = await api("/api/settings", {display: {enabled: on}});
+    if (r.errors) throw new Error(r.errors.join(", "));
+    toast(on ? "Display ist wieder an" : "Display ist aus");
+    state.display_on = on; dispBusy = false; renderDisp(); setTimeout(loadState, 2500);
+  } catch (e) { dispBusy = false; $("dispOn").checked = !on; notice(e.message); }
+};
+const CONFIRM = {restart: "Inklang jetzt neu starten? Das dauert ein paar Sekunden.",
+                 reboot: "Den Pi jetzt neu starten? Das dauert etwa eine Minute.",
+                 poweroff: "Den Pi wirklich herunterfahren? Zum Einschalten musst du danach kurz den Strom trennen."};
+document.querySelectorAll("#settingsHint [data-act]").forEach(b => b.onclick = async () => {
+  const a = b.dataset.act;
+  if (!confirm(CONFIRM[a])) return;
+  try { await api("/api/system/action", {action: a}); window.INKBUSY.start(a); }
+  catch (e) { notice(e.message); }
+});
 
 loadState(); loadDevices();
 window.ME.then(me => { $("settingsHint").hidden = me.role !== "admin"; }).catch(() => {});

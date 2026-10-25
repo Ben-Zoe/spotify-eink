@@ -334,7 +334,7 @@ Das Zertifikat erneuert sich etwa 30 Tage vor Ablauf von selbst, ohne Neustart. 
 
 ## 13. Updates
 
-**Per Knopf (empfohlen):** Webapp → **System** → **Software & Gerät**. Der Pi schaut alle 6 Stunden nach einer neuen Version; ist eine da, erscheint ein Punkt am Zahnrad. „Was ist neu?“ zeigt die Änderungen, **Jetzt aktualisieren** installiert sie und startet die App neu (etwa 20 Sekunden). Schlägt etwas fehl, bleibt automatisch die bisherige Version. Mit **Vorherige Version wiederherstellen** geht es jederzeit einen Schritt zurück.
+**Per Knopf (empfohlen):** Webapp → **System** → **Software**. Der Pi schaut alle 6 Stunden nach einer neuen Version; ist eine da, erscheint ein Punkt am Zahnrad. „Was ist neu?“ zeigt die Änderungen, **Jetzt aktualisieren** installiert sie und startet die App neu (etwa 20 Sekunden). Schlägt etwas fehl, bleibt automatisch die bisherige Version. Mit **Vorherige Version wiederherstellen** geht es jederzeit einen Schritt zurück.
 
 Der Knopf arbeitet ohne root-Rechte. Ändert ein Update Systemteile (DNS-Helfer, Dienst-Datei, Rechte), sagt die Seite Bescheid – dann einmal per SSH:
 

@@ -107,7 +107,7 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
   <div id="incident"></div>
 
   <section aria-labelledby="hDev" id="geraet">
-    <h2 id="hDev">Software &amp; Gerät</h2>
+    <h2 id="hDev">Software</h2>
     <p class="upd-line" id="updLine">Suche nach Updates …</p>
     <div class="warn" id="updWarn" hidden></div>
     <details id="updList" hidden><summary id="updSum"></summary><ul class="commits" id="updCommits"></ul></details>
@@ -118,13 +118,7 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
       <button class="btn secondary" type="button" id="uBack" hidden>Vorherige Version wiederherstellen</button>
     </div>
     <p class="msg" id="updMsg" role="status"></p>
-    <div class="actions dev">
-      <button class="btn secondary" type="button" data-act="redraw">Display neu zeichnen</button>
-      <button class="btn secondary" type="button" data-act="restart">App neu starten</button>
-      <button class="btn secondary" type="button" data-act="reboot">Pi neu starten</button>
-      <button class="btn secondary danger" type="button" data-act="poweroff">Herunterfahren</button>
-    </div>
-    <p class="msg" id="devMsg" role="status"></p>
+    <p class="hint" style="margin-top:16px">Display aus- und einschalten, App und Pi neu starten oder herunterfahren: auf der Seite <a href="/#settingsHint">Jetzt</a>.</p>
   </section>
 
   <div class="cols">
@@ -283,7 +277,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
   return d;
 }
-const MODE = {playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", limit: "Spotify-Pause (Limit erreicht)", start: "startet"};
+const MODE = {off: "nichts (ausgeschaltet)", playing: "den laufenden Titel", sleep: "Sleep-Bildschirm", night: "Nachtmodus (Uhrzeit)", weekly: "Wochen-Rückblick", error: "keine Verbindung", limit: "Spotify-Pause (Limit erreicht)", start: "startet"};
 
 /* ---------- Systemwerte ---------- */
 async function loadSystem() {
@@ -703,18 +697,6 @@ $("eqInstall").onclick = async () => {
   catch (e) { eqMsg(e.message, true); }
   $("eqInstall").disabled = false;
 };
-
-/* ---------- Gerät ---------- */
-const CONFIRM = {restart: "App jetzt neu starten?", reboot: "Den Pi jetzt neu starten? Das dauert etwa eine Minute.",
-                 poweroff: "Den Pi wirklich herunterfahren? Danach musst du kurz den Strom trennen, um ihn wieder einzuschalten."};
-document.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
-  const a = b.dataset.act;
-  if (a === "redraw") { await api("/api/refresh", {}); toast("Display wird neu gezeichnet"); return; }
-  if (!confirm(CONFIRM[a])) return;
-  try { const r = await api("/api/system/action", {action: a}); $("devMsg").className = "msg"; $("devMsg").textContent = r.message;
-    window.INKBUSY.start(a); }
-  catch (e) { $("devMsg").className = "msg err"; $("devMsg").textContent = e.message; }
-});
 
 /* ---------- Protokoll ---------- */
 async function loadLog() {

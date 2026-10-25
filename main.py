@@ -157,7 +157,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 until = getattr(e, "until", None)
                 if until:   # Spotify-Kontingent aufgebraucht: nicht weiter anfragen, ruhig warten
                     shared.error, shared.limited_until = str(e), until
-                    if shared.mode != "limit" or redraw:
+                    if (shared.mode != "limit" or redraw) and cfg["display"].get("enabled", True):
                         present(shared, disp, render.render_message(
                             "Spotify-Pause", "Zu viele Anfragen an Spotify. Weiter um "
                             + time.strftime("%H:%M", time.localtime(until)) + " Uhr."), force_full=True)
@@ -169,7 +169,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 errors += 1
                 shared.error = str(e)
                 log.warning("Spotify-Abfrage fehlgeschlagen (%d): %s", errors, e)
-                if errors == 10 and shared.mode not in ("sleep", "night", "weekly"):
+                if errors == 10 and shared.mode not in ("sleep", "night", "weekly", "off"):
                     present(shared, disp, render.render_message(
                         "Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …"))
                     disp.sleep()
@@ -198,7 +198,14 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
             step = 60 if getattr(disp, "partial_ok", True) else 600
             tick = int(now.timestamp() // step)
 
-            if is_night(cfg, now):
+            if not cfg["display"].get("enabled", True):
+                # Display aus (Jetzt-Seite): einmal weiß, dann schlafen; Verlauf läuft weiter
+                if shared.mode != "off" or redraw:
+                    log.info("Display ausgeschaltet")
+                    present(shared, disp, render.render_blank(), force_full=True, quiet=True)
+                    disp.sleep()
+                    shared.mode, idle_key, last_key = "off", None, None
+            elif is_night(cfg, now):
                 music = ((pb.title, pb.subtitle) if pb and pb.is_playing and cfg["night"]["show_music"] else None)
                 key = ("night", tick, music)
                 if key != idle_key or redraw:

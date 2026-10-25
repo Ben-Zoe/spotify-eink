@@ -429,6 +429,11 @@ def render_weekly(r: dict, now: datetime | None = None) -> Image.Image:
     return img
 
 
+def render_blank() -> Image.Image:
+    """Display ausgeschaltet: komplett weiß (E-Ink hält das ohne Strom)."""
+    return Image.new("1", (W, H), WHITE)
+
+
 def render_message(title: str, detail: str = "") -> Image.Image:
     img = Image.new("1", (W, H), WHITE)
     d = ImageDraw.Draw(img)
