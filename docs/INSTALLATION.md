@@ -1,6 +1,6 @@
 # Installation
 
-Diese Anleitung führt dich von der leeren SD-Karte bis zum laufenden Display. Rechne mit etwa einer Stunde.
+Diese Anleitung führt dich von der leeren SD-Karte bis zum laufenden Inklang-Display. Rechne mit etwa einer Stunde, plus Wartezeit beim ersten Start.
 
 **Inhalt**
 
@@ -12,11 +12,13 @@ Diese Anleitung führt dich von der leeren SD-Karte bis zum laufenden Display. R
 6. [Installieren und einrichten](#6-installieren-und-einrichten)
 7. [Bei Spotify anmelden](#7-bei-spotify-anmelden)
 8. [Starten und testen](#8-starten-und-testen)
-9. [Optional: Pi als Spotify-Lautsprecher](#9-optional-pi-als-spotify-lautsprecher)
-10. [Optional: Backup aufs NAS](#10-optional-backup-aufs-nas)
-10c. [Optional: HTTPS mit echtem Zertifikat](#10c-optional-https-mit-echtem-zertifikat)
-11. [Updates einspielen](#11-updates-einspielen)
-12. [Wenn etwas nicht klappt](#12-wenn-etwas-nicht-klappt)
+9. [Optional: Pi als Spotify-Lautsprecher (Soloist)](#9-optional-pi-als-spotify-lautsprecher-soloist)
+10. [Optional: Backup aufs NAS (mit Wake on LAN)](#10-optional-backup-aufs-nas-mit-wake-on-lan)
+11. [Optional: Pi als DNS-Server fürs Heimnetz](#11-optional-pi-als-dns-server-fürs-heimnetz)
+12. [Optional: HTTPS mit echtem Zertifikat](#12-optional-https-mit-echtem-zertifikat)
+13. [Updates](#13-updates)
+14. [Spotify-Limit: was du wissen solltest](#14-spotify-limit-was-du-wissen-solltest)
+15. [Wenn etwas nicht klappt](#15-wenn-etwas-nicht-klappt)
 
 ---
 
@@ -32,18 +34,19 @@ Diese Anleitung führt dich von der leeren SD-Karte bis zum laufenden Display. R
 | **Netzteil 5 V, 2,5 A**, Micro-USB | Das offizielle Raspberry-Pi-Netzteil ist ideal. Schwache Handy-Netzteile führen zu Abstürzen (die System-Seite warnt dann vor Unterspannung). |
 | Optional: **USB-Soundkarte** + **Micro-USB-OTG-Adapter** + Aktivlautsprecher | Nur nötig, wenn der Pi selbst Musik abspielen soll (Abschnitt 9). |
 | Optional: **NAS** | Für automatische Backups (Abschnitt 10). |
+| Optional: **eigene Domain** (ca. 5 € im Jahr) | Für HTTPS mit echtem Zertifikat (Abschnitt 12). |
 
 ### Konten und Zugänge
 
 - **Spotify Premium.** Spotify verlangt seit Februar 2026 für eigene Developer-Apps ein aktives Premium-Abo des App-Besitzers. Läuft es aus, hört die App auf zu funktionieren.
-- **WLAN-Name und -Passwort.**
+- **WLAN-Name und -Passwort.** Der Pi Zero 2 W kann nur **2,4 GHz**.
 - Ein PC oder Mac mit SD-Kartenleser für die Einrichtung.
 
 ---
 
 ## 2. Spotify-Zugangsdaten besorgen
 
-Das Display braucht eine eigene, kostenlose „App“ bei Spotify. Daraus bekommst du zwei Werte: **Client ID** und **Client Secret**.
+Inklang braucht eine eigene, kostenlose „App“ bei Spotify. Daraus bekommst du zwei Werte: **Client ID** und **Client Secret**.
 
 1. Öffne <https://developer.spotify.com/dashboard> und melde dich mit deinem **Spotify-Premium-Konto** an.
 2. Beim ersten Mal: Nutzungsbedingungen akzeptieren und ggf. die E-Mail-Adresse bestätigen.
@@ -65,9 +68,11 @@ Das Display braucht eine eigene, kostenlose „App“ bei Spotify. Daraus bekomm
 
 Beide Werte trägst du in Schritt 6 in `config.toml` ein.
 
-> **Geheim halten:** Das Client Secret ist wie ein Passwort. `config.toml` steht deshalb in `.gitignore` und landet nie im Repository.
+> **Geheim halten:** Das Client Secret ist wie ein Passwort. `config.toml` steht deshalb in `.gitignore` und landet nie im Repository. Rotierst du das Secret später im Dashboard, trag das neue in `config.toml` ein und starte neu (`sudo systemctl restart spotify-eink`) – `auth.py` musst du dafür nicht wiederholen.
 
 **Weitere Personen im Haushalt:** Im „Development Mode“ dürfen höchstens 5 Spotify-Konten die App nutzen. Weitere Konten trägst du in der App unter **User Management** ein. Für dich selbst als Besitzer ist das nicht nötig.
+
+**Nur eine App pro Konto aktiv nutzen:** Seit Juli 2026 teilen sich alle Apps eines Spotify-Entwicklerkontos ein gemeinsames Tageskontingent an Anfragen (Abschnitt 14). Eine alte Bastel-App, die noch läuft, nimmt Inklang also Kontingent weg.
 
 ---
 
@@ -76,24 +81,25 @@ Beide Werte trägst du in Schritt 6 in `config.toml` ein.
 1. Installiere den **Raspberry Pi Imager**: <https://www.raspberrypi.com/software/>
 2. Wähle:
    - **Gerät:** Raspberry Pi Zero 2 W
-   - **Betriebssystem:** Raspberry Pi OS (other) → **Raspberry Pi OS Lite (64-bit)** (ohne Desktop). Beim alten Pi Zero W die 32-bit-Variante.
+   - **Betriebssystem:** Raspberry Pi OS (other) → **Raspberry Pi OS Lite (64-bit)** (ohne Desktop).
    - **Speicher:** deine SD-Karte
 3. Im Schritt zur **Anpassung** (je nach Imager-Version „Einstellungen bearbeiten“ oder ein eigener Assistenten-Schritt) ausfüllen:
-   - **Hostname:** `eink` (dann heißt die Webapp später `http://eink.local:8080`)
-   - **Benutzername und Passwort** festlegen (z. B. `pi`)
+   - **Hostname:** `inklang` (dann heißt die Webapp später `http://inklang.local:8080`)
+   - **Benutzername und Passwort** festlegen (z. B. `ben`). Das Passwort-Feld beim erneuten Flashen **neu eintippen** – der Imager zeigt sonst das alte (verschlüsselt) an.
    - **WLAN:** Name, Passwort, Land `DE`
    - **Zeitzone:** `Europe/Berlin`, Tastatur `de`
    - **SSH aktivieren** (Anmeldung mit Passwort)
-4. Schreiben, Karte in den Pi, Strom anschließen. Der erste Start dauert 2–3 Minuten.
-5. Vom PC aus verbinden (Windows: PowerShell, Mac/Linux: Terminal):
+4. Schreiben, Karte in den Pi, Strom anschließen.
+5. **Beim ersten Start 10 Minuten warten.** Der Pi übernimmt die Einstellungen, vergrößert die Partition und startet dabei ein- bis zweimal neu. In dieser Zeit taucht er im Router auf und verschwindet wieder – das ist normal.
+6. Vom PC aus verbinden (Windows: PowerShell, Mac/Linux: Terminal):
 
    ```bash
-   ssh pi@eink.local
+   ssh ben@inklang.local
    ```
 
-   Klappt `eink.local` nicht, schau im Router nach der IP-Adresse des Pi und nimm die: `ssh pi@192.168.178.xx`.
+   Klappt `inklang.local` nicht, schau im Router nach der IP-Adresse des Pi und nimm die: `ssh ben@192.168.0.xx`. Meldet SSH „Host key changed“ (nach erneutem Flashen), einmal `ssh-keygen -R inklang.local` ausführen.
 
-**Tipp:** Vergib dem Pi im Router eine **feste IP-Adresse**. Dann bleibt der QR-Code auf dem Display immer gültig.
+**Tipp:** Vergib dem Pi im Router eine **feste IP-Adresse** (Fritz!Box: Heimnetz → Netzwerk → Gerät → „Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“). Dann bleibt der QR-Code auf dem Display immer gültig, und der DNS-Server (Abschnitt 11) braucht das sowieso.
 
 ---
 
@@ -101,7 +107,7 @@ Beide Werte trägst du in Schritt 6 in `config.toml` ein.
 
 Pi vorher vom Strom trennen.
 
-**HAT-Version:** einfach auf die Stiftleiste stecken, Display zeigt vom Pi weg.
+**HAT-Version:** einfach auf die Stiftleiste stecken, Display zeigt vom Pi weg. Hat die Treiberplatine Schalter, steht „Interface Config“ auf **0** (4-Line SPI).
 
 **Modul mit Kabel:** so verbinden:
 
@@ -117,6 +123,8 @@ Pi vorher vom Strom trennen.
 | BUSY | 18 | GPIO24 |
 | PWR (nur neuere Platinen) | 12 | GPIO18 |
 
+Antwortet das Display nicht (lockeres Kabel), bricht Inklang nach 30 Sekunden ab und zeigt in der Webapp „Das E-Ink-Display reagiert nicht“. Webapp und Verlauf laufen trotzdem weiter.
+
 ---
 
 ## 5. Code auf den Pi holen
@@ -127,7 +135,7 @@ Auf dem Pi:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y git
-ssh-keygen -t ed25519 -C "spotify-eink-pi" -f ~/.ssh/id_ed25519 -N ""
+ssh-keygen -t ed25519 -C "inklang-pi" -f ~/.ssh/id_ed25519 -N ""
 cat ~/.ssh/id_ed25519.pub
 ```
 
@@ -144,6 +152,8 @@ git clone git@github.com:Ben-Zoe/spotify-eink.git ~/spotify-eink
 
 Die Frage nach dem Fingerabdruck von github.com mit `yes` beantworten.
 
+> Der Ordner heißt absichtlich weiter `spotify-eink` – Dienst und Pfade hängen daran. Wurde das Repository auf GitHub in `inklang` umbenannt, funktioniert die alte Adresse weiter (GitHub leitet um). Sauberer: `git clone git@github.com:Ben-Zoe/inklang.git ~/spotify-eink`.
+
 ---
 
 ## 6. Installieren und einrichten
@@ -153,7 +163,7 @@ cd ~/spotify-eink
 ./install.sh
 ```
 
-Das Skript installiert alle Pakete, schaltet die Display-Schnittstelle (SPI) ein, lädt den Waveshare-Treiber, richtet den Autostart ein und legt `config.toml` an. Dauer auf dem Zero 2 W: etwa 10 Minuten.
+Das Skript installiert alle Pakete, schaltet die Display-Schnittstelle (SPI) ein, lädt den Waveshare-Treiber, schaltet den **WLAN-Stromsparmodus** ab (sonst fällt der Zero 2 W gern aus dem Netz), richtet den Autostart und die Rechte für Neustart/DNS ein und legt `config.toml` an. Dauer auf dem Zero 2 W: etwa 10 Minuten. Fragt es nach einem Neustart, ist das wegen SPI normal.
 
 Danach die Spotify-Daten eintragen:
 
@@ -182,7 +192,7 @@ Speichern mit `Strg+O`, `Enter`, beenden mit `Strg+X`. Alle anderen Einstellunge
 3. Der Browser landet auf einer Seite `http://127.0.0.1:8888/callback?code=…`, die **nicht lädt**. Das ist richtig so.
 4. Kopiere die **komplette Adresse** aus der Adresszeile und füge sie im Terminal ein, `Enter`.
 
-Die Anmeldung wird gespeichert und automatisch erneuert, das musst du nur einmal machen.
+Die Anmeldung wird gespeichert und automatisch erneuert, das musst du nur einmal machen. `auth.py` nicht mit `sudo` starten.
 
 ---
 
@@ -190,31 +200,70 @@ Die Anmeldung wird gespeichert und automatisch erneuert, das musst du nur einmal
 
 ```bash
 .venv/bin/python main.py --demo music     # Testbild: prüft Kabel und Treiber
-sudo systemctl start spotify-eink          # Display starten (läuft ab jetzt auch nach jedem Neustart)
+sudo systemctl start spotify-eink          # Inklang starten (läuft ab jetzt auch nach jedem Neustart)
 journalctl -u spotify-eink -f              # Live-Protokoll, beenden mit Strg+C
 ```
 
-Spiel jetzt irgendwo Musik auf deinem Spotify-Konto ab. Nach spätestens 15 Sekunden erscheint der Titel auf dem Display.
+Spiel jetzt irgendwo Musik auf deinem Spotify-Konto ab. Nach spätestens 30 Sekunden erscheint der Titel auf dem Display.
 
-**Webapp:** am Handy `http://eink.local:8080` öffnen (oder den QR-Code auf dem Sleep-Bildschirm scannen) und über „Zum Startbildschirm hinzufügen“ wie eine App ablegen.
+**Webapp:** am Handy `http://inklang.local:8080` öffnen (oder den QR-Code auf dem Sleep-Bildschirm scannen) und über „Zum Startbildschirm hinzufügen“ wie eine App ablegen.
 
-**Erstes Öffnen:** Die Webapp fragt nach einem Namen und Passwort für das **Admin-Konto**. Lege es gleich an, bevor jemand anderes im WLAN die Seite öffnet. Weitere Personen fügst du unter **System → Benutzer** als „Mitglied“ oder „Gast“ hinzu.
+**Erstes Öffnen:** Die Webapp fragt nach einem Namen und Passwort für das **Admin-Konto**. Lege es gleich an, bevor jemand anderes im WLAN die Seite öffnet. Weitere Personen fügst du unter **System → Benutzer** als „Mitglied“ oder „Gast“ hinzu. Nach 30 Minuten ohne Bedienung meldet die Webapp automatisch ab (einstellbar unter System → Einstellungen → Webapp, 0 = nie).
+
+Optional den Gerätenamen auch beim Pi selbst setzen, falls du im Imager etwas anderes gewählt hast:
+
+```bash
+sudo hostnamectl set-hostname inklang && sudo reboot
+```
 
 ---
 
-## 9. Optional: Pi als Spotify-Lautsprecher
+## 9. Optional: Pi als Spotify-Lautsprecher (Soloist)
+
+Der Pi wird zum Spotify-Connect-Lautsprecher „Inklang“. Dafür nutzt Inklang **Spotify Soloist**, den offiziellen Spotify-Client für den Raspberry Pi (seit August 2026). Der früher übliche raspotify/librespot spielt bei vielen neueren Spotify-Konten nichts mehr ab („error audio key“) – `setup_connect.sh` entfernt ihn automatisch, falls er installiert ist.
+
+**Bonus:** Läuft Musik über den Pi, liest Inklang den Status direkt von Soloist. Songwechsel und Pause erscheinen sofort, und Spotifys Tageskontingent wird geschont.
+
+### Soloist-API-Key holen
+
+1. <https://developer.spotify.com/dashboard> öffnen (mit deinem Premium-Konto).
+2. **Spotify Soloist API Key** öffnen, Bedingungen lesen und akzeptieren, **Key erzeugen**.
+3. Key kopieren. Er ist geheim und an dein Konto gebunden – nicht weitergeben und nicht in Chats posten.
+
+### Einrichten
 
 USB-Soundkarte über den OTG-Adapter an die mittlere Buchse **„USB“** stecken (nicht „PWR“), Lautsprecher anschließen, dann:
 
 ```bash
-./setup_connect.sh "Inklang"
+cd ~/spotify-eink
+./setup_connect.sh
 ```
 
-Anschließend in der Spotify-App am Handy einmal das Gerät **Inklang** auswählen. Ab dann taucht es auch in der Webapp auf. Dieser Lautsprecher wird auch für das automatische Sichern von Discover Weekly und Release Radar gebraucht.
+Das Skript fragt einmal nach dem API-Key (die Eingabe wird nicht angezeigt) und erledigt den Rest:
+
+- installiert **PipeWire** (Tonsystem, das Soloist braucht),
+- lädt Soloist direkt von Spotify nach `~/.local/lib/inklang/soloist` und richtet es als Dienst unter deinem Benutzer ein (startet nach jedem Neustart),
+- sucht die USB-Soundkarte (ohne Karte: Standardausgabe),
+- schaut **wöchentlich nach einer neuen Soloist-Version**. Spotify lässt jede Version nach 90 Tagen ablaufen; ist eine abgelaufen, holt der Pi beim Start sofort die neue.
+
+Danach in der Spotify-App am Handy (gleiches WLAN) unten aufs Geräte-Symbol tippen und **Inklang** wählen. Ab dann taucht es auch in der Webapp unter „Lautsprecher“ auf, und die System-Seite zeigt den Pi-Lautsprecher-Status.
+
+Nützliche Befehle:
+
+```bash
+journalctl --user -u inklang-soloist -f      # Protokoll von Soloist
+systemctl --user restart inklang-soloist     # neu starten
+./setup_connect.sh --new-key                 # neuen API-Key eintragen
+./setup_connect.sh "Küche"                   # anderen Namen in der Spotify-App
+./soloist_update.sh                          # sofort nach neuer Soloist-Version sehen
+alsamixer                                    # Lautstärke der Soundkarte (F6 = Karte wählen)
+```
+
+Auf der Seite **Neu** unter „Für dich von Spotify“ → Einrichtung muss als „Name des Pi-Lautsprechers“ derselbe Name stehen (Standard `Inklang`). Den Lautsprecher braucht Inklang auch für das automatische Sichern von Discover Weekly und Release Radar.
 
 ---
 
-## 10. Optional: Backup aufs NAS
+## 10. Optional: Backup aufs NAS (mit Wake on LAN)
 
 In der Webapp unter **System → Backup**:
 
@@ -222,7 +271,7 @@ In der Webapp unter **System → Backup**:
 2. **Verbindung testen**, dann **Jetzt sichern**.
 3. „Einmal im Monat sichern“ einschalten.
 
-Funktioniert mit Synology, QNAP, Fritz!Box-NAS und Windows-Freigaben (SMB 2/3). Der NAS-Benutzer braucht Schreibrechte auf die Freigabe.
+Funktioniert mit Synology, QNAP, Fritz!Box-NAS und Windows-Freigaben (SMB 2/3). Der NAS-Benutzer braucht Schreibrechte auf die Freigabe. Gesichert werden Verlauf, Einstellungen, Benutzer, Spotify-Anmeldung und das HTTPS-Zertifikat.
 
 **NAS schläft?** „NAS vorher aufwecken“ einschalten. Der Pi schickt dann vor jedem Backup (und beim Verbindungstest) ein Wake-on-LAN-Signal und wartet, bis die Freigabe erreichbar ist. Dafür:
 
@@ -236,19 +285,41 @@ Das NAS muss per Kabel am Router hängen – über WLAN wachen die meisten nicht
 
 ---
 
-## 10b. Optional: Pi als DNS-Server fürs Heimnetz
+## 11. Optional: Pi als DNS-Server fürs Heimnetz
 
-In der Webapp unter **System → DNS** einschalten, Werbeblocker-Liste wählen, speichern. Danach den Pi im Router als DNS-Server eintragen. Die Seite zeigt die genauen Schritte für die Fritz!Box (Variante A: ausfallsicher, Variante B: Statistik pro Gerät). Voraussetzung: Der Pi hat im Router eine feste IP-Adresse (siehe Tipp in Abschnitt 3).
+Werbeblocker fürs ganze WLAN, eigene Namen wie `inklang.home` und Statistik pro Gerät.
 
-## 10c. Optional: HTTPS mit echtem Zertifikat
+1. Feste IP für den Pi im Router vergeben (Tipp in Abschnitt 3).
+2. Webapp → **System → DNS**: einschalten, Werbeblocker-Liste wählen (HaGeZi Normal ist ein guter Start), speichern.
+3. Den Pi im Router als DNS-Server eintragen. Die Seite zeigt die genauen Schritte für die Fritz!Box (Variante A: ausfallsicher, Variante B: Statistik pro Gerät).
+4. Testen: am Handy WLAN kurz aus und an, dann eine Seite mit Werbung öffnen. Auf der DNS-Seite tauchen Anfragen und Blockierungen auf.
 
-1. Bei [deSEC](https://desec.io) registrieren, unter **Domain Management** mit **+** eine Adresse anlegen (z. B. `ben-eink.dedyn.io`), unter **Token Management** einen Token erzeugen und kopieren.
-2. Webapp → **System → HTTPS**: Anbieter, Adresse und Token eintragen, **Speichern**, **Zertifikat holen** (1–3 Minuten).
-3. **HTTPS verwenden** einschalten und die Webapp ab jetzt über `https://ben-eink.dedyn.io` öffnen.
+---
 
-Ist der Pi **nicht** dein DNS-Server, in der Fritz!Box unter Heimnetz → Netzwerk → Netzwerkeinstellungen → **DNS-Rebind-Schutz** die Adresse als Ausnahme eintragen. Es wird kein Port im Router geöffnet.
+## 12. Optional: HTTPS mit echtem Zertifikat
 
-## 11. Updates einspielen
+Verschlüsselte Webapp mit grünem Schloss, ohne Browser-Warnung und **ohne offenen Port im Router**: Der Pi beweist Let's Encrypt über einen kurzen DNS-Eintrag, dass ihm die Adresse gehört.
+
+**Empfohlen: eigene Domain + deSEC** (die kostenlosen `dedyn.io`-Adressen nimmt deSEC seit September 2026 nicht mehr an).
+
+1. Domain kaufen, z. B. eine `.de` bei [INWX](https://www.inwx.de) (ca. 5 € im Jahr).
+2. Bei [deSEC](https://desec.io) (kostenlos) unter **Domain Management** mit **+** die Domain eintragen.
+3. Bei INWX unter der Domain die **Nameserver** auf `ns1.desec.io` und `ns2.desec.org` umstellen; die DS-Einträge, die deSEC anzeigt, unter **DNSSEC** eintragen. Die Umstellung braucht manchmal ein paar Stunden.
+4. Bei deSEC unter **Token Management** einen Token erzeugen.
+5. Webapp → **System → HTTPS**: Anbieter **deSEC**, Adresse (z. B. `inklang.deinname.de`) und Token eintragen, **Speichern**, **Zertifikat holen** (1–3 Minuten).
+6. **HTTPS verwenden** einschalten und die Webapp ab jetzt über `https://inklang.deinname.de` öffnen. Lesezeichen und Startbildschirm-Symbol umstellen.
+
+Andere Anbieter funktionieren genauso: **dynv6**, **ipv64** (beide kostenlos mit eigener Subdomain), DuckDNS oder **Cloudflare** mit eigener Domain.
+
+Im Heimnetz muss die Adresse auf den Pi zeigen:
+- **Pi ist dein DNS-Server** (Abschnitt 11): passiert automatisch.
+- **Sonst:** den Schalter „Adresse öffentlich auf den Pi zeigen lassen“ anlassen (deSEC, DuckDNS) bzw. beim Anbieter von Hand die Heimnetz-IP des Pi eintragen, und in der Fritz!Box unter Heimnetz → Netzwerk → Netzwerkeinstellungen → **DNS-Rebind-Schutz** die Adresse als Ausnahme eintragen.
+
+Das Zertifikat erneuert sich etwa 30 Tage vor Ablauf von selbst, ohne Neustart. Über `http://<IP>:8080` kommst du weiterhin rein, falls einmal etwas klemmt.
+
+---
+
+## 13. Updates
 
 **Per Knopf (empfohlen):** Webapp → **System** → **Software & Gerät**. Der Pi schaut alle 6 Stunden nach einer neuen Version; ist eine da, erscheint ein Punkt am Zahnrad. „Was ist neu?“ zeigt die Änderungen, **Jetzt aktualisieren** installiert sie und startet die App neu (etwa 20 Sekunden). Schlägt etwas fehl, bleibt automatisch die bisherige Version. Mit **Vorherige Version wiederherstellen** geht es jederzeit einen Schritt zurück.
 
@@ -259,27 +330,55 @@ cd ~/spotify-eink
 ./update.sh
 ```
 
-`update.sh` holt die neueste Version, aktualisiert Python-Pakete, Dienst und DNS-Hilfsprogramm und startet das Display neu.
+`update.sh` holt die neueste Version, aktualisiert Python-Pakete, Dienst und DNS-Hilfsprogramm und startet Inklang neu.
 
-**Eine bestimmte Version** (z. B. die Beta) statt der neuesten:
+**Soloist** aktualisiert sich unabhängig davon wöchentlich selbst (Abschnitt 9).
+
+**Eine bestimmte Version** statt der neuesten:
 
 ```bash
-git fetch --tags && git checkout v1.0.0-beta.1 && ./install.sh --system && sudo systemctl restart spotify-eink
-``` Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben erhalten, weil sie nicht im Repository liegen.
+git fetch --tags && git checkout v1.0.0-beta.2 && ./install.sh --system && sudo systemctl restart spotify-eink
+```
+
+Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben bei allen Updates erhalten, weil sie nicht im Repository liegen.
 
 ---
 
-## 12. Wenn etwas nicht klappt
+## 14. Spotify-Limit: was du wissen solltest
+
+Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt keine genauen Zahlen. Ist es aufgebraucht, sperrt Spotify einzelne Funktionen (z. B. „Pause“ oder „Künstler-Alben“) für bis zu 24 Stunden. Inklang geht damit so um:
+
+- **Sparsam abfragen:** beim Abspielen alle 30 Sekunden und zusätzlich genau zum Songende, im Sleep-Modus alle 2 Minuten, nachts alle 5 Minuten. Nur bei offener Webapp alle 10 Sekunden. Spielt der Pi selbst (Soloist), fragt Inklang Spotify gar nicht.
+- **Hintergrund gedrosselt:** Neuheiten, Genres und Playlists teilen sich höchstens 20 Anfragen pro Stunde (`background_per_hour` in `config.toml`). Genres kommen zuerst von MusicBrainz.
+- **Sperre erkannt:** Display und Webapp zeigen „Spotify-Pause – weiter um …“. Gesperrt bleibt nur die betroffene Funktion; Inklang fragt dort alle 10 Minuten einmal vorsichtig nach. Automatische Playlists werden nach der Sperre nachgeholt.
+- **Überblick:** Die System-Seite zeigt „Spotify-Anfragen heute“ und gesperrte Funktionen. Im Spotify-Dashboard siehst du unter deiner App die Anfragen pro Tag.
+
+---
+
+## 15. Wenn etwas nicht klappt
 
 | Problem | Lösung |
 |---|---|
-| Display bleibt weiß, Protokoll hängt bei „busy“ | Kabel BUSY/RST prüfen; Display-Version in `config.toml` (`model = "epd4in2_V2"` bzw. `"epd4in2"` für V1) |
-| `ssh: Could not resolve hostname eink.local` | IP-Adresse aus dem Router nehmen |
+| Pi verschwindet kurz nach dem ersten Start aus dem Router | Normal: erster Start dauert bis zu 10 Minuten mit Neustarts (Abschnitt 3) |
+| Pi fällt immer wieder aus dem WLAN | `install.sh` schaltet den WLAN-Stromsparmodus ab; vorher von Hand: `sudo nmcli connection modify <WLAN-Name> 802-11-wireless.powersave 2`. Netzteil prüfen: `vcgencmd get_throttled` muss `0x0` zeigen |
+| `ssh: Could not resolve hostname inklang.local` | IP-Adresse aus dem Router nehmen |
+| SSH: „Host key changed“ | Nach erneutem Flashen normal: `ssh-keygen -R inklang.local` |
+| Falsches Benutzerpasswort gesetzt | Angemeldet: `passwd`. Sonst neu flashen und das Passwort im Imager neu eintippen |
+| Display bleibt weiß, Webapp meldet „Display reagiert nicht“ | Kabel BUSY/RST prüfen; Schalter „Interface Config“ auf 0; `ls /dev/spidev*` muss etwas zeigen, sonst `sudo raspi-config nonint do_spi 0 && sudo reboot`; Display-Version in `config.toml` (`model = "epd4in2_V2"`) |
 | `git clone`: „Permission denied (publickey)“ | Deploy Key aus Schritt 5 fehlt oder falsch kopiert |
 | `auth.py`: „INVALID_CLIENT“ | Client ID/Secret in `config.toml` prüfen (keine Leerzeichen, Anführungszeichen stehen lassen) |
 | `auth.py`: „INVALID_CLIENT: Invalid redirect URI“ | Redirect URI im Spotify-Dashboard muss exakt `http://127.0.0.1:8888/callback` sein |
-| „403“ oder „user may not be registered“ | Das Konto, mit dem du dich anmeldest, muss der App-Besitzer sein oder unter **User Management** stehen; Premium nötig |
-| Webapp meldet „Fehlende Berechtigung“ | `rm .spotify_cache` und `auth.py` erneut ausführen |
+| „403“ oder „user may not be registered“ | Das Konto muss der App-Besitzer sein oder unter **User Management** stehen; Premium nötig |
+| Webapp meldet „Fehlende Berechtigung (Spotify: …)“ | `rm .spotify_cache` und `auth.py` erneut ausführen |
+| Display/Webapp: „Spotify-Pause – weiter um …“ | Tageskontingent aufgebraucht (Abschnitt 14). Abwarten; Spotify selbst funktioniert normal weiter. Läuft noch eine andere App mit demselben Entwicklerkonto? |
+| Display bleibt auf einem Song stehen, Fortschritt bewegt sich nicht | Die Spotify-App am PC hängt: komplett beenden (Taskleiste → Beenden) und neu starten. Inklang wertet so einen Stand nach kurzer Zeit als pausiert |
+| Pause meldet „Geht gerade nicht“ | Die Wiedergabe ist vermutlich schon pausiert, oder das Gerät erlaubt es nicht |
+| Pi-Lautsprecher spielt nicht, Fortschritt bleibt bei 0 | Altes raspotify mit „error audio key“: `./setup_connect.sh` stellt auf Soloist um (Abschnitt 9) |
+| Soloist startet nicht | `journalctl --user -u inklang-soloist -n 50`; API-Key prüfen (`./setup_connect.sh --new-key`); Soundkarte an der Buchse „USB“? |
+| Kein Ton | `alsamixer` (F6 → USB-Karte, mit `M` Stummschaltung aufheben); `pactl list short sinks` zeigt die Ausgaben |
+| Protokoll: „versucht https auf dem http-Port“ | Harmlos: Browser probiert zuerst https. Verschwindet mit HTTPS (Abschnitt 12) |
+| HTTPS: „Zertifikat holen“ scheitert | Nameserver noch nicht umgestellt (ein paar Stunden warten); Token und Adresse prüfen; der Ablauf steht auf der Seite |
+| Backup: „NAS ist nicht aufgewacht“ | Wake on LAN am NAS einschalten, MAC prüfen, NAS per Kabel anschließen |
 | Pi startet neu oder hängt | Netzteil prüfen, System-Seite zeigt Unterspannung an |
 | Admin-Passwort vergessen | `.venv/bin/python users.py passwd NAME` |
 | Nach DNS-Umstellung kein Internet | Im Router zurück auf automatische DNS-Server stellen, dann auf der DNS-Seite die Prüfungen ansehen |

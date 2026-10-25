@@ -2,5 +2,6 @@ spotipy>=2.24
 flask>=2.2
 qrcode>=7.4
 smbprotocol>=1.13
+websocket-client>=1.6   # Anbindung an den Spotify-Soloist-Lautsprecher
 # Flask, Pillow, qrcode, cryptography, spidev, gpiozero, lgpio kommen auf dem Pi per apt (schneller als pip auf dem Zero).
-# Zum Testen am PC: pip install pillow spotipy flask qrcode smbprotocol
+# Zum Testen am PC: pip install pillow spotipy flask qrcode smbprotocol websocket-client

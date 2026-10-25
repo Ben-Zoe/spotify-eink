@@ -102,5 +102,5 @@ def collect(app_dir: Path) -> dict:
         swap_total=mem.get("SwapTotal"), swap_free=mem.get("SwapFree"),
         disk_total=du.total, disk_free=du.free, app_rss=rss,
         wifi=_wifi(), throttled=throttled(),
-        raspotify=service_active("raspotify"), time=time.time(),
+        time=time.time(),
     )

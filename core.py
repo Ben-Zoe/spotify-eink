@@ -34,7 +34,7 @@ DEFAULTS = {
     "weekly": {"enabled": True, "weekday": 6, "start": "15:00", "end": "22:00"},
     "playlists": {"auto_sync": True, "sync_time": "04:00", "enabled": ["top30", "classics", "forgotten", "new", "releases"],
                   "size": 50},
-    "dns": {"enabled": False, "upstream": "quad9", "custom_upstream": "", "pi_name": "spotify.home",
+    "dns": {"enabled": False, "upstream": "quad9", "custom_upstream": "", "pi_name": "inklang.home",
             "blocking": True, "lists": ["hagezi-multi"], "custom_lists": [], "allow": [], "hosts": [],
             "forward_local": True, "port": 53},
     "mixes": {"dw_url": "", "rr_url": "", "auto_capture": True, "device_name": "Inklang",
@@ -273,6 +273,7 @@ class Shared:
         self.updater = None
         self.tls = None
         self.servers = None
+        self.soloist = None             # lokaler Spotify-Soloist-Lautsprecher (WebSocket)
         self.sp = None
 
     def poke(self, redraw: bool = False) -> None:

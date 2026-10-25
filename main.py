@@ -136,7 +136,12 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
             now = clock()
 
             try:
-                pb = sp.playback()
+                # Läuft die Musik über den Pi (Soloist), kommt der Status kostenlos von dort
+                solo = shared.soloist
+                pb = solo.now_playing() if solo else None
+                local = pb is not None
+                if not local:
+                    pb = sp.playback()
                 errors, shared.error, shared.last_ok, shared.limited_until = 0, "", time.time(), 0.0
             except Exception as e:
                 until = getattr(e, "until", None)
@@ -219,7 +224,9 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 changed = key != last_key or shared.mode != "playing"
                 if changed or redraw or (t - last_render) >= refresh:
                     # Warteschlange nur bei Songwechsel neu holen (spart Anfragen), bei offener Webapp jede Minute
-                    if pb.item_id != queue_for or redraw or (web_open(shared) and t - queue_at >= 60):
+                    if local:
+                        shared.queue = solo.queue(b["queue_length"])
+                    elif pb.item_id != queue_for or redraw or (web_open(shared) and t - queue_at >= 60):
                         shared.queue = sp.queue(b["queue_length"])
                         queue_for, queue_at = pb.item_id, t
                     pb.queue = shared.queue
@@ -231,7 +238,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                              render.fmt_ms(pb.progress_ms), render.fmt_ms(pb.duration_ms))
                     last_key, last_render, shared.mode, idle_key = key, t, "playing", None
             # pb is None, aber noch in der Frist: Bild stehen lassen
-            wait = next_wait(pb, shared, b)
+            wait = 5 if local else next_wait(pb, shared, b)      # lokal kostet nichts, Ereignisse wecken sofort
 
         except Exception:
             # Ein unerwarteter Fehler darf die Schleife nie beenden – sonst friert alles ein
@@ -341,6 +348,10 @@ def main() -> None:
             shared.dns.start()
 
         shared.sp = sp
+        if not args.fake:
+            from soloist_client import Soloist
+            shared.soloist = Soloist(on_change=shared.wake.set)
+            shared.soloist.start()
         from tls import Tls
         shared.tls = Tls(cfg, APP_DIR)
         from updater import Updater

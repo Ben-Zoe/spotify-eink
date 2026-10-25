@@ -79,5 +79,5 @@ Fertig. Nächste Schritte:
   4. sudo systemctl start spotify-eink   (startet ab jetzt auch bei jedem Boot)
      Logs: journalctl -u spotify-eink -f
   5. Webapp: http://$(hostname).local:8080  -> beim ersten Öffnen Admin-Konto anlegen
-  6. Optional, Pi als Lautsprecher: $APP_DIR/setup_connect.sh "Inklang"
+  6. Optional, Pi als Lautsprecher: $APP_DIR/setup_connect.sh   (fragt nach dem Soloist-API-Key)
 EOF

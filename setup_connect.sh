@@ -1,67 +1,134 @@
 #!/usr/bin/env bash
-# Macht den Pi zum Spotify-Connect-Lautsprecher (raspotify/librespot) mit USB-Soundkarte.
-# Aufruf: ./setup_connect.sh ["Name in der Spotify-App"]
-# Braucht Pi Zero 2 W (oder neuer) – der alte Pi Zero W wird von raspotify nicht unterstützt.
+# Macht den Pi zum Spotify-Connect-Lautsprecher mit Spotify Soloist (offizieller Spotify-Client für Linux).
+# Aufruf: ./setup_connect.sh ["Name in der Spotify-App"]   (Standard: Inklang)
+#         ./setup_connect.sh --new-key                       API-Key neu eingeben
+#
+# Was passiert:
+#   1. raspotify entfernen, falls vorhanden (librespot spielt bei neueren Spotify-Konten nicht mehr)
+#   2. PipeWire als Tonsystem installieren (braucht Soloist)
+#   3. Soloist direkt von Spotify laden und als Dienst einrichten – läuft ohne root unter deinem Benutzer
+#   4. Wöchentliche Prüfung auf neue Soloist-Versionen (Spotify lässt jede Version nach 90 Tagen ablaufen)
 set -euo pipefail
 
-NAME="${1:-Inklang}"
-CONF=/etc/raspotify/conf
+APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+NAME="Inklang"; NEW_KEY=0
+for a in "$@"; do
+  case "$a" in
+    --new-key) NEW_KEY=1 ;;
+    -*) echo "Unbekannte Option: $a" >&2; exit 1 ;;
+    *) NAME="$a" ;;
+  esac
+done
+ENV_DIR="$HOME/.config/inklang"
+ENV_FILE="$ENV_DIR/soloist.env"
+UNIT_DIR="$HOME/.config/systemd/user"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-if [ "$(uname -m)" = "armv6l" ]; then
-  echo "Dieser Pi ist ARMv6 (Pi Zero W 1. Generation) – raspotify läuft hier nicht." >&2
-  exit 1
+case "$(uname -m)" in
+  aarch64|armv7l|x86_64) ;;
+  *) echo "Soloist läuft nur auf ARMv7, ARM64 und x86_64 – dieser Pi ist $(uname -m)." >&2; exit 1 ;;
+esac
+
+if dpkg -s raspotify >/dev/null 2>&1; then
+  echo "==> raspotify entfernen"
+  sudo systemctl disable --now raspotify >/dev/null 2>&1 || true
+  sudo apt-get purge -y raspotify
+  sudo rm -f /etc/apt/sources.list.d/raspotify.list /usr/share/keyrings/raspotify_key.asc
 fi
 
-echo "==> raspotify installieren"
-if ! dpkg -s raspotify >/dev/null 2>&1; then
-  sudo apt-get install -y curl
-  curl -sL https://dtcooper.github.io/raspotify/install.sh | sh
-fi
-# raspotify macht /etc/raspotify nur für root lesbar (chmod 600) – darum mit sudo prüfen
-sudo test -f "$CONF" || { echo "$CONF fehlt – raspotify-Installation prüfen." >&2; exit 1; }
+echo "==> PipeWire installieren"
+sudo apt-get update -qq
+sudo apt-get install -y -qq pipewire pipewire-pulse wireplumber pulseaudio-utils curl
+# Benutzerdienste auch ohne angemeldete SSH-Sitzung laufen lassen (nach dem Booten)
+sudo loginctl enable-linger "$USER"
+for _ in $(seq 1 10); do [ -d "$XDG_RUNTIME_DIR" ] && break; sleep 1; done
+systemctl --user daemon-reload
+systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service >/dev/null 2>&1 || \
+  systemctl --user enable --now pipewire.service pipewire-pulse.service wireplumber.service
 
-echo "==> USB-Soundkarte suchen"
-CARD="$(awk -F'[][]' '/USB-Audio/ {gsub(/ /, "", $2); print $2; exit}' /proc/asound/cards || true)"
-if [ -n "$CARD" ]; then
-  DEVICE_LINE="LIBRESPOT_DEVICE=\"plughw:CARD=$CARD,DEV=0\""
-  echo "    gefunden: $CARD"
+echo "==> API-Key"
+mkdir -p "$ENV_DIR"; chmod 700 "$ENV_DIR"
+if [ "$NEW_KEY" = 1 ] || ! grep -qs '^SOLOIST_API_KEY=.\+' "$ENV_FILE"; then
+  echo "    Den Key gibt es unter developer.spotify.com → Dashboard → Spotify Soloist API Key."
+  read -rsp "    Soloist-API-Key einfügen (wird nicht angezeigt): " KEY; echo
+  KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
+  [ -n "$KEY" ] || { echo "Kein Key eingegeben." >&2; exit 1; }
 else
-  # Ohne Soundkarte stumm laufen lassen: so bleibt der Pi als Gerät nutzbar (z. B. für das
-  # Sichern von Discover Weekly / Release Radar), ohne an einer fehlenden Tonausgabe zu scheitern.
-  DEVICE_LINE=$'LIBRESPOT_BACKEND="pipe"\nLIBRESPOT_DEVICE="/dev/null"'
-  echo "    Keine USB-Soundkarte gefunden – \"$NAME\" läuft vorerst stumm."
-  echo "    Das reicht fürs Sichern von Discover Weekly und Release Radar."
-  echo "    Für Ton: Soundkarte über den OTG-Adapter an die Buchse USB stecken und dieses Skript erneut ausführen."
+  KEY="$(sed -n 's/^SOLOIST_API_KEY=//p' "$ENV_FILE")"
+  echo "    vorhandenen Key behalten (neu eingeben: ./setup_connect.sh --new-key)"
 fi
-
-echo "==> Konfiguration schreiben"
-# Anmeldung speichern, damit der Pi nach Neustarts in der Webapp-Geräteliste bleibt
-sudo sed -i 's/^\s*LIBRESPOT_DISABLE_CREDENTIAL_CACHE=/# LIBRESPOT_DISABLE_CREDENTIAL_CACHE=/' "$CONF"
-# Alten Block von uns entfernen, neuen anhängen (spätere Werte gewinnen)
-sudo sed -i '/^# >>> spotify-eink/,/^# <<< spotify-eink/d' "$CONF"
-sudo tee -a "$CONF" >/dev/null <<EOF
-# >>> spotify-eink
-LIBRESPOT_NAME="$NAME"
-LIBRESPOT_BITRATE="320"
-LIBRESPOT_DEVICE_TYPE="speaker"
-LIBRESPOT_INITIAL_VOLUME="60"
-$DEVICE_LINE
-# <<< spotify-eink
+umask 077
+cat > "$ENV_FILE" <<EOF
+# Von setup_connect.sh geschrieben. Der Key ist geheim – nicht weitergeben.
+SOLOIST_API_KEY=$KEY
+INKLANG_DEVICE_NAME=$NAME
+INKLANG_SOLOIST_PORT=47123
+INKLANG_INITIAL_VOLUME=60
+# Bestimmte Ausgabe erzwingen (Name aus: pactl list short sinks), leer = erste USB-Soundkarte
+INKLANG_SINK=
 EOF
+chmod 600 "$ENV_FILE"
+umask 022
 
-sudo systemctl enable raspotify >/dev/null
-sudo systemctl restart raspotify
-sleep 2
-if systemctl is-active --quiet raspotify; then
+echo "==> Soloist laden"
+chmod +x "$APP_DIR/soloist_run.sh" "$APP_DIR/soloist_update.sh"
+"$APP_DIR/soloist_update.sh" --no-restart
+
+echo "==> Dienst einrichten"
+mkdir -p "$UNIT_DIR"
+cat > "$UNIT_DIR/inklang-soloist.service" <<EOF
+[Unit]
+Description=Inklang Spotify-Lautsprecher (Spotify Soloist)
+After=pipewire.service pipewire-pulse.service wireplumber.service network-online.target
+Wants=pipewire.service pipewire-pulse.service wireplumber.service
+
+[Service]
+EnvironmentFile=$ENV_FILE
+ExecStart=$APP_DIR/soloist_run.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+EOF
+cat > "$UNIT_DIR/inklang-soloist-update.service" <<EOF
+[Unit]
+Description=Inklang: neue Spotify-Soloist-Version holen
+
+[Service]
+Type=oneshot
+ExecStart=$APP_DIR/soloist_update.sh
+EOF
+cat > "$UNIT_DIR/inklang-soloist-update.timer" <<EOF
+[Unit]
+Description=Inklang: wöchentlich nach neuer Soloist-Version sehen
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=3h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now inklang-soloist-update.timer >/dev/null
+systemctl --user enable inklang-soloist.service >/dev/null
+systemctl --user restart inklang-soloist.service
+
+sleep 5
+if systemctl --user is-active --quiet inklang-soloist.service; then
+  sink="$(pactl list short sinks 2>/dev/null | awk '$2 ~ /usb/ {print $2; exit}')"
   cat <<EOF
 
-Fertig. "$NAME" ist jetzt ein Spotify-Connect-Lautsprecher.
-  1. Spotify-App am Handy öffnen (gleiches WLAN) -> Geräte-Symbol -> "$NAME" wählen.
-     Ab dann ist die Anmeldung gespeichert und das Gerät erscheint auch in der Webapp.
-  2. Kein Ton? Lautstärke prüfen:  alsamixer -c ${CARD:-0}
-  Logs: journalctl -u raspotify -f
+Fertig. "$NAME" ist jetzt ein Spotify-Connect-Lautsprecher (Spotify Soloist).
+  Ausgabe: ${sink:-Standardausgabe (keine USB-Soundkarte gefunden)}
+  1. Spotify-App am Handy öffnen (gleiches WLAN) -> Geräte-Symbol -> "$NAME" wählen und abspielen.
+  2. Kein Ton? Lautstärke der Soundkarte: alsamixer   (F6 = Soundkarte wählen)
+  Protokoll: journalctl --user -u inklang-soloist -f
 EOF
 else
-  echo "raspotify läuft nicht – siehe: journalctl -u raspotify -n 50" >&2
+  echo "Soloist läuft nicht – Protokoll:" >&2
+  journalctl --user -u inklang-soloist -n 30 --no-pager >&2 || true
   exit 1
 fi

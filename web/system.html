@@ -236,7 +236,8 @@ async function loadSystem() {
     [S.wifi ? `${S.wifi.quality} %` : "–", "WLAN-Signal", S.wifi ? `${S.wifi.dbm} dBm${S.wifi.ssid ? ", " + S.wifi.ssid : ""}` : "kein WLAN gefunden"],
     [S.hostname, "Name im Netz", A.webapp_url.replace(/^https?:\/\//, "")],
     [gb(S.app_rss), "Speicher der App", `Python ${S.python}`],
-    [S.raspotify === "active" ? "läuft" : S.raspotify ? S.raspotify : "–", "Spotify Connect", "raspotify"],
+    [!d.soloist ? "–" : !d.soloist.connected ? "aus" : !d.soloist.logged_in ? "bereit" : d.soloist.active ? "spielt hier" : "verbunden",
+     "Pi-Lautsprecher", d.soloist && d.soloist.device_name ? `Spotify Soloist, „${d.soloist.device_name}“` : "Spotify Soloist"],
   ];
   $("tiles").replaceChildren(...tiles.map(([v, l, s]) => { const t = el("div", "tile"); t.append(el("div", "v", v), el("div", "l", l)); if (s) t.append(el("div", "s", s)); return t; }));
 

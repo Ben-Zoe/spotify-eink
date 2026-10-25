@@ -386,7 +386,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
                 hosts.append({"name": n, "ip": ip})
             b["hosts"] = hosts
         if "pi_name" in b and b["pi_name"] and not dnsmod.LABEL_RE.match(b["pi_name"].strip().lower()):
-            return jsonify(error="Der Name für den Pi braucht einen Punkt, z. B. spotify.home."), 400
+            return jsonify(error="Der Name für den Pi braucht einen Punkt, z. B. inklang.home."), 400
         for key in ("allow",):
             if key in b:
                 bad = [d for d in b[key] if d.strip() and not dnsmod.DOMAIN_RE.match(d.strip().lower())]
@@ -827,6 +827,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             db=db, temps=list(sch.temps) if sch else [],
             backup=dict(**(shared.backup.status() if shared.backup else {}), next=sch.next_backup() if sch else None),
             playlists_last_day=h.get("playlists_last_day") if h is not None else None,
+            soloist=shared.soloist.status() if shared.soloist else None,
             spotify=dict(**(sp.usage.snapshot() if hasattr(sp, "usage") else {}),
                          limited_until=shared.limited_until,
                          blocked=sp.blocked() if hasattr(sp, "blocked") else {},

@@ -3,7 +3,7 @@
 ## Ohne Pi testen
 
 ```bash
-pip install pillow spotipy flask qrcode smbprotocol
+pip install pillow spotipy flask qrcode smbprotocol websocket-client
 python main.py --fake --preview live.png
 ```
 
@@ -17,7 +17,7 @@ python main.py --fake --preview live.png
 ```bash
 python -m pyflakes *.py            # keine ungenutzten Importe, keine Tippfehler in Namen
 python -m py_compile *.py
-bash -n install.sh update.sh setup_connect.sh
+bash -n install.sh update.sh setup_connect.sh soloist_run.sh soloist_update.sh
 ```
 
 Danach einmal `--fake` starten und die geänderten Seiten im Browser durchklicken (Handy-Breite und Desktop).
