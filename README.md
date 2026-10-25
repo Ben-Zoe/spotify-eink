@@ -136,7 +136,7 @@ Playlists mit zu wenig Daten werden erst angelegt, wenn genug zusammenkommt. Lö
 
 ## Neu: neue Musik & neue Folgen
 
-- **Neue Musik**: Alben, EPs und Singles der letzten 7/30/90 Tage von Künstlern aus deinen **Lieblingssongs**, denen du **folgst** und deinen **30 meistgehörten** Künstlern (jede Quelle abschaltbar). Antippen spielt ab, „Merken“ speichert das Album in deiner Bibliothek.
+- **Neue Musik**: Alben, EPs und Singles seit gestern oder der letzten 7/30/90 Tage von Künstlern aus deinen **Lieblingssongs**, denen du **folgst** und deinen **30 meistgehörten** Künstlern (jede Quelle abschaltbar). Antippen spielt ab, „Merken“ speichert das Album in deiner Bibliothek.
 - **Neue Folgen** deiner abonnierten Podcasts mit Stand („bei 20:24“, „gehört“). ▶ macht bei angefangenen Folgen an der Stelle weiter.
 - **Neu-Markierungen**: alles, was seit deinem letzten Besuch dazugekommen ist. Der Tab „Neu“ zeigt die Anzahl, der Sleep-Bildschirm eine Zeile „Neu für dich“.
 - Weil Spotify nur ein Tageskontingent erlaubt, liest der Pi die Lieblingssongs alle 3 Tage, prüft jeden Künstler etwa einmal pro Woche und die Podcasts zweimal täglich. Beim ersten Start füllt sich die Seite deshalb über ein paar Stunden.

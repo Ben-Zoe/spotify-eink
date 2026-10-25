@@ -99,8 +99,9 @@ details.mixset summary { cursor: pointer; color: var(--ink-soft); font-size: 15p
 
   <div class="filters" role="group" aria-label="Filter">
     <div class="seg" id="days">
+      <button type="button" data-d="1" aria-pressed="true">1 Tag</button>
       <button type="button" data-d="7" aria-pressed="false">7 Tage</button>
-      <button type="button" data-d="30" aria-pressed="true">30 Tage</button>
+      <button type="button" data-d="30" aria-pressed="false">30 Tage</button>
       <button type="button" data-d="90" aria-pressed="false">90 Tage</button>
     </div>
   </div>
@@ -201,7 +202,8 @@ async function play(uri, name, opts = {}) {
   catch (e) { notice(e.message); }
 }
 
-let days = 30, type = "all", D = null, firstLoad = true, seenAt = null;
+let days = 1, type = "all", D = null, firstLoad = true, seenAt = null;
+const since = () => days === 1 ? "seit gestern" : `in den letzten ${days} Tagen`;
 
 async function load() {
   try { D = await api(`/api/neu?days=${days}&type=${type}` + (seenAt != null ? `&seen=${seenAt}` : "")); seenAt ??= D.seen_at; render(); }
@@ -219,7 +221,7 @@ function render() {
 
   // Musik
   const box = $("music"); box.replaceChildren();
-  if (!R.length) box.append(el("p", "empty", D.status.scanned < D.status.artists ? "Noch nichts gefunden, die Prüfung läuft noch." : `Keine neuen Releases in den letzten ${days} Tagen.`));
+  if (!R.length) box.append(el("p", "empty", D.status.scanned < D.status.artists ? "Noch nichts gefunden, die Prüfung läuft noch." : `Keine neuen Releases ${since()}.`));
   let cur = null, grid = null;
   for (const r of R) {
     const b = bucketOf(r.release_date);
@@ -242,7 +244,7 @@ function render() {
   // Folgen
   const ul = $("eps"); ul.replaceChildren();
   const list = $("hideDone").checked ? E.filter(e => !e.finished) : E;
-  if (!list.length) ul.append(el("li", "empty", D.status.shows ? `Keine ${$("hideDone").checked ? "ungehörten " : ""}Folgen in den letzten ${days} Tagen.` : "Du hast in Spotify noch keine Podcasts abonniert."));
+  if (!list.length) ul.append(el("li", "empty", D.status.shows ? `Keine ${$("hideDone").checked ? "ungehörten " : ""}Folgen ${since()}.` : "Du hast in Spotify noch keine Podcasts abonniert."));
   for (const e of list) {
     const li = el("li", "ep");
     if (e.image) { const img = el("img"); img.src = e.image; img.alt = ""; img.loading = "lazy"; li.append(img); } else li.append(el("span", "ph"));
