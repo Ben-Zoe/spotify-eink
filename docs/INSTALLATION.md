@@ -224,6 +224,14 @@ In der Webapp unter **System → Backup**:
 
 Funktioniert mit Synology, QNAP, Fritz!Box-NAS und Windows-Freigaben (SMB 2/3). Der NAS-Benutzer braucht Schreibrechte auf die Freigabe.
 
+**NAS schläft?** „NAS vorher aufwecken“ einschalten. Der Pi schickt dann vor jedem Backup (und beim Verbindungstest) ein Wake-on-LAN-Signal und wartet, bis die Freigabe erreichbar ist. Dafür:
+
+1. Am NAS Wake on LAN einschalten – Synology: Systemsteuerung → Hardware & Energie → „WOL auf LAN 1 aktivieren“; QNAP: Systemsteuerung → Hardware → Allgemein → „Wake on LAN“.
+2. MAC-Adresse eintragen: solange das NAS wach ist, findet **Ermitteln** sie selbst. Sonst steht sie in der Fritz!Box unter Heimnetz → Netzwerk beim NAS.
+3. Mit **NAS aufwecken** testen, während das NAS schläft.
+
+Das NAS muss per Kabel am Router hängen – über WLAN wachen die meisten nicht auf. Wieder einschlafen lässt es sein eigener Energiesparplan.
+
 **Wiederherstellen:** Jedes Backup-ZIP enthält eine `WIEDERHERSTELLEN.txt` mit den drei nötigen Befehlen.
 
 ---

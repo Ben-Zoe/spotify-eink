@@ -26,7 +26,7 @@ Funktionen:
 - **Musik**: Spotify durchsuchen und abspielen, automatische Playlists, deine Playlists
 - **Neu**: neue Alben und Singles der Künstler aus deinen Lieblingssongs, neue Folgen deiner Podcasts, Playlist „Neuheiten“, dazu **Discover Weekly und Release Radar jede Woche gesichert** (mit Archiv)
 - **Display-Extras**: Nachtmodus (nur Uhrzeit), Sleep-Bildschirm mit Uhr, Hörzeit heute und QR-Code zur Webapp, Wochen-Rückblick am Sonntag
-- **System**: Pi-Werte (Temperatur, Speicher, WLAN, Stromversorgung), alle Einstellungen, Backup aufs NAS (per Knopf und monatlich), Neustart, Protokoll
+- **System**: Pi-Werte (Temperatur, Speicher, WLAN, Stromversorgung), alle Einstellungen, Backup aufs NAS (per Knopf und monatlich, weckt ein schlafendes NAS per Wake on LAN), Neustart, Protokoll
 - **Login**: mehrere Benutzer mit Rollen (Admin, Mitglied, Gast)
 - **DNS-Server** für das Heimnetz: eigene Namen wie `spotify.home`, Werbeblocker, Statistik pro Gerät
 

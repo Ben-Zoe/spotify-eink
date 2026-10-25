@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Wake on LAN fürs Backup:** schläft das NAS, weckt der Pi es vor dem Backup (und beim Verbindungstest) und wartet, bis die Freigabe erreichbar ist (wiederholt den Weckruf alle 30 s, Höchstdauer einstellbar). MAC-Adresse per Knopf ermitteln, „NAS aufwecken“ zum Testen
 - **Neuer Name: Inklang.** Display-Kopfzeile, Webapp, Rückblick-Bild, Playlist-Beschreibungen und Standardname des Pi-Lautsprechers. Ordner, Dienst (`spotify-eink`) und Pfade bleiben, damit nichts neu eingerichtet werden muss; ein Pi-Lautsprecher mit dem alten Namen „Spotify Display“ wird weiter erkannt
 - **HTTPS mit echtem Let's-Encrypt-Zertifikat** unter System → HTTPS: deSEC, dynv6, ipv64, DuckDNS oder Cloudflare; Nachweis per DNS, kein offener Port; Adresse zeigt im Heimnetz automatisch auf den Pi (eigener DNS-Server oder öffentlicher Eintrag auf die Heimnetz-IP); automatische Erneuerung ohne Neustart; `http://Adresse` leitet um; QR-Code zeigt die https-Adresse; Zertifikat ist im Backup
 - **Updates per Knopf** unter System → Software & Gerät: prüft alle 6 Stunden, zeigt „Was ist neu?“, installiert ohne SSH und startet neu; bei Fehlern automatisch zurück auf die bisherige Version, „Vorherige Version wiederherstellen“ jederzeit. Punkt am Zahnrad, wenn ein Update bereitliegt. Hinweis, wenn Systemteile ein `./update.sh` per SSH brauchen

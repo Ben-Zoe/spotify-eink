@@ -54,6 +54,8 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 .blist li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
 .blist li span:first-child { overflow-wrap: anywhere; }
 .target-smb, .target-folder { display: contents; }
+.macbox { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.macbox input { width: 11.5em; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -160,6 +162,10 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
               <div class="row"><label for="k_path">Unterordner</label><input id="k_path" type="text" autocomplete="off"></div>
               <div class="row"><label for="k_user">Benutzer</label><input id="k_user" type="text" autocomplete="username"></div>
               <div class="row"><label for="k_pw">Passwort<small id="pwHint"></small></label><input id="k_pw" type="password" autocomplete="new-password"></div>
+              <div class="row"><label for="k_wol">NAS vorher aufwecken<small>Wake on LAN – schläft das NAS, weckt der Pi es vor dem Backup</small></label><input class="switch" id="k_wol" type="checkbox"></div>
+              <div class="row wolrow"><label for="k_mac">MAC-Adresse des NAS<small>steht auch in der Fritz!Box unter Heimnetz → Netzwerk</small></label>
+                <span class="macbox"><input id="k_mac" type="text" autocomplete="off" spellcheck="false" placeholder="00:11:32:AB:CD:EF" maxlength="17"><button class="btn secondary small" type="button" id="bMac">Ermitteln</button></span></div>
+              <div class="row wolrow"><label for="k_wolwait">Höchstens warten<small>bis die Freigabe erreichbar ist</small></label><span class="num"><input id="k_wolwait" type="number" min="30" max="900"> s</span></div>
             </div>
             <div class="target-folder" hidden>
               <div class="row"><label for="k_folder">Ordner auf dem Pi<small>z. B. ein per NFS eingehängtes NAS</small></label><input id="k_folder" type="text" autocomplete="off"></div>
@@ -179,6 +185,7 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
         <button class="btn" type="submit">Backup-Einstellungen speichern</button>
         <button class="btn secondary" type="button" id="bTest">Verbindung testen</button>
         <button class="btn secondary" type="button" id="bRun">Jetzt sichern</button>
+        <button class="btn secondary" type="button" id="bWake">NAS aufwecken</button>
       </div>
       <p class="msg" id="bMsg" role="status"></p>
     </form>
@@ -318,7 +325,8 @@ const F = {
   weekly: {enabled: ["w_on", "c"], weekday: ["w_day", "n"], start: ["w_start", "v"], end: ["w_end", "v"]},
   web: {idle_logout_minutes: ["u_idle", "n"]},
   backup: {host: ["k_host", "v"], share: ["k_share", "v"], path: ["k_path", "v"], user: ["k_user", "v"], folder: ["k_folder", "v"],
-           enabled: ["k_on", "c"], day: ["k_day", "n"], time: ["k_time", "v"], keep: ["k_keep", "n"]},
+           enabled: ["k_on", "c"], day: ["k_day", "n"], time: ["k_time", "v"], keep: ["k_keep", "n"],
+           wol: ["k_wol", "c"], wol_mac: ["k_mac", "v"], wol_wait: ["k_wolwait", "n"]},
 };
 function fill(sections) {
   for (const sec of sections) for (const [k, [id, t]] of Object.entries(F[sec])) {
@@ -351,6 +359,7 @@ function setTarget(t) {
   target = t;
   document.querySelectorAll("#bTarget button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === t)));
   document.querySelector(".target-smb").hidden = t !== "smb"; document.querySelector(".target-folder").hidden = t !== "folder";
+  if (typeof wolUi === "function" && $("bWake")) wolUi();
 }
 document.querySelectorAll("#bTarget button").forEach(b => b.onclick = () => setTarget(b.dataset.v));
 function bmsg(text, err) { $("bMsg").className = "msg" + (err ? " err" : ""); $("bMsg").textContent = text; }
@@ -361,6 +370,24 @@ async function saveBackup() {
   if (r.errors) throw new Error(r.errors.join(", "));
 }
 $("backupForm").onsubmit = async (e) => { e.preventDefault(); try { await saveBackup(); bmsg("Gespeichert."); loadSystem(); } catch (err) { bmsg(err.message, true); } };
+function wolUi() {
+  const on = $("k_wol").checked;
+  document.querySelectorAll(".wolrow").forEach(r => r.hidden = !on);
+  $("bWake").hidden = !on || target !== "smb";
+}
+$("k_wol").onchange = wolUi;
+$("bMac").onclick = async () => {
+  bmsg("Suche die MAC-Adresse …");
+  try { await saveBackup(); const r = await api("/api/backup/find-mac", {}); if (r.ok) { $("k_mac").value = r.mac; await saveBackup(); } bmsg(r.message, !r.ok); }
+  catch (err) { bmsg(err.message, true); }
+};
+$("bWake").onclick = async () => {
+  bmsg("Weckruf gesendet, warte auf das NAS … (bis zu " + ($("k_wolwait").value || 180) + " s)");
+  $("bWake").disabled = true;
+  try { await saveBackup(); const r = await api("/api/backup/wake", {}); bmsg(r.message, !r.ok); }
+  catch (err) { bmsg(err.message, true); }
+  $("bWake").disabled = false;
+};
 $("bTest").onclick = async () => {
   bmsg("Teste Verbindung …");
   try { await saveBackup(); const r = await api("/api/backup/test", {}); bmsg(r.message, !r.ok); } catch (err) { bmsg(err.message, true); }
@@ -370,7 +397,7 @@ $("bRun").onclick = async () => {
 };
 async function pollBackup() {
   const d = await api("/api/system");
-  if (d.backup.running) { setTimeout(pollBackup, 1500); return; }
+  if (d.backup.running) { bmsg(d.backup.step || "Backup läuft …"); setTimeout(pollBackup, 1500); return; }
   const l = d.backup.last; bmsg(l ? l.message : "", l && !l.ok); renderBackupFacts(d.backup); loadList();
 }
 function renderBackupFacts(B) {

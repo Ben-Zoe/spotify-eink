@@ -869,6 +869,26 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         threading.Thread(target=shared.backup.run, args=("manuell",), daemon=True).start()
         return jsonify(ok=True, started=True)
 
+    @app.post("/api/backup/wake")
+    def backup_wake():
+        if not shared.backup:
+            return jsonify(error="Braucht den Verlauf."), 404
+        from backup import BackupError
+        try:
+            return jsonify(shared.backup.wake(wait=True))
+        except BackupError as e:
+            return jsonify(ok=False, message=str(e))
+
+    @app.post("/api/backup/find-mac")
+    def backup_find_mac():
+        if not shared.backup:
+            return jsonify(error="Braucht den Verlauf."), 404
+        from backup import BackupError
+        try:
+            return jsonify(shared.backup.find_mac())
+        except BackupError as e:
+            return jsonify(ok=False, message=str(e))
+
     @app.post("/api/backup/test")
     def backup_test():
         if not shared.backup:
