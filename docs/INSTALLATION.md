@@ -269,7 +269,7 @@ Technisch ist das ein kleiner PipeWire-Filter (Benutzerdienst `inklang-eq`) zwis
 ```bash
 systemctl --user status inklang-eq           # läuft der Filter?
 journalctl --user -u inklang-eq -n 30        # Protokoll
-.venv/bin/python eq.py install               # neu einrichten (z. B. nach Wechsel der Soundkarte)
+.venv/bin/python -m inklang.eq install        # neu einrichten (z. B. nach Wechsel der Soundkarte)
 ```
 
 Auf der Seite **Neu** unter „Für dich von Spotify“ → Einrichtung muss als „Name des Pi-Lautsprechers“ derselbe Name stehen (Standard `Inklang`). Den Lautsprecher braucht Inklang auch für das automatische Sichern von Discover Weekly und Release Radar.

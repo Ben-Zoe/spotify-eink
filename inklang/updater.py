@@ -24,13 +24,13 @@ log = logging.getLogger(__name__)
 
 CHECK_EVERY = 6 * 3600
 STAMP = Path("/usr/local/lib/spotify-eink/system.stamp")
-SYSTEM_FILES = ("dnsctl.py", "spotify-eink.service", "install.sh")
+SYSTEM_FILES = ("inklang/dnsctl.py", "dnsctl.py", "spotify-eink.service", "install.sh")
 
 
 def system_fingerprint(app_dir: Path) -> str:
     """Muss exakt zu install.sh passen: dnsctl.py + Dienst-Datei + Funktion install_system()."""
     h = hashlib.sha256()
-    h.update((app_dir / "dnsctl.py").read_bytes())
+    h.update((app_dir / "inklang" / "dnsctl.py").read_bytes())
     h.update((app_dir / "spotify-eink.service").read_bytes())
     lines, inside = [], False
     for line in (app_dir / "install.sh").read_text().splitlines():
@@ -95,7 +95,7 @@ class Updater(threading.Thread):
         except Exception:
             s["current"], s["current_date"] = "", None
         try:
-            from core import version
+            from .core import version
             s["version"] = version()
         except Exception:
             s["version"] = s["current"]
@@ -176,7 +176,7 @@ class Updater(threading.Thread):
                 if r.returncode:
                     raise RuntimeError("Pakete: " + ((r.stderr or r.stdout).strip().splitlines() or ["Fehler"])[-1])
             self._log("Programm prüfen")
-            for f in sorted(self.dir.glob("*.py")):
+            for f in sorted([*self.dir.glob("*.py"), *self.dir.glob("inklang/*.py")]):
                 try:
                     compile(f.read_text(encoding="utf-8"), str(f), "exec")
                 except SyntaxError as e:

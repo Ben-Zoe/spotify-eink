@@ -23,7 +23,7 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-APP_DIR = Path(__file__).resolve().parent
+APP_DIR = Path(__file__).resolve().parents[1]
 WORK = APP_DIR / "cache" / "dns"
 HELPER = Path("/usr/local/lib/spotify-eink/dnsctl.py")
 DOMAIN_RE = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,62})(?:\.[a-z0-9_](?:[a-z0-9_-]{0,62}))+$")
@@ -69,7 +69,7 @@ def network() -> dict:
         a = json.loads(out)[0]["addr_info"][0]
         info["ip"], info["prefix"] = a["local"], a["prefixlen"]
     except Exception:
-        from core import lan_ip
+        from .core import lan_ip
         info["ip"] = lan_ip()
     try:
         for line in Path("/etc/resolv.conf").read_text().splitlines():

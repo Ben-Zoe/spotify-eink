@@ -234,7 +234,7 @@ class Tls:
 
     def point_dns(self, ip: str | None = None) -> str:
         """Öffentlichen DNS-Eintrag der Adresse auf die Heimnetz-IP des Pi setzen (deSEC, DuckDNS)."""
-        from core import lan_ip
+        from .core import lan_ip
         c = self.c
         ip = ip or lan_ip()
         if c["provider"] == "desec":

@@ -6,8 +6,8 @@ import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
-from genres import UNKNOWN, main_genre, main_genre_of
-from history import COUNTED_MS, FINISHED_SLACK_MS, History
+from .genres import UNKNOWN, main_genre, main_genre_of
+from .history import COUNTED_MS, FINISHED_SLACK_MS, History
 
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
           "November", "Dezember"]

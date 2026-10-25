@@ -15,7 +15,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta
 
-from core import parse_hm
+from .core import parse_hm
 
 log = logging.getLogger(__name__)
 

@@ -10,7 +10,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from model import NowPlaying
+from .model import NowPlaying
 
 log = logging.getLogger(__name__)
 

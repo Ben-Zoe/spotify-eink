@@ -15,11 +15,11 @@ from datetime import datetime
 from datetime import time as dtime
 from pathlib import Path
 
-from model import NowPlaying, QueueItem
+from .model import NowPlaying, QueueItem
 
 log = logging.getLogger("spotify-eink")
 
-APP_DIR = Path(__file__).resolve().parent
+APP_DIR = Path(__file__).resolve().parents[1]
 SETTINGS_FILE = APP_DIR / "settings.json"
 DEFAULTS = {
     "spotify": {"redirect_uri": "http://127.0.0.1:8888/callback",

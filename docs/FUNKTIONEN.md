@@ -204,9 +204,24 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](IN
 
 ## Dateien
 
-| Datei | Zweck |
+```
+spotify-eink/
+├── main.py, auth.py, users.py   Startpunkte (Dienst, Spotify-Login, Benutzer per SSH)
+├── inklang/                     der Python-Code (Tabelle unten)
+├── web/                         Seiten, Styles, Icons der Webapp
+├── docs/                        Anleitung, Funktionen, Bilder
+├── install.sh, update.sh        Installation und Update per SSH
+├── setup_connect.sh             Pi als Spotify-Lautsprecher
+├── soloist_run.sh, soloist_update.sh
+├── spotify-eink.service         Autostart (systemd)
+└── config.example.toml, requirements.txt, VERSION
+```
+
+Persönliche Daten liegen ebenfalls im Projektordner, aber nie im Repository: `config.toml`, `settings.json`, `users.json`, `history.db`, `cache/`, `acme/`.
+
+| Datei in `inklang/` | Zweck |
 |---|---|
-| `main.py` | Hauptschleife: Abfragen, Sleep-Logik, Refresh-Takt |
+| `main.py` | Start und Hauptschleife: Abfragen, Sleep-Logik, Refresh-Takt |
 | `spotify_client.py` | Spotify Web API mit Kontingent-Schutz (Drosselung, Sperren je Funktion) |
 | `soloist_client.py` | Status vom lokalen Spotify-Soloist-Lautsprecher (WebSocket) |
 | `eq.py` | Equalizer für den Pi-Lautsprecher (PipeWire-Filter, live per `pw-cli`) |
@@ -216,28 +231,22 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](IN
 | `render.py` | Layout aller Bildschirme |
 | `display.py` | Waveshare-Treiber, Teil-/Voll-Refresh, eigener Zeichen-Thread, PNG-Vorschau |
 | `core.py` | Konfiguration, Einstellungen, gemeinsamer Zustand |
-| `webapp.py`, `web/*.html`, `web/style.css` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System, DNS, HTTPS, Benutzer, Konto, Login |
+| `webapp.py` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System, DNS, HTTPS, Benutzer, Konto, Login |
 | `history.py` | Mitschreiben, Lücken füllen, Import des Spotify-Datenexports |
 | `stats.py` | Auswertungen für Verlauf & Statistik |
 | `genres.py` | Hauptgenre-Zuordnung, Nachladen über Apple Music, Deezer, Spotify |
 | `playlists.py` | Automatische Playlists |
 | `releases.py` | Neuheiten: Bibliothek lesen, Künstler prüfen, neue Podcast-Folgen |
 | `mixes.py` | Discover Weekly & Release Radar wöchentlich sichern |
-| `users.py` | Benutzer, Rollen, Passwörter; auch als Kommandozeile |
+| `users.py` | Benutzer, Rollen, Passwörter (Kommandozeile: `users.py` im Projektordner) |
 | `dns.py`, `dnsctl.py` | DNS-Server: Konfiguration, Blocklisten, Statistik; Root-Hilfsprogramm mit Positivliste |
 | `backup.py` | Backup auf NAS (SMB) oder Ordner, Wake on LAN |
 | `tls.py` | HTTPS: Zertifikat über acme.sh (DNS-Nachweis), Erneuerung |
 | `updater.py` | Updates per Knopf mit automatischem Zurücksetzen |
 | `scheduler.py` | Zeitplaner: Playlists, Discover Weekly, Backup, Zertifikat, Temperatur-Verlauf |
 | `sysinfo.py` | Systemwerte des Pi |
-| `web/nav.js` | gemeinsame Navigation, automatisches Abmelden |
 | `fake_spotify.py` | Simulierte Wiedergabe für `--fake` |
-| `auth.py` | Einmaliger Login ohne Browser auf dem Pi |
-| `install.sh`, `spotify-eink.service` | Installation & Autostart |
-| `update.sh` | Neueste Version inkl. Systemteilen per SSH einspielen |
-| `setup_connect.sh` | Pi als Spotify-Lautsprecher (Soloist + PipeWire + USB-Soundkarte) |
-| `soloist_run.sh`, `soloist_update.sh` | Soloist starten (wählt die Soundkarte) und wöchentlich aktualisieren |
-| `docs/INSTALLATION.md` | Ausführliche Installationsanleitung |
+| `auth.py` | Einmaliger Spotify-Login ohne Browser (Start: `auth.py` im Projektordner) |
 
 ## Mitwirkende
 

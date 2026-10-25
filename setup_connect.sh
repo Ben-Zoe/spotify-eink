@@ -117,7 +117,7 @@ systemctl --user enable inklang-soloist.service >/dev/null
 
 echo "==> Equalizer einrichten (in der Webapp unter System → Equalizer, anfangs aus)"
 if [ -x "$APP_DIR/.venv/bin/python" ]; then
-  "$APP_DIR/.venv/bin/python" "$APP_DIR/eq.py" install || echo "    Equalizer übersprungen – später in der Webapp einrichten."
+  (cd "$APP_DIR" && .venv/bin/python -m inklang.eq install) || echo "    Equalizer übersprungen – später in der Webapp einrichten."
 else
   echo "    übersprungen (erst install.sh ausführen) – später in der Webapp einrichten."
 fi

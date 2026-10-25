@@ -18,13 +18,13 @@ from urllib.parse import urlparse
 
 from flask import Flask, Response, g, has_request_context, jsonify, redirect, request, send_file, send_from_directory, session
 
-import core
-import picture as _pic
-from users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
+from . import core
+from . import picture as _pic
+from .users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
 
 log = logging.getLogger(__name__)
 mimetypes.add_type("application/manifest+json", ".webmanifest")
-WEB_DIR = Path(__file__).resolve().parent / "web"
+WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
 # ---------------------------------------------------------------- Zugriffsregeln
 # Alles, was hier nicht steht, braucht mindestens die Rolle "member".
@@ -165,10 +165,10 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             import io
             from PIL import Image
             if not url.startswith("http"):                       # Demo-Modus: lokale Datei
-                from fake_spotify import DEMO_COVER_DIR
+                from .fake_spotify import DEMO_COVER_DIR
                 data = (DEMO_COVER_DIR / Path(url).name).read_bytes()
             else:
-                import render
+                from . import render
                 data = render._download(url)
             img = Image.open(io.BytesIO(data)).convert("RGB").resize((48, 48))
             pal = img.quantize(colors=8, method=Image.Quantize.MEDIANCUT)
@@ -313,7 +313,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         b = (request.get_json(silent=True) or {}).get("https") or {}
         if "domain" in b:
             b["domain"] = str(b["domain"]).strip().lower().removeprefix("https://").removeprefix("http://").strip("/")
-            if b["domain"] and not __import__("tls").valid_domain(b["domain"]):
+            if b["domain"] and not __import__("inklang.tls", fromlist=["tls"]).valid_domain(b["domain"]):
                 return jsonify(error="Das sieht nicht nach einer Adresse aus, z. B. ben-eink.dedyn.io"), 400
         if "token" in b:
             b["token"] = str(b["token"]).strip()
@@ -438,7 +438,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def dns_get():
         if (r := need_dns()):
             return r
-        import dns as dnsmod
+        from . import dns as dnsmod
         return jsonify(settings=core.editable_settings(shared.cfg)["dns"], status=shared.dns.status(),
                        stats=shared.dns.stats(),
                        upstreams=[{"key": k, "name": v[0], "hint": v[1], "ips": v[2]} for k, v in dnsmod.UPSTREAMS.items()],
@@ -448,7 +448,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def dns_settings():
         if (r := need_dns()):
             return r
-        import dns as dnsmod
+        from . import dns as dnsmod
         b = request.get_json(silent=True) or {}
         if "hosts" in b:
             hosts = []
@@ -519,7 +519,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def dns_allow():
         if (r := need_dns()):
             return r
-        import dns as dnsmod
+        from . import dns as dnsmod
         d = str((request.get_json(silent=True) or {}).get("domain", "")).strip().lower()
         if not dnsmod.DOMAIN_RE.match(d):
             return jsonify(error="Keine gültige Domain."), 400
@@ -568,7 +568,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/demo-cover/<name>")
     def demo_cover(name):
-        from fake_spotify import DEMO_COVER_DIR      # nur im Demo-Modus vorhanden
+        from .fake_spotify import DEMO_COVER_DIR      # nur im Demo-Modus vorhanden
         return send_from_directory(DEMO_COVER_DIR, name, max_age=86400)
 
     def need_history():
@@ -883,7 +883,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def mixes_get():
         if not shared.mixes:
             return jsonify(error="Braucht den Verlauf."), 404
-        from mixes import KINDS
+        from .mixes import KINDS
         out = {}
         for kind in KINDS:
             week = request.args.get(f"{kind}_week") or None
@@ -941,7 +941,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     # ------------------------------------------------ System
     def _health() -> dict:
-        import health
+        from . import health
         hl = shared.health
         return dict(incidents=hl.incidents() if hl else [], outages=health.outages(), protection=health.protection())
 
@@ -953,7 +953,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/api/system")
     def system():
-        import sysinfo
+        from . import sysinfo
         h = shared.history
         db = None
         if h is not None:
@@ -1055,7 +1055,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def eq_set():
         if not shared.eq:
             return jsonify(error="Equalizer nicht verfügbar."), 404
-        from eq import PRESETS, clean_gains
+        from .eq import PRESETS, clean_gains
         body = request.get_json(silent=True) or {}
         new = {}
         if "enabled" in body:
@@ -1089,7 +1089,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def backup_wake():
         if not shared.backup:
             return jsonify(error="Braucht den Verlauf."), 404
-        from backup import BackupError
+        from .backup import BackupError
         try:
             return jsonify(shared.backup.wake(wait=True))
         except BackupError as e:
@@ -1099,7 +1099,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def backup_find_mac():
         if not shared.backup:
             return jsonify(error="Braucht den Verlauf."), 404
-        from backup import BackupError
+        from .backup import BackupError
         try:
             return jsonify(shared.backup.find_mac())
         except BackupError as e:

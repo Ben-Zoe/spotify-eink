@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from model import NowPlaying, QueueItem
+from .model import NowPlaying, QueueItem
 
 log = logging.getLogger(__name__)
 

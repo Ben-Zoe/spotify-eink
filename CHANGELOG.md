@@ -30,6 +30,9 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Display und Pi** auf der Seite Jetzt (nur Admin): Display aus-/einschalten (weiß, Verlauf zählt weiter; bleibt nach Neustart aus), App neu starten, Pi neu starten, Herunterfahren. Die Knöpfe auf der System-Seite sind dafür weg
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
+### Aufgeräumt
+- **Ordnerstruktur:** Der Python-Code liegt jetzt im Ordner `inklang/`, im Projektordner bleiben nur die Startpunkte (`main.py`, `auth.py`, `users.py`), Skripte und Daten. Befehle wie `.venv/bin/python auth.py` und `./update.sh` bleiben gleich; den Equalizer richtet man per SSH jetzt mit `.venv/bin/python -m inklang.eq install` ein
+
 ### Behoben
 - Jetzt: Zufallswiedergabe zeigt den neuen Stand sofort (mit Hinweis unten wie beim Wiederholen), statt erst nach Sekunden oder kurz zurückzuspringen
 - „Zurück“ beim ersten Song einer Playlist oder eines Albums: statt „Geht gerade nicht“ beginnt der Song jetzt von vorn (wie in der Spotify-App)

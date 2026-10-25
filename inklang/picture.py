@@ -12,11 +12,11 @@ from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-import render
+from . import render
 
 log = logging.getLogger(__name__)
 
-DIR = Path(__file__).resolve().parent / "cache"
+DIR = Path(__file__).resolve().parents[1] / "cache"
 ORIGINAL = DIR / "picture-original.jpg"
 SHOWN = DIR / "picture.png"
 MAX_BYTES = 25 * 1024 * 1024

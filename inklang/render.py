@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
-from model import NowPlaying
+from .model import NowPlaying
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ def header(draw, left: str, right: str = "") -> None:
 
 
 # ---------------------------------------------------------------------- Cover
-COVER_DIR = Path(__file__).resolve().parent / "cache" / "covers"
+COVER_DIR = Path(__file__).resolve().parents[1] / "cache" / "covers"
 COVER_STYLE = {"style": "atkinson"}      # wird aus der Konfiguration gesetzt
 _cover_cache: dict[str, Image.Image] = {}
 

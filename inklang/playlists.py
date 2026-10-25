@@ -6,8 +6,8 @@ import threading
 import time
 from datetime import datetime
 
-from genres import UNKNOWN, main_genre
-from history import COUNTED_MS
+from .genres import UNKNOWN, main_genre
+from .history import COUNTED_MS
 
 log = logging.getLogger(__name__)
 DAY = 86400
@@ -191,7 +191,7 @@ class AutoPlaylists:
 
     def save_period(self, rng: str, offset: int, n: int = 50) -> dict:
         """Rückblick als neue Playlist speichern (einmalig, wird nicht automatisch gepflegt)."""
-        from stats import period
+        from .stats import period
         P = period(rng, offset, self.stats.first_ts())
         tracks = self._top("AND started_at >= ? AND started_at < ?", (P["start"], P["end"]), n)
         if not tracks:

@@ -49,7 +49,7 @@ def broadcast_addresses() -> list[str]:
     """Broadcast des Heimnetzes (z. B. 192.168.0.255) und zur Sicherheit 255.255.255.255."""
     out = []
     try:
-        from dns import network
+        from .dns import network
         n = network()
         if n.get("ip"):
             out.append(str(ipaddress.ip_network(f"{n['ip']}/{n['prefix']}", strict=False).broadcast_address))

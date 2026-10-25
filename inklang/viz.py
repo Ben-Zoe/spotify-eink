@@ -40,13 +40,13 @@ except ImportError:        # Pi ohne numpy: Bühne zeigt dann nur Muster
 
 
 def _env() -> dict:
-    from eq import _env as env
+    from .eq import _env as env
     return env()
 
 
 def monitor_source() -> str | None:
     """Woher mitlesen: Equalizer-Ausgabe, sonst die Ausgabe von Soloist (USB-Soundkarte)."""
-    from eq import SINK, _sinks, _soloist_sink
+    from .eq import SINK, _sinks, _soloist_sink
     sinks = _sinks()
     if SINK in sinks:
         return SINK + ".monitor"

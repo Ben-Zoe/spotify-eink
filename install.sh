@@ -9,7 +9,7 @@ SYSTEM_ONLY=0
 
 install_system() {
   echo "==> DNS-Hilfsprogramm installieren"
-  sudo install -D -m 755 -o root -g root "$APP_DIR/dnsctl.py" /usr/local/lib/spotify-eink/dnsctl.py
+  sudo install -D -m 755 -o root -g root "$APP_DIR/inklang/dnsctl.py" /usr/local/lib/spotify-eink/dnsctl.py
 
   echo "==> Rechte für Neustart, Herunterfahren und DNS"
   RULE="$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/python3 /usr/local/lib/spotify-eink/dnsctl.py *"
@@ -97,7 +97,7 @@ NETWATCH
 
   # Fingerabdruck der root-Teile: daran erkennt die Webapp, ob nach einem Update
   # per Knopf noch einmal ./update.sh nötig ist (Berechnung identisch in updater.py)
-  cat "$APP_DIR/dnsctl.py" "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
+  cat "$APP_DIR/inklang/dnsctl.py" "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
     | sha256sum | cut -d' ' -f1 | sudo tee /usr/local/lib/spotify-eink/system.stamp >/dev/null
 }
 

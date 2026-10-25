@@ -9,7 +9,7 @@ damit sie auch nach einem Neustart gelten.
 „Aus“ heißt: alle Bänder 0 dB – die Filter lassen das Signal dann unverändert durch.
 
 Auf der Kommandozeile (von setup_connect.sh benutzt):
-    python eq.py install     Dienst einrichten bzw. aktualisieren und Soloist neu starten
+    .venv/bin/python -m inklang.eq install     Dienst einrichten bzw. neu einrichten, Soloist neu starten
 """
 from __future__ import annotations
 
@@ -343,8 +343,7 @@ if __name__ == "__main__":
     if sys.argv[1:] != ["install"]:
         print(__doc__)
         sys.exit(2)
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import core
+    from . import core
     cfg = core.load_config(core.APP_DIR / "config.toml")
     res = Equalizer(cfg).install()
     print(res["message"])

@@ -7,7 +7,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from core import parse_hm
+from .core import parse_hm
 
 log = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ class Scheduler(threading.Thread):
         if time.time() - self._last_temp < 60:
             return
         self._last_temp = time.time()
-        from sysinfo import cpu_temp
+        from .sysinfo import cpu_temp
         t = cpu_temp()
         if t is not None:
             self.temps.append((round(time.time()), t))

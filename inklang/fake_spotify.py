@@ -12,7 +12,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from model import Device, NowPlaying, QueueItem
+from .model import Device, NowPlaying, QueueItem
 
 # (Künstler, Spotify-artige Genres, Beliebtheit)
 ARTISTS = [
@@ -78,7 +78,7 @@ def _catalog(seed: int = 7):
 TRACKS, EPISODES = _catalog()
 
 # ------------------------------------------------------------- Demo-Cover
-DEMO_COVER_DIR = Path(__file__).resolve().parent / "cache" / "demo-covers"
+DEMO_COVER_DIR = Path(__file__).resolve().parents[1] / "cache" / "demo-covers"
 
 
 def demo_cover(name: str) -> Path:
@@ -263,7 +263,7 @@ class FakeSpotify:
         return self._mixcache
 
     def _mix(self, key: str) -> list[dict]:
-        from mixes import week_key
+        from .mixes import week_key
         kind = "dw" if "discover" in key else "rr"
         rnd = random.Random(key + week_key(kind))
         out = []

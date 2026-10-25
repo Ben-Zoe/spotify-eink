@@ -57,7 +57,7 @@ def sd_notify(msg: str) -> bool:
 
 
 def snapshot(shared) -> dict:
-    from sysinfo import _meminfo, _wifi, cpu_temp, throttled
+    from .sysinfo import _meminfo, _wifi, cpu_temp, throttled
     mem = _meminfo()
     th = throttled()
     wifi = _wifi()

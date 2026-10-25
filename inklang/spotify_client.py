@@ -12,7 +12,7 @@ from spotipy.cache_handler import CacheFileHandler
 from spotipy.oauth2 import SpotifyOAuth
 from urllib3.util.retry import Retry
 
-from model import Device, NowPlaying, QueueItem
+from .model import Device, NowPlaying, QueueItem
 
 log = logging.getLogger(__name__)
 
