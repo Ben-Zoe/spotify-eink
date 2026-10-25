@@ -72,6 +72,20 @@ a.linkbtn { display: inline-block; }
 .mixhead select { padding: 8px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
 .mixmeta { font-size: 14px; color: var(--ink-soft); margin: 4px 0 10px; }
 .mixacts { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
+.mixmsg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; max-width: 640px;
+  margin: 0 0 14px; padding: 12px 14px; border: 2px solid var(--ink); background: var(--paper); }
+.mixmsg .mi { width: 30px; height: 30px; display: grid; place-content: center; font-weight: 800; font-size: 17px;
+  background: var(--ink); color: var(--btn-ink); border-radius: 50%; }
+.mixmsg b { display: block; font-size: 16px; }
+.mixmsg p { margin: 3px 0 0; font-size: 15px; line-height: 1.45; color: var(--ink-soft); }
+.mixmsg .btn { margin-top: 10px; }
+.mixmsg.warn { border-color: var(--c-podcast); }
+.mixmsg.warn .mi { background: var(--c-podcast); color: #fff; }
+.mixmsg.ok .mi { background: var(--c-music); color: #fff; }
+.mixmsg.info { border-style: dashed; }
+.mixmsg.busy .mi { animation: mixpulse 1.2s ease-in-out infinite; }
+@keyframes mixpulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .mixmsg.busy .mi { animation: none; } }
 .tracks { list-style: none; margin: 0; padding: 0; columns: 1; }
 @media (min-width: 980px) { .tracks { columns: 2; column-gap: 40px; } }
 .tracks li { break-inside: avoid; }
@@ -99,7 +113,8 @@ details.mixset summary { cursor: pointer; color: var(--ink-soft); font-size: 15p
 
   <div class="filters" role="group" aria-label="Filter">
     <div class="seg" id="days">
-      <button type="button" data-d="1" aria-pressed="true">1 Tag</button>
+      <button type="button" data-d="1" aria-pressed="false">1 Tag</button>
+      <button type="button" data-d="3" aria-pressed="true">3 Tage</button>
       <button type="button" data-d="7" aria-pressed="false">7 Tage</button>
       <button type="button" data-d="30" aria-pressed="false">30 Tage</button>
       <button type="button" data-d="90" aria-pressed="false">90 Tage</button>
@@ -202,7 +217,7 @@ async function play(uri, name, opts = {}) {
   catch (e) { notice(e.message); }
 }
 
-let days = 1, type = "all", D = null, firstLoad = true, seenAt = null;
+let days = 3, type = "all", D = null, firstLoad = true, seenAt = null;
 const since = () => days === 1 ? "seit gestern" : `in den letzten ${days} Tagen`;
 
 async function load() {
@@ -296,6 +311,51 @@ async function loadMix() {
     M = await api("/api/mixes" + (q ? "?" + q : "")); renderMix();
   } catch (e) { $("mix").replaceChildren(el("p", "empty", e.message)); }
 }
+/* ---------- Abruf von Discover Weekly / Release Radar ---------- */
+const mixMsg = {};
+// Grund -> [Überschrift, Erklärung (leer = Text vom Pi), Knopf]
+const MIXMSG = {
+  playing: ["Gerade läuft Musik", "Der Abruf würde sie kurz unterbrechen. Du kannst sie pausieren und direkt abrufen – oder der Pi holt es später von selbst nach, sobald nichts läuft.", "Pausieren und abrufen"],
+  no_device: ["Pi-Lautsprecher nicht gefunden", "", "Nochmal versuchen"],
+  no_queue: ["Spotify hat keine Songs geliefert", "Das passiert gelegentlich. Versuch es in ein paar Minuten nochmal – oder der Pi holt es später von selbst nach.", "Nochmal versuchen"],
+  busy: ["Der Abruf läuft schon", "Einen Moment, gleich ist er fertig.", ""],
+  limit: ["Spotify-Pause", "", ""],
+  no_link: ["Link fehlt", "Unten unter „Einrichtung“ den Teilen-Link aus der Spotify-App einfügen.", ""],
+  error: ["Abruf hat nicht geklappt", "", "Nochmal versuchen"],
+};
+function mixBox(m) {
+  const d = el("div", `mixmsg ${m.tone}`); d.setAttribute("role", "status");
+  const ic = el("span", "mi"); ic.setAttribute("aria-hidden", "true");
+  ic.textContent = m.tone === "ok" ? "✓" : m.tone === "busy" ? "…" : "!";
+  const body = el("div"); body.append(el("b", null, m.title));
+  if (m.text) body.append(el("p", null, m.text));
+  if (m.action && m.onAction) { const b = el("button", "btn small", m.action); b.type = "button"; b.onclick = m.onAction; body.append(b); }
+  d.append(ic, body); return d;
+}
+async function capture(pauseFirst) {
+  const kind = mixKind;
+  mixMsg[kind] = {tone: "busy", title: pauseFirst ? "Musik wird pausiert …" : "Wird abgerufen …", text: "Das dauert ein paar Sekunden."};
+  renderMix();
+  try {
+    if (pauseFirst) {
+      await api("/api/control", {action: "pause"});
+      await new Promise(r => setTimeout(r, 2000));      // Spotify braucht einen Moment, bis „pausiert“ überall ankommt
+      mixMsg[kind] = {tone: "busy", title: "Wird abgerufen …", text: "Das dauert ein paar Sekunden."}; renderMix();
+    }
+    const r = await fetch("/api/mixes/capture", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({kind})});
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) mixMsg[kind] = {tone: "ok", title: "Gesichert", text: d.message};
+    else {
+      const [title, text, action] = MIXMSG[d.reason] || MIXMSG.error;
+      mixMsg[kind] = {tone: d.reason === "busy" ? "busy" : "warn", title, text: text || d.message || d.error || `Fehler ${r.status}`,
+                      action, onAction: () => capture(d.reason === "playing")};
+    }
+  } catch (e) {
+    mixMsg[kind] = {tone: "warn", title: "Abruf hat nicht geklappt", text: e.message, action: "Nochmal versuchen", onAction: () => capture(false)};
+  }
+  await loadMix();
+}
+
 function renderMix() {
   const box = $("mix"), X = M[mixKind], set = M.settings; box.replaceChildren();
   $("m_dw").value = set.dw_url; $("m_rr").value = set.rr_url; $("m_auto").checked = set.auto_capture;
@@ -320,7 +380,6 @@ function renderMix() {
   if (!X.tracks.length) meta = X.current ? "Für diese Woche ist noch nichts gesichert." : "Für diese Woche gibt es keine Songs.";
   else if (X.complete) meta = `${X.tracks.length} Songs, gesichert ${new Date(X.captured_at * 1000).toLocaleString("de-DE", {weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})}. ${heard} davon gehört.`;
   else meta = `${X.tracks.length} ${X.tracks.length === 1 ? "Song" : "Songs"} mitgehört. Vollständig nach dem nächsten automatischen Abruf.`;
-  if (X.last && !X.last.ok && X.current && !X.complete) meta += ` Letzter Versuch: ${X.last.message}`;
   box.append(el("p", "mixmeta", meta));
   const acts = el("div", "mixacts");
   if (X.current) { const p = el("button", "btn small", "Abspielen"); p.type = "button"; p.onclick = () => play(X.uri, X.name); acts.append(p); }
@@ -333,11 +392,17 @@ function renderMix() {
       sv.onclick = async () => { sv.disabled = true; try { const r = await api("/api/mixes/save", {kind: mixKind, week: X.week}); toast(`Playlist „${r.name}“ angelegt`); loadMix(); }
         catch (e) { notice(e.message); sv.disabled = false; } }; acts.append(sv); }
   }
+  const msg = mixMsg[mixKind];
   if (X.current && !X.complete) { const c = el("button", "btn small secondary", "Jetzt abrufen"); c.type = "button";
-    c.onclick = async () => { c.disabled = true; c.textContent = "Wird abgerufen …";
-      try { const r = await api("/api/mixes/capture", {kind: mixKind}); toast(r.message); } catch (e) { notice(e.message); }
-      loadMix(); }; acts.append(c); }
+    c.disabled = !!(msg && msg.tone === "busy"); c.onclick = () => capture(false); acts.append(c); }
   box.append(acts);
+  if (msg) box.append(mixBox(msg));
+  else if (X.last && !X.last.ok && X.current && !X.complete) {     // letzter automatischer Versuch
+    const [title, text, action] = MIXMSG[X.last.reason] || MIXMSG.error;
+    const when = X.last.time ? new Date(X.last.time * 1000).toLocaleString("de-DE", {weekday: "short", hour: "2-digit", minute: "2-digit"}) + " Uhr" : "";
+    box.append(mixBox({tone: "info", title: `Letzter Versuch${when ? " " + when : ""}: ${title}`, text: text || X.last.message,
+                       action, onAction: () => capture(X.last.reason === "playing")}));
+  }
   const ul = el("ol", "tracks");
   X.tracks.forEach((t, i) => {
     const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("aria-label", `${t.title} von ${t.artist} abspielen`);

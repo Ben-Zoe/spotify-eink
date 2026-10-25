@@ -106,16 +106,16 @@ class Mixes:
         uri = self.uri(kind)
         name = KINDS[kind]["name"]
         if not uri:
-            return dict(ok=False, retry=False, message=f"Link zu {name} fehlt.")
+            return dict(ok=False, retry=False, reason="no_link", message=f"Link zu {name} fehlt.")
         if not self.lock.acquire(blocking=False):
-            return dict(ok=False, retry=True, message="Ein Abruf läuft bereits.")
+            return dict(ok=False, retry=True, reason="busy", message="Ein Abruf läuft bereits.")
         try:
             prev = self.sp.playback()
             if prev and prev.is_playing:
-                return dict(ok=False, retry=True, message="Gerade läuft Musik, und der Abruf würde sie kurz unterbrechen. Pausiere sie und tippe nochmal auf „Jetzt abrufen“ – sonst holt der Pi es später von selbst nach.")
+                return dict(ok=False, retry=True, reason="playing", message="Gerade läuft Musik, der Abruf würde sie kurz unterbrechen. Der Pi holt es später von selbst nach.")
             dev = self._device()
             if not dev:
-                return dict(ok=False, retry=True, message=f"Pi-Lautsprecher „{self.c['device_name']}“ nicht gefunden. "
+                return dict(ok=False, retry=True, reason="no_device", message=f"Pi-Lautsprecher „{self.c['device_name']}“ nicht gefunden. "
                                                          "Ist Spotify Connect eingerichtet (setup_connect.sh)?")
             self.busy = f"{name} wird abgerufen"
             old_vol = dev.volume if dev.volume is not None else 50
@@ -138,7 +138,7 @@ class Mixes:
             finally:
                 self._restore(prev, dev, old_vol)
             if len(got) < 5:
-                return dict(ok=False, retry=True, message="Spotify hat keine Warteschlange geliefert.")
+                return dict(ok=False, retry=True, reason="no_queue", message="Spotify hat keine Warteschlange geliefert.")
             week = week_key(kind)
             self._store(kind, week, got[:50])
             res = dict(ok=True, retry=False, count=len(got), week=week, message=f"{name}: {len(got)} Songs gesichert.")
@@ -151,7 +151,8 @@ class Mixes:
             return res
         except Exception as e:
             log.warning("%s abrufen: %s", name, e)
-            return dict(ok=False, retry=True, message=f"Fehler: {getattr(e, 'msg', None) or e}")
+            return dict(ok=False, retry=True, reason="limit" if getattr(e, "until", None) else "error",
+                        message=f"{getattr(e, 'msg', None) or e}")
         finally:
             self.busy = ""
             self.lock.release()
