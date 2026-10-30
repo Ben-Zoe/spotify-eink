@@ -704,7 +704,39 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def resume():
         if (r := need_history()):
             return r
-        return jsonify(items=shared.stats.resume())
+        items = shared.stats.resume()
+        # Bei Spotify nachfragen, wie weit die Folge wirklich ist (woanders zu Ende gehört?).
+        # Höchstens 3 Anfragen je Aufruf, jede Folge höchstens alle 6 Stunden – schont das Kontingent.
+        if hasattr(sp, "episode_resume") and not (hasattr(sp, "limited_until") and sp.limited_until("episode")):
+            states, asked = shared.stats.episode_states(), 0
+            for it in items:
+                eid = it["uri"].rsplit(":", 1)[-1]
+                st = states.get(eid)
+                if st and st["at"] >= it["ended_at"] and time.time() - st["at"] < 6 * 3600:
+                    continue
+                if asked >= 3:
+                    break
+                asked += 1
+                try:
+                    res = sp.episode_resume(eid)
+                except Exception as e:
+                    log.debug("Stand der Folge %s: %s", eid, e)
+                    break
+                if res is not None:
+                    shared.stats.set_episode_state(eid, *res)
+            if asked:
+                items = shared.stats.resume()
+        return jsonify(items=items)
+
+    @app.post("/api/resume/hide")
+    def resume_hide():
+        if (r := need_history()):
+            return r
+        key = str((request.get_json(silent=True) or {}).get("key") or "")
+        if not key:
+            return jsonify(error="Welche Folge?"), 400
+        shared.stats.hide_resume(key)
+        return jsonify(ok=True)
 
     @app.get("/api/stats")
     def stats():

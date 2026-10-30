@@ -509,6 +509,13 @@ class SpotifyClient:
             if not items or not data.get("next"):
                 return out
 
+    def episode_resume(self, episode_id: str) -> tuple[bool, int] | None:
+        """Spotifys eigener Stand einer Folge: (fertig gehört, Position in ms)."""
+        rp = (self._call(self.sp.episode, episode_id) or {}).get("resume_point")
+        if not rp:
+            return None
+        return bool(rp.get("fully_played")), int(rp.get("resume_position_ms") or 0)
+
     def show_episodes(self, show_id: str, limit: int = 10) -> list[dict]:
         data = self._call(self.sp.show_episodes, show_id, limit=limit) or {}
         out = []

@@ -34,6 +34,7 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Ordnerstruktur:** Der Python-Code liegt jetzt im Ordner `inklang/`, im Projektordner bleiben nur die Startpunkte (`main.py`, `auth.py`, `users.py`), Skripte und Daten. Befehle wie `.venv/bin/python auth.py` und `./update.sh` bleiben gleich; den Equalizer richtet man per SSH jetzt mit `.venv/bin/python -m inklang.eq install` ein
 
 ### Behoben
+- Weiterhören: Podcast-Folgen, die woanders zu Ende gehört wurden (Auto, Pi aus), blieben als „angefangen“ stehen. Inklang fragt jetzt bei Spotify nach dem echten Stand (sparsam, höchstens alle 6 Stunden je Folge) und übernimmt auch, wenn woanders weitergehört wurde. Neu: Knopf „Fertig“ zum Ausblenden von Hand
 - Jetzt: Zufallswiedergabe zeigt den neuen Stand sofort (mit Hinweis unten wie beim Wiederholen), statt erst nach Sekunden oder kurz zurückzuspringen
 - „Zurück“ beim ersten Song einer Playlist oder eines Albums: statt „Geht gerade nicht“ beginnt der Song jetzt von vorn (wie in der Spotify-App)
 - Seite Neu: Meldung „Wird abgerufen …“ war auf ein Wort pro Zeile zusammengedrückt (Klassenname doppelt belegt)

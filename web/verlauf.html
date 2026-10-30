@@ -37,6 +37,7 @@ section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 28px
 .resume .show { font-size: 14px; color: var(--ink-soft); margin: 0; }
 .resume h3 { font-size: 17px; margin: 2px 0 8px; font-weight: 700; line-height: 1.3; }
 .ep-bar { height: 6px; background: var(--track); }
+.acts2 { display: flex; gap: 8px; flex: none; }
 .ep-bar span { display: block; height: 100%; background: var(--c-podcast); border-radius: 0 3px 3px 0; }
 .resume .row2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px;
                 font-size: 15px; color: var(--ink-soft); }
@@ -184,9 +185,15 @@ async function loadResume() {
       const fill = el("span"); fill.style.width = (100 * it.position_ms / it.duration_ms).toFixed(1) + "%"; bar.append(fill);
       const row = el("div", "row2");
       row.append(el("span", "tnum", `bei ${fmt(it.position_ms)} von ${fmt(it.duration_ms)}, ${ago(it.ended_at)}`));
+      const acts = el("span", "acts2");
+      const done = el("button", "btn small secondary", "Fertig"); done.type = "button"; done.title = "Als fertig gehört markieren";
+      done.onclick = async () => { done.disabled = true;
+        try { await api("/api/resume/hide", {key: it.item_key}); li.remove(); toast("Als fertig gehört markiert");
+              if (!box.children.length) box.append(el("li", "muted", "Keine angefangenen Folgen. Alles fertig gehört.")); }
+        catch (e) { done.disabled = false; notice(e.message); } };
       const b = el("button", "btn small", "Weiterhören"); b.type = "button";
       b.onclick = () => play(it.uri, it.position_ms, false, `Weiter ab ${fmt(it.position_ms)}`);
-      row.append(b);
+      acts.append(done, b); row.append(acts);
       li.append(bar, row);
       box.append(li);
     }

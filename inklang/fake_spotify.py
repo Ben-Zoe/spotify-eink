@@ -294,6 +294,10 @@ class FakeSpotify:
             self.items = pool
             self.idx, self.pos, self.playing, self.t = 0, 0, True, time.time()
 
+    def episode_resume(self, episode_id: str):
+        # Demo: jede dritte Folge wurde „woanders“ zu Ende gehört
+        return (True, 0) if sum(map(ord, episode_id)) % 3 == 0 else None
+
     def play_liked(self, device_id: str | None = None):
         self.start_uris([t["uri"] for t in random.Random(7).sample(TRACKS, 15)], device_id)
 

@@ -303,14 +303,58 @@ class Stats:
         return out
 
     def resume(self, days: int = 60) -> list[dict]:
-        """Angefangene Podcast-Folgen (jeweils der letzte Stand)."""
+        """Angefangene Podcast-Folgen (jeweils der letzte Stand).
+
+        Der Pi sieht nur, was er selbst mitbekommt. Wer eine Folge woanders zu Ende hört (Auto, Pi aus),
+        dessen Folge bliebe sonst ewig „angefangen“. Darum zählt auch, was Spotify selbst zum Stand sagt
+        (episode_states, von der Webapp nachgefragt), und man kann Folgen von Hand als fertig markieren."""
         rows = self.h.query(
             "SELECT p.* FROM plays p JOIN (SELECT item_key, MAX(ended_at) AS m FROM plays WHERE kind='episode'"
             " GROUP BY item_key) l ON p.item_key = l.item_key AND p.ended_at = l.m"
             " WHERE p.kind='episode' AND p.position_ms IS NOT NULL AND p.duration_ms > 0"
             " AND p.position_ms < p.duration_ms - ? AND p.ended_at > ? AND p.uri IS NOT NULL"
-            " ORDER BY p.ended_at DESC LIMIT 8", (FINISHED_SLACK_MS, time.time() - days * 86400))
-        return [dict(r) for r in rows]
+            " ORDER BY p.ended_at DESC LIMIT 20", (FINISHED_SLACK_MS, time.time() - days * 86400))
+        hidden, states = self._kv_json("resume_hidden"), self.episode_states()
+        try:     # Neuheiten-Abgleich kennt den Spotify-Stand neuer Folgen schon (alle 12 Stunden)
+            done = {r["uri"] for r in self.h.query("SELECT uri FROM new_episodes WHERE fully_played = 1")}
+        except Exception:
+            done = set()
+        out = []
+        for r in rows:
+            d = dict(r)
+            if hidden.get(d["item_key"], 0) >= d["ended_at"] or d["uri"] in done:
+                continue
+            st = states.get(d["uri"].rsplit(":", 1)[-1])
+            if st and st["at"] >= d["ended_at"]:
+                if st["done"]:
+                    continue
+                if st["pos"] > d["position_ms"]:          # woanders weitergehört
+                    d["position_ms"] = st["pos"]
+                    if d["position_ms"] >= d["duration_ms"] - FINISHED_SLACK_MS:
+                        continue
+            out.append(d)
+        return out[:8]
+
+    def _kv_json(self, key: str) -> dict:
+        try:
+            return json.loads(self.h.get(key) or "{}")
+        except ValueError:
+            return {}
+
+    def episode_states(self) -> dict:
+        return self._kv_json("episode_states")
+
+    def set_episode_state(self, episode_id: str, done: bool, pos: int) -> None:
+        st = self.episode_states()
+        st[episode_id] = dict(done=bool(done), pos=int(pos or 0), at=time.time())
+        if len(st) > 200:                                    # nur die neuesten aufheben
+            st = dict(sorted(st.items(), key=lambda kv: kv[1]["at"])[-200:])
+        self.h.set("episode_states", json.dumps(st))
+
+    def hide_resume(self, item_key: str) -> None:
+        hid = self._kv_json("resume_hidden")
+        hid[item_key] = time.time()
+        self.h.set("resume_hidden", json.dumps(dict(sorted(hid.items(), key=lambda kv: kv[1])[-200:])))
 
     # ------------------------------------------------------------ Bühne: Fakten zum laufenden Song
     def track_facts(self, item_id: str) -> dict:
