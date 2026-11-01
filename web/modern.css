@@ -288,3 +288,5 @@ html[data-theme="modern"] section:not(#story > section):not(.ringinfo) { align-s
 html[data-theme="modern"] .look { border: 1px solid var(--surface-b); border-radius: 14px; background: var(--surface); }
 html[data-theme="modern"] .look[aria-pressed="true"] { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 25%, transparent); }
 html[data-theme="modern"] .look .mini { border-radius: 8px; }
+/* Rückblick: Zeitraum-Leiste klebt dort nicht oben, braucht also keinen Glasstreifen */
+html[data-theme="modern"] .filterbar:has(~ #story) { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }

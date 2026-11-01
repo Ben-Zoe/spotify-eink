@@ -31,17 +31,15 @@
 ![Display: Musik, Podcast, Cover](docs/bilder/display-musik.png)
 ![Display: Sleep, Wochen-Rückblick, Nachtmodus](docs/bilder/display-leerlauf.png)
 
-**Die Webapp in zwei Stilen**, hier die Jetzt-Seite in Papier hell und Modern dunkel:
+**Die Webapp**, hier im Stil Modern dunkel (es gibt auch Modern hell und Papier hell und dunkel):
 
-| Papier | Modern |
+| Jetzt | Statistik |
 |---|---|
-| ![Jetzt-Seite im Stil Papier, hell](docs/bilder/webapp-jetzt-papier.jpg) | ![Jetzt-Seite im Stil Modern, dunkel](docs/bilder/webapp-jetzt-modern.jpg) |
-
-| Statistik | Neu |
-|---|---|
-| ![Statistik mit Hörzeit pro Monat](docs/bilder/webapp-statistik.jpg) | ![Neue Releases deiner Künstler](docs/bilder/webapp-neu.jpg) |
-| **Layout-Baukasten** | **Rückblick** |
-| ![Baukasten für das Display-Layout](docs/bilder/webapp-layout.jpg) | ![Jahres-Rückblick](docs/bilder/webapp-rueckblick.jpg) |
+| ![Jetzt-Seite mit Live-Bild des Displays und Steuerung](docs/bilder/webapp-jetzt.jpg) | ![Statistik mit Hörzeit pro Monat](docs/bilder/webapp-statistik.jpg) |
+| **Neu** | **Layout-Baukasten** |
+| ![Neue Releases deiner Künstler](docs/bilder/webapp-neu.jpg) | ![Baukasten für das Display-Layout](docs/bilder/webapp-layout.jpg) |
+| **Rückblick** | **Musik** |
+| ![Jahres-Rückblick](docs/bilder/webapp-rueckblick.jpg) | ![Suche und automatische Playlists](docs/bilder/webapp-musik.jpg) |
 
 **Die Bühne**, Vollbild-Visualisierung zum laufenden Song:
 
