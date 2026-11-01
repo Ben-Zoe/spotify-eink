@@ -9,7 +9,8 @@
 ## Was Inklang kann
 
 - **Display:** Song oder Podcast mit Cover, Fortschritt und den nächsten Titeln. Ohne Musik Uhr, Wochen-Rückblick, Nachtmodus oder ein eigenes Bild.
-- **Webapp:** Steuerung wie in der Spotify-App mit Lautsprecher-Wechsel, Suche, eigenen und automatischen Playlists. Zwei Stile (Papier oder Modern), jeweils hell oder dunkel, wählbar pro Benutzer.
+- **Webapp:** Steuerung wie in der Spotify-App mit Lautsprecher-Wechsel, Suche, eigenen und automatischen Playlists.
+- **Zwei Stile:** Papier (schlicht wie das E-Ink-Display) oder Modern (Glas und Farbverläufe), jeweils hell, dunkel oder automatisch. Jeder Benutzer wählt selbst.
 - **Layouts:** sechs Vorlagen fürs Display (Klassisch, Großes Cover, Nur Text, Minimal, Cover-Vollbild, Uhr + Song) und ein Baukasten für eigene Layouts mit Live-Vorschau.
 - **Bühne:** Vollbild-Visualisierung des laufenden Songs in sechs Darstellungen (Ring, Röhren, Balken, Säulen, Welle, Linie) mit frei wählbarer Farbe. Live zur Musik, wenn der Pi selbst spielt.
 - **Verlauf, Statistik, Rückblick:** jede Wiedergabe gespeichert. Hörzeit, Genres, Top-Songs, Geräte, Serien und ein Rückblick als teilbares Bild.
@@ -25,18 +26,28 @@
 
 ## So sieht es aus
 
+**Das Display**
+
 ![Display: Musik, Podcast, Cover](docs/bilder/display-musik.png)
 ![Display: Sleep, Wochen-Rückblick, Nachtmodus](docs/bilder/display-leerlauf.png)
 
-| Bühne: Ring | Bühne: Welle | Bühne: Röhren |
+**Die Webapp in zwei Stilen**, hier die Jetzt-Seite in Papier hell und Modern dunkel:
+
+| Papier | Modern |
+|---|---|
+| ![Jetzt-Seite im Stil Papier, hell](docs/bilder/webapp-jetzt-papier.jpg) | ![Jetzt-Seite im Stil Modern, dunkel](docs/bilder/webapp-jetzt-modern.jpg) |
+
+| Statistik | Neu |
+|---|---|
+| ![Statistik mit Hörzeit pro Monat](docs/bilder/webapp-statistik.jpg) | ![Neue Releases deiner Künstler](docs/bilder/webapp-neu.jpg) |
+| **Layout-Baukasten** | **Rückblick** |
+| ![Baukasten für das Display-Layout](docs/bilder/webapp-layout.jpg) | ![Jahres-Rückblick](docs/bilder/webapp-rueckblick.jpg) |
+
+**Die Bühne**, Vollbild-Visualisierung zum laufenden Song:
+
+| Ring | Welle | Röhren |
 |---|---|---|
 | ![Bühne Ring](docs/bilder/buehne-ring.jpg) | ![Bühne Welle](docs/bilder/buehne-welle.jpg) | ![Bühne Röhren](docs/bilder/buehne-roehren.jpg) |
-
-<p>
-<img src="docs/bilder/webapp-jetzt.jpg" width="210" alt="Jetzt-Seite am Handy">
-<img src="docs/bilder/webapp-statistik.jpg" width="300" alt="Statistik">
-<img src="docs/bilder/webapp-neu.jpg" width="300" alt="Neu-Seite">
-</p>
 
 ## Loslegen
 
