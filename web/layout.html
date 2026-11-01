@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Inklang · Layout</title>
+<link rel="icon" href="/static/icons/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="application-name" content="Inklang">
+<meta name="apple-mobile-web-app-title" content="Inklang">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.wrapL { max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter) 40px; }
+@media (min-width: 860px) { .tabs { max-width: 1240px; } }
+.lede { color: var(--ink-soft); margin: 4px 0 18px; }
+.grid3 { display: grid; grid-template-columns: 230px minmax(0, 1fr) 280px; gap: 28px; align-items: start; }
+.grid3 h2 { font-size: 18px; margin: 0 0 10px; }
+section.lib, section.panel, .grid3 > main { border: 0; padding: 0; margin: 0; }
+/* Bibliothek */
+.libl { display: grid; gap: 6px; }
+.grp { font-size: 12px; font-weight: 800; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .07em; margin: 12px 0 2px; }
+.card { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; border: 2px solid transparent;
+  padding: 5px; background: none; text-align: left; cursor: pointer; color: var(--ink); font: inherit; width: 100%; }
+.card:hover { border-color: var(--rule); }
+.card img { width: 96px; height: 72px; image-rendering: pixelated; border: 1px solid var(--ink); background: #fff; display: block; }
+.card b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.card small { font-size: 13px; color: var(--ink-soft); }
+.card[aria-current="true"] { border-color: var(--ink); }
+.card .act { display: inline-block; background: var(--c-music); color: #fff; font-size: 11px; font-weight: 800; padding: 1px 7px; margin-top: 3px; }
+.newbtn { border: 2px dashed var(--ink-soft); padding: 11px; text-align: center; font-weight: 700; color: var(--ink-soft); background: none; width: 100%;
+  font: inherit; font-weight: 700; cursor: pointer; margin-top: 6px; }
+.libacts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; }
+/* Editor */
+.bar2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.bar2 input[type=text] { font: inherit; font-weight: 800; font-size: 20px; border: 0; border-bottom: 2px solid var(--ink); background: transparent;
+  color: var(--ink); padding: 2px 0; width: min(280px, 100%); min-width: 0; border-radius: 0; }
+.bar2 input[type=text]:disabled { border-bottom-color: transparent; }
+.bar2 select { font: inherit; padding: 7px; border: 2px solid var(--ink); background: transparent; color: var(--ink); border-radius: 0; }
+.bar2 .sp { flex: 1; }
+.status { font-size: 14px; color: var(--ink-soft); margin: -4px 0 10px; min-height: 1.3em; }
+.status b { color: var(--ink); }
+.bezel { background: var(--bezel); padding: 12px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.screen { position: relative; aspect-ratio: 4 / 3; background: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.screen img.pv { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; transition: opacity .15s; }
+.screen.busy img.pv { opacity: .75; }
+.gridov { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background-image: linear-gradient(rgba(46,90,172,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(46,90,172,.14) 1px, transparent 1px); }
+.screen.dragging .gridov { opacity: 1; }
+.blk { position: absolute; border: 1.5px dashed rgba(46,90,172,.5); cursor: move; box-sizing: border-box; }
+.blk:hover { border-color: rgba(46,90,172,.9); }
+.blk .lab { position: absolute; left: -1.5px; top: -18px; font-size: 11px; font-weight: 800; background: rgba(46,90,172,.85); color: #fff;
+  padding: 1px 5px; white-space: nowrap; pointer-events: none; line-height: 16px; }
+.blk.top .lab { top: auto; bottom: -18px; }
+.blk .lab { opacity: 0; transition: opacity .12s; }          /* Namen nur beim Drüberfahren und am gewählten Baustein */
+.blk:hover .lab, .blk.sel .lab, .screen.dragging .blk .lab { opacity: 1; }
+.blk.sel { border: 2px solid var(--c-music); background: rgba(46,90,172,.07); z-index: 2; }
+.blk.sel .lab { background: var(--c-music); }
+.blk .hd { position: absolute; width: 14px; height: 14px; background: #fff; border: 2px solid var(--c-music); box-sizing: border-box; display: none; }
+.blk.sel .hd { display: block; }
+.hd.nw { left: -8px; top: -8px; cursor: nwse-resize; } .hd.ne { right: -8px; top: -8px; cursor: nesw-resize; }
+.hd.sw { left: -8px; bottom: -8px; cursor: nesw-resize; } .hd.se { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.ro .blk { cursor: pointer; border-color: rgba(46,90,172,.3); }
+.ro .blk .hd { display: none !important; }
+.notice2 { border-left: 4px solid var(--c-music); background: color-mix(in srgb, var(--c-music) 9%, transparent); padding: 10px 12px; margin-bottom: 12px;
+  display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 15px; }
+.hint3 { font-size: 13px; color: var(--ink-soft); margin-top: 10px; line-height: 1.5; }
+.hint3 kbd { font: inherit; font-weight: 700; border: 1px solid var(--rule); padding: 0 4px; }
+/* Eigenschaften */
+.panel { border-left: 1px solid var(--rule) !important; padding-left: 22px !important; }
+.prow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin: 8px 0 14px; }
+.prow label { font-size: 12px; color: var(--ink-soft); font-weight: 700; display: grid; gap: 4px; }
+.prow input[type=number], .prow input[type=text] { font: inherit; padding: 6px; border: 2px solid var(--ink); background: transparent; color: var(--ink);
+  width: 100%; box-sizing: border-box; border-radius: 0; }
+.prow .full { grid-column: 1 / -1; }
+.prow .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink); font-weight: 400; grid-column: 1 / -1; }
+.prow .chk input { width: 18px; height: 18px; accent-color: var(--ink); }
+.seg2 { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--ink); }
+.seg2 button { border: 0; background: none; padding: 6px 9px; font: inherit; font-weight: 700; font-size: 13px; color: var(--ink); cursor: pointer; }
+.seg2 button + button { border-left: 2px solid var(--ink); }
+.seg2 button[aria-pressed="true"] { background: var(--ink); color: var(--btn-ink); }
+.pal { display: flex; flex-wrap: wrap; gap: 6px; }
+.pal button { border: 1.5px solid var(--ink); padding: 5px 9px; font: inherit; font-size: 13px; font-weight: 700; background: var(--paper); color: var(--ink); cursor: pointer; }
+.pal button::before { content: "+ "; color: var(--c-music); }
+.acts3 { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.sep { border-top: 1px solid var(--rule); margin: 18px 0 14px; }
+.muted2 { color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+.btn.danger { border-color: var(--red); color: var(--red); background: transparent; }
+@media (max-width: 1100px) {
+  .grid3 { grid-template-columns: minmax(0, 1fr) 280px; }
+  .lib { grid-column: 1 / -1; }
+  .libl { grid-auto-flow: column; grid-auto-columns: 210px; overflow-x: auto; padding-bottom: 6px; }
+  .grp { display: none; }
+}
+@media (max-width: 760px) {
+  .grid3 { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .panel { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--rule) !important; padding-top: 16px !important; }
+  .bezel { padding: 6px; border-radius: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .screen img.pv, .gridov { transition: none; } }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrapL">
+  <h1 class="page-title">Layout</h1>
+  <p class="lede">So sieht das E-Ink-Display aus, wenn Musik läuft. Wähle eine Vorlage oder bau dein eigenes Layout. Erst „Aufs Display“ ändert, was das Display zeigt.</p>
+  <div class="grid3">
+    <section class="lib" aria-labelledby="hLib">
+      <h2 id="hLib">Layouts</h2>
+      <div class="libl" id="lib"></div>
+      <button class="newbtn" type="button" id="newBtn">+ Neues Layout</button>
+      <div class="libacts"><button class="linkbtn" type="button" id="impBtn">Importieren …</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+    </section>
+
+    <main>
+      <div class="bar2">
+        <input type="text" id="name" aria-label="Name des Layouts" maxlength="40">
+        <select id="sample" aria-label="Vorschau mit"></select>
+        <span class="sp"></span>
+        <button class="btn small secondary" type="button" id="saveBtn">Speichern</button>
+        <button class="btn small" type="button" id="actBtn">Aufs Display</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <div class="notice2" id="roNote" hidden><span>Vorlagen bleiben, wie sie sind. Zum Ändern eine Kopie anlegen.</span><button class="btn small" type="button" id="copyBtn">Kopie bearbeiten</button></div>
+      <div class="bezel"><div class="screen" id="screen"><img class="pv" id="pv" alt="Vorschau des Displays"><div class="gridov" id="gridov"></div></div></div>
+      <p class="hint3">Bausteine ziehen zum Verschieben, an den Ecken die Größe ändern. Alles rastet auf 10 px ein (mit <kbd>Alt</kbd> frei). <kbd>←↑→↓</kbd> verschiebt um 1 px (mit <kbd>Shift</kbd> 10 px), <kbd>Entf</kbd> löscht, <kbd>Strg</kbd>+<kbd>Z</kbd> macht rückgängig, <kbd>Strg</kbd>+<kbd>D</kbd> dupliziert. Die Vorschau zeichnet der Pi – genau so erscheint es auf dem Display.</p>
+    </main>
+
+    <section class="panel" aria-labelledby="hProp">
+      <div id="props"></div>
+      <div class="sep"></div>
+      <h2>Baustein hinzufügen</h2>
+      <div class="pal" id="pal"></div>
+      <div class="sep"></div>
+      <div class="acts3"><button class="btn small secondary" type="button" id="dupLay">Als Kopie speichern</button>
+        <button class="btn small secondary" type="button" id="expBtn">Exportieren</button>
+        <button class="btn small secondary danger" type="button" id="delLay">Layout löschen</button></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="notice" id="notice" role="alert" hidden style="position:fixed;left:16px;right:16px;bottom:100px;z-index:30;max-width:560px;margin:auto;background:var(--paper)"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2000); }
+function notice(m) { const n = $("notice"); n.textContent = m || ""; n.hidden = !m; clearTimeout(notice.t); if (m) notice.t = setTimeout(() => n.hidden = true, 6000); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Fehler ${r.status}`);
+  return d;
+}
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const LABEL = {size: "Schriftgröße", bold: "Fett", lines: "Zeilen höchstens", align: "Ausrichtung", invert: "Weiß auf Schwarz", overflow: "Zu lang?",
+  stil: "Stil", anzeige: "Anzeige", rechts: "Rechts in der Kopfzeile", farbe: "Farbe", nur_rahmen: "Nur Rahmen", rahmen: "Rahmen",
+  n: "Titel", ueberschrift: "Überschrift „Als Nächstes“", text: "Text"};
+const CHOICE = {links: "Links", mitte: "Mitte", rechts: "Rechts", kuerzen: "Kürzen …", kleiner: "Kleiner machen", rahmen: "Rahmen", linie: "Linie",
+  alle: "Alle", start_ende: "Start + Ende", rest: "Nur Rest", geraet_uhr: "Gerät + Uhr", uhr: "Uhr", nichts: "Nichts", schwarz: "Schwarz", weiss: "Weiß"};
+const SNAP = 10;
+
+let D = null, cur = null, sel = null, dirty = false, hist = [], fut = [], scale = 1;
+
+/* ---------- Laden & Bibliothek ---------- */
+async function load(selectId) {
+  D = await api("/api/layouts");
+  if (!$("sample").options.length) {
+    for (const [k, n] of Object.entries(D.samples)) { const o = el("option", null, `Vorschau: ${n}`); o.value = k; $("sample").append(o); }
+    $("sample").value = D.playing ? "live" : "song";
+  }
+  renderLib();
+  if (!cur || selectId) open(D.layouts.find(l => l.id === (selectId || D.active)) || D.layouts[0]);
+  if (!$("pal").children.length) for (const k of D.order) {
+    const w = D.widgets[k], b = el("button", null, w.name); b.type = "button"; b.onclick = () => addBlock(k); $("pal").append(b);
+  }
+}
+function renderLib() {
+  const box = $("lib"); box.replaceChildren();
+  const add = (l) => {
+    const c = el("button", "card"); c.type = "button"; c.setAttribute("aria-current", String(!!cur && cur.id === l.id));
+    const img = el("img"); img.alt = ""; img.loading = "lazy"; img.src = `/api/layouts/thumb/${l.id}.png?v=${l.updated || 0}-${Math.floor(Date.now() / 120000)}`;
+    const t = el("div"); t.append(el("b", null, l.name), el("small", null, l.preset ? "Vorlage" : "Eigenes Layout"));
+    if (l.id === D.active) t.append(el("span", "act", "AKTIV"));
+    c.append(img, t); c.onclick = () => { if (confirmLeave()) open(l); }; box.append(c);
+  };
+  box.append(el("div", "grp", "Vorlagen")); D.layouts.filter(l => l.preset).forEach(add);
+  const own = D.layouts.filter(l => !l.preset);
+  box.append(el("div", "grp", "Eigene"));
+  own.forEach(add);
+  if (!own.length) box.append(el("p", "muted2", "Noch keine. „+ Neues Layout“ oder eine Vorlage kopieren."));
+}
+function confirmLeave() { return !dirty || confirm("Die Änderungen an diesem Layout sind noch nicht gespeichert. Verwerfen?"); }
+function open(l) {
+  cur = clone(l); sel = null; hist = []; fut = []; setDirty(false);
+  renderAll(); preview(true);
+  document.querySelectorAll("#lib .card").forEach(c => c.setAttribute("aria-current", "false"));
+  renderLib();
+}
+function setDirty(v) { dirty = v; renderBar(); }
+function renderBar() {
+  if (!cur) return;
+  const ro = cur.preset;
+  $("name").value = cur.name; $("name").disabled = ro;
+  $("saveBtn").hidden = ro; $("saveBtn").disabled = !dirty;
+  $("roNote").hidden = !ro; $("screen").classList.toggle("ro", ro);
+  $("delLay").hidden = ro || !cur.id; $("dupLay").textContent = ro ? "Kopie bearbeiten" : "Als Kopie speichern";
+  const act = D.layouts.find(l => l.id === D.active);
+  $("status").replaceChildren(document.createTextNode("Auf dem Display: "), el("b", null, act ? act.name : "Klassisch"),
+    document.createTextNode(cur.id === D.active ? (dirty ? " – Änderungen erscheinen nach dem Speichern" : " – das hier") : ""),
+    document.createTextNode(dirty ? " · nicht gespeichert" : ""));
+  $("actBtn").textContent = cur.id === D.active && !dirty ? "Ist auf dem Display" : "Aufs Display";
+  $("actBtn").disabled = cur.id === D.active && !dirty;
+}
+
+/* ---------- Vorschau (zeichnet der Pi) ---------- */
+let pvSeq = 0, pvTimer = null, lastUrl = null;
+function preview(now) {
+  clearTimeout(pvTimer);
+  pvTimer = setTimeout(async () => {
+    const my = ++pvSeq; $("screen").classList.add("busy");
+    const body = cur.preset && !dirty ? {id: cur.id, sample: $("sample").value} : {blocks: cur.blocks, sample: $("sample").value};
+    try {
+      const r = await fetch("/api/layouts/preview", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      if (!r.ok) throw new Error(`Fehler ${r.status}`);
+      const blob = await r.blob(); if (my !== pvSeq) return;
+      if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(blob); $("pv").src = lastUrl;
+    } catch (e) { notice("Vorschau nicht möglich: " + e.message); }
+    if (my === pvSeq) $("screen").classList.remove("busy");
+  }, now ? 0 : 280);
+}
+$("sample").onchange = () => preview(true);
+
+/* ---------- Bausteine auf der Fläche ---------- */
+const NAME = (t) => (D.widgets[t] || {}).name || t;
+function renderStage() {
+  const sc = $("screen"); sc.querySelectorAll(".blk").forEach(n => n.remove());
+  scale = sc.clientWidth / 400;
+  $("gridov").style.backgroundSize = `${SNAP * 2 * scale}px ${SNAP * 2 * scale}px`;
+  cur.blocks.forEach((b, i) => {
+    const d = el("div", "blk" + (i === sel ? " sel" : "") + (b.y < 20 ? " top" : "")); d.dataset.i = i;
+    place(d, b); d.append(el("span", "lab", NAME(b.t)));
+    for (const h of ["nw", "ne", "sw", "se"]) { const s = el("span", "hd " + h); s.dataset.h = h; d.append(s); }
+    d.addEventListener("pointerdown", (e) => startDrag(e, i));
+    sc.append(d);
+  });
+}
+function place(d, b) { Object.assign(d.style, {left: b.x * scale + "px", top: b.y * scale + "px", width: b.w * scale + "px", height: b.h * scale + "px"}); }
+new ResizeObserver(() => cur && renderStage()).observe($("screen"));
+
+let drag = null;
+function startDrag(e, i) {
+  if (e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  select(i);
+  if (cur.preset) return;
+  const b = cur.blocks[i];
+  drag = {i, mode: e.target.dataset.h || "move", sx: e.clientX, sy: e.clientY, o: {...b}, moved: false};
+  $("screen").classList.add("dragging");
+  e.currentTarget.setPointerCapture(e.pointerId);
+  e.currentTarget.onpointermove = onDrag; e.currentTarget.onpointerup = e.currentTarget.onpointercancel = endDrag;
+}
+const snap = (v, free) => free ? Math.round(v) : Math.round(v / SNAP) * SNAP;
+function onDrag(e) {
+  if (!drag) return;
+  const dx = (e.clientX - drag.sx) / scale, dy = (e.clientY - drag.sy) / scale, o = drag.o, b = cur.blocks[drag.i], free = e.altKey;
+  if (Math.abs(dx) + Math.abs(dy) > 1) drag.moved = true;
+  if (drag.mode === "move") {
+    b.x = Math.max(-o.w + 10, Math.min(390, snap(o.x + dx, free))); b.y = Math.max(-o.h + 10, Math.min(290, snap(o.y + dy, free)));
+  } else {
+    let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+    if (drag.mode.includes("w")) x1 = Math.min(x2 - 4, snap(o.x + dx, free)); else x2 = Math.max(x1 + 4, snap(x2 + dx, free));
+    if (drag.mode.includes("n")) y1 = Math.min(y2 - 1, snap(o.y + dy, free)); else y2 = Math.max(y1 + 1, snap(y2 + dy, free));
+    x1 = Math.max(0, x1); y1 = Math.max(0, y1); x2 = Math.min(400, x2); y2 = Math.min(300, y2);
+    Object.assign(b, {x: x1, y: y1, w: Math.max(4, x2 - x1), h: Math.max(1, y2 - y1)});
+  }
+  place(e.currentTarget, b); renderProps(true);
+}
+function endDrag(e) {
+  $("screen").classList.remove("dragging");
+  e.currentTarget.onpointermove = e.currentTarget.onpointerup = e.currentTarget.onpointercancel = null;
+  if (drag && drag.moved) { const b = cur.blocks[drag.i]; const prev = clone(cur.blocks); prev[drag.i] = drag.o; commit(prev); }
+  drag = null;
+}
+$("screen").addEventListener("pointerdown", (e) => { if (e.target === $("screen") || e.target === $("pv")) select(null); });
+
+/* ---------- Auswahl, Ändern, Rückgängig ---------- */
+function select(i) {
+  if (sel === i) return;
+  sel = i;
+  document.querySelectorAll("#screen .blk").forEach(n => n.classList.toggle("sel", +n.dataset.i === i));
+  renderProps();
+}
+function commit(prevBlocks) {   // nach einer Änderung: Verlauf merken, Vorschau neu
+  hist.push(prevBlocks); if (hist.length > 80) hist.shift(); fut = [];
+  setDirty(true); renderStage(); renderProps(); preview();
+}
+function change(fn) { if (cur.preset) return; const prev = clone(cur.blocks); fn(); commit(prev); }
+function undo() { if (!hist.length) return; fut.push(clone(cur.blocks)); cur.blocks = hist.pop(); if (sel != null && sel >= cur.blocks.length) sel = null; setDirty(true); renderStage(); renderProps(); preview(); }
+function redo() { if (!fut.length) return; hist.push(clone(cur.blocks)); cur.blocks = fut.pop(); setDirty(true); renderStage(); renderProps(); preview(); }
+function addBlock(t) {
+  if (cur.preset) { notice("Vorlagen lassen sich nicht ändern – erst „Kopie bearbeiten“."); return; }
+  const w = D.widgets[t], b = {t, ...clone(w.opts), w: w.w, h: w.h};
+  b.x = Math.max(0, Math.round((400 - w.w) / 2 / SNAP) * SNAP); b.y = Math.max(0, Math.round((300 - w.h) / 2 / SNAP) * SNAP);
+  change(() => { cur.blocks.push(b); sel = cur.blocks.length - 1; });
+}
+
+function renderProps(onlyGeo) {
+  const box = $("props");
+  if (onlyGeo && sel != null) {      // beim Ziehen nur die Zahlen aktualisieren
+    const b = cur.blocks[sel]; for (const k of ["x", "y", "w", "h"]) { const i = box.querySelector(`[data-k="${k}"]`); if (i) i.value = b[k]; }
+    return;
+  }
+  box.replaceChildren();
+  if (sel == null || !cur.blocks[sel]) {
+    box.append(el("h2", null, cur.preset ? "Vorlage" : "Layout"));
+    box.append(el("p", "muted2", cur.preset
+      ? "Tippe auf einen Baustein, um zu sehen, wie er eingestellt ist. Mit „Kopie bearbeiten“ kannst du alles ändern."
+      : `Tippe auf einen Baustein, um ihn einzustellen, oder füge unten einen neuen hinzu. ${cur.blocks.length} Bausteine.`));
+    return;
+  }
+  const b = cur.blocks[sel], w = D.widgets[b.t], ro = cur.preset;
+  box.append(el("h2", null, `Baustein: ${w.name}`));
+  const g = el("div", "prow");
+  const numIn = (k, label, lo, hi) => {
+    const l = el("label", null, label), i = el("input"); Object.assign(i, {type: "number", min: lo, max: hi, value: b[k], disabled: ro}); i.dataset.k = k;
+    i.onchange = () => change(() => { b[k] = Math.max(lo, Math.min(hi, Math.round(+i.value || 0))); });
+    l.append(i); g.append(l);
+  };
+  numIn("x", "X", -400, 399); numIn("y", "Y", -300, 299); numIn("w", "Breite", 1, 400); numIn("h", "Höhe", 1, 300);
+  for (const [k, def] of Object.entries(w.opts)) {
+    const v = b[k] ?? def;
+    if (typeof def === "boolean") {
+      const l = el("label", "chk"), i = el("input"); Object.assign(i, {type: "checkbox", checked: !!v, disabled: ro});
+      i.onchange = () => change(() => { b[k] = i.checked; }); l.append(i, document.createTextNode(LABEL[k] || k)); g.append(l);
+    } else if (D.choices[k]) {
+      const l = el("label", "full", LABEL[k] || k), s = el("span", "seg2");
+      for (const c of D.choices[k]) { const bt = el("button", null, CHOICE[c] || c); bt.type = "button"; bt.disabled = ro; bt.setAttribute("aria-pressed", String(v === c));
+        bt.onclick = () => change(() => { b[k] = c; }); s.append(bt); }
+      l.append(s); g.append(l);
+    } else if (D.ranges[k]) {
+      numIn(k, LABEL[k] || k, ...D.ranges[k]);
+    } else if (k === "text") {
+      const l = el("label", "full", LABEL[k]), i = el("input"); Object.assign(i, {type: "text", value: v, maxLength: 120, disabled: ro});
+      i.onchange = () => change(() => { b[k] = i.value; }); l.append(i); g.append(l);
+    }
+  }
+  box.append(g);
+  if (!ro) {
+    const a = el("div", "acts3");
+    const btn = (t, fn, cls) => { const x = el("button", "btn small secondary" + (cls ? " " + cls : ""), t); x.type = "button"; x.onclick = fn; a.append(x); };
+    btn("Nach vorne", () => change(() => { if (sel < cur.blocks.length - 1) { const [x] = cur.blocks.splice(sel, 1); cur.blocks.push(x); sel = cur.blocks.length - 1; } }));
+    btn("Nach hinten", () => change(() => { if (sel > 0) { const [x] = cur.blocks.splice(sel, 1); cur.blocks.unshift(x); sel = 0; } }));
+    btn("Duplizieren", duplicate);
+    btn("Entfernen", remove, "danger");
+    box.append(a);
+  }
+}
+function duplicate() { if (sel == null || cur.preset) return; change(() => { const c = clone(cur.blocks[sel]); c.x = Math.min(380, c.x + 10); c.y = Math.min(280, c.y + 10); cur.blocks.push(c); sel = cur.blocks.length - 1; }); }
+function remove() { if (sel == null || cur.preset) return; change(() => { cur.blocks.splice(sel, 1); sel = null; }); }
+
+addEventListener("keydown", (e) => {
+  if (!cur || e.target.closest("input, select, textarea")) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if (sel == null) return;
+  if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(); return; }
+  if (e.key === "Escape") { select(null); return; }
+  const st = e.shiftKey ? 10 : 1, mv = {ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st]}[e.key];
+  if (mv && !cur.preset) { e.preventDefault(); change(() => { const b = cur.blocks[sel]; b.x = Math.max(-b.w + 10, Math.min(390, b.x + mv[0])); b.y = Math.max(-b.h + 10, Math.min(290, b.y + mv[1])); }); }
+});
+
+/* ---------- Speichern, Aufs Display, Kopie, Löschen ---------- */
+$("name").oninput = () => { cur.name = $("name").value; setDirty(true); };
+async function save() {
+  if (!cur || cur.preset) return null;
+  try {
+    const r = await api("/api/layouts/save", {id: cur.id, name: cur.name, blocks: cur.blocks});
+    cur.id = r.layout.id; cur.updated = r.layout.updated; cur.blocks = r.layout.blocks; cur.name = r.layout.name;
+    setDirty(false); toast("Gespeichert"); await load(); renderBar(); return cur.id;
+  } catch (e) { notice(e.message); return null; }
+}
+$("saveBtn").onclick = save;
+$("actBtn").onclick = async () => {
+  let id = cur.id;
+  if (!cur.preset && (dirty || !id)) { id = await save(); if (!id) return; }
+  try { await api("/api/layouts/activate", {id}); D.active = id; toast("Das Display zeichnet gleich neu"); renderLib(); renderBar(); }
+  catch (e) { notice(e.message); }
+};
+function newDraft(name, blocks) {
+  if (!confirmLeave()) return;
+  cur = {id: null, name, blocks: clone(blocks), preset: false}; sel = null; hist = []; fut = [];
+  renderAll(); setDirty(true); preview(true); renderLib();
+  $("name").focus(); $("name").select();
+}
+$("copyBtn").onclick = $("dupLay").onclick = () => newDraft(`${cur.name} (Kopie)`.slice(0, 40), cur.blocks);
+$("newBtn").onclick = () => newDraft("Neues Layout", D.layouts.find(l => l.id === "klassisch").blocks);
+$("delLay").onclick = async () => {
+  if (!cur.id || !confirm(`„${cur.name}“ wirklich löschen?`)) return;
+  try { await api("/api/layouts/delete", {id: cur.id}); dirty = false; toast("Gelöscht"); cur = null; await load(); } catch (e) { notice(e.message); }
+};
+$("expBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({inklang_layout: 1, name: cur.name, blocks: cur.blocks}, null, 1)], {type: "application/json"});
+  const a = el("a"); a.href = URL.createObjectURL(blob); a.download = `inklang-layout-${cur.name.replace(/[^\wäöüÄÖÜß-]+/g, "-").toLowerCase()}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("impBtn").onclick = () => $("impFile").click();
+$("impFile").onchange = async () => {
+  const f = $("impFile").files[0]; $("impFile").value = ""; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.blocks)) throw new Error("Keine Layout-Datei.");
+        newDraft(String(j.name || "Importiertes Layout").slice(0, 40), j.blocks); toast("Importiert – zum Behalten speichern"); }
+  catch (e) { notice("Import nicht möglich: " + e.message); }
+};
+addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+function renderAll() { renderBar(); renderStage(); renderProps(); }
+load().catch(e => notice(e.message));
+</script>
+</body>
+</html>

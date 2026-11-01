@@ -107,7 +107,7 @@ class Backup:
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
                 if dbcopy.exists():
                     z.write(dbcopy, "history.db")
-                for f in ("config.toml", "settings.json", ".spotify_cache", "users.json"):
+                for f in ("config.toml", "settings.json", ".spotify_cache", "users.json", "layouts.json"):
                     if (self.app_dir / f).exists():
                         z.write(self.app_dir / f, f)
                 acme = self.app_dir / "acme"             # HTTPS-Zertifikat und Let's-Encrypt-Konto

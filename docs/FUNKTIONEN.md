@@ -91,6 +91,15 @@ Läuft automatisch mit, Seiten **Verlauf** und **Statistik** in der Webapp.
 Alle Zeiten, Tage und Schalter lassen sich in der Webapp unter **System → Einstellungen** ändern.
 Der QR-Code enthält `http://<IP-Adresse>:8080`, mit HTTPS die https-Adresse. Hat der Pi im Router eine feste IP, bleibt er gültig; sonst `public_url` in `config.toml` setzen.
 
+## Layout: Vorlagen und Baukasten fürs Display
+
+Tab **Layout** (nur Admins). Links die Vorlagen **Klassisch** (wie bisher), **Großes Cover**, **Nur Text**, **Minimal**, **Cover-Vollbild** und **Uhr + Song** sowie deine eigenen Layouts. Erst **Aufs Display** ändert, was das Display zeigt. Die Jetzt-Seite zeigt immer das aktive Layout.
+
+- **Baukasten:** Vorlage mit „Kopie bearbeiten“ übernehmen oder „+ Neues Layout“. Bausteine ziehen, an den Ecken die Größe ändern, rastet auf 10 px ein (Alt: frei). Pfeiltasten, Entf, Strg+Z/Strg+Shift+Z, Strg+D, Strg+S.
+- **Bausteine:** Kopfzeile, Cover (füllt jedes Seitenverhältnis), Titel, Interpret, Album, Fortschritt (Rahmen oder Linie), Zeiten, Als Nächstes, Uhr, Datum, „× gehört“, Hörzeit heute, Pausiert-Hinweis, QR-Code, freier Text, Linie, Fläche. Texte: Schriftgröße, fett, Zeilen, Ausrichtung, weiß auf schwarz, bei Überlänge kürzen oder kleiner machen.
+- **Vorschau:** zeichnet der Pi selbst (gleiche Schrift und Rasterung wie auf dem Display), wahlweise mit dem laufenden Song oder Beispielen (langer Titel, Podcast, ohne Cover, pausiert).
+- Eigene Layouts liegen in `layouts.json` (im Backup), lassen sich exportieren und importieren.
+
 ## Musik: Suche & automatische Playlists
 
 - **Suche**: Songs, Künstler, Alben, Playlists und Podcasts. ▶ spielt sofort auf dem aktiven Gerät, ≡+ legt Songs/Folgen in die Warteschlange. (Spotify liefert für eigene Apps höchstens 10 Treffer pro Kategorie.)
@@ -226,6 +235,7 @@ Persönliche Daten liegen ebenfalls im Projektordner, aber nie im Repository: `c
 | `soloist_client.py` | Status vom lokalen Spotify-Soloist-Lautsprecher (WebSocket) |
 | `eq.py` | Equalizer für den Pi-Lautsprecher (PipeWire-Filter, live per `pw-cli`) |
 | `viz.py` | Live-Klangdaten für die Bühne (PipeWire-Monitor → 64 Bänder, Pegel, Wellenform per SSE) |
+| `layouts.py` | Display-Layouts: Vorlagen, Bausteine, Zeichnen, Speichern |
 | `picture.py` | Eigenes Bild fürs Display (speichern, auf 400×300 rastern) |
 | `health.py` | Wachhund für systemd und Blackbox (Vorfälle nach unerwarteten Neustarts, WLAN-Aussetzer) |
 | `render.py` | Layout aller Bildschirme |

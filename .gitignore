@@ -3,6 +3,7 @@ config.toml
 settings.json
 .spotify_cache
 users.json
+layouts.json
 .secret_key
 history.db*
 history-demo.db*

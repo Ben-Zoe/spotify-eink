@@ -25,7 +25,7 @@ DEFAULTS = {
     "spotify": {"redirect_uri": "http://127.0.0.1:8888/callback",
                 "cache_path": str(APP_DIR / ".spotify_cache"),
                 "background_per_hour": 20},   # Anfragen/Stunde für Neuheiten, Genres usw. (Tageskontingent!)
-    "display": {"model": "epd4in2_V2", "enabled": True, "picture": False, "picture_fit": "fill",
+    "display": {"model": "epd4in2_V2", "enabled": True, "picture": False, "picture_fit": "fill", "layout": "klassisch",
                 "rotate": 0, "partial_refresh": True,
                 "full_refresh_every": 10},
     "behaviour": {"refresh_seconds": 60, "poll_seconds": 30, "idle_poll_seconds": 120, "sleep_after_minutes": 5,
@@ -59,7 +59,7 @@ EDITABLE = {
                   "sleep_after_minutes": (int, 1, 240), "queue_length": (int, 0, 3),
                   "show_cover": (bool, None, None), "show_qr": (bool, None, None),
                   "cover_style": (("choice", "atkinson", "floyd"), None, None)},
-    "display": {"enabled": (bool, None, None), "picture": (bool, None, None),
+    "display": {"enabled": (bool, None, None), "picture": (bool, None, None), "layout": (str, None, 20),
                 "picture_fit": (("choice", "fill", "fit"), None, None),
                 "rotate": (int, 0, 180), "partial_refresh": (bool, None, None),
                 "full_refresh_every": (int, 1, 60)},
@@ -282,6 +282,7 @@ class Shared:
         self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)
         self.health = None              # Wachhund + Blackbox (health.py)
         self.viz = None                 # Live-Klangdaten für die Bühne (viz.py)
+        self.layouts = None             # Display-Layouts (layouts.py)
         self.busy = None                # Webapp-Sperrbildschirm: {"kind": "restart"|"reboot"|"poweroff", ...}
         self.sp = None
 

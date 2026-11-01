@@ -10,6 +10,7 @@
 
 - **Display:** Song oder Podcast mit Cover, Fortschritt und den nächsten Titeln. Ohne Musik Uhr, Wochen-Rückblick, Nachtmodus oder ein eigenes Bild.
 - **Webapp:** Steuerung wie in der Spotify-App mit Lautsprecher-Wechsel, Suche, eigenen und automatischen Playlists.
+- **Layouts:** sechs Vorlagen fürs Display (Klassisch, Großes Cover, Nur Text, Minimal, Cover-Vollbild, Uhr + Song) und ein Baukasten für eigene Layouts mit Live-Vorschau.
 - **Bühne:** Vollbild-Visualisierung des laufenden Songs in sechs Darstellungen (Ring, Röhren, Balken, Säulen, Welle, Linie) mit frei wählbarer Farbe. Live zur Musik, wenn der Pi selbst spielt.
 - **Verlauf, Statistik, Rückblick:** jede Wiedergabe gespeichert. Hörzeit, Genres, Top-Songs, Geräte, Serien und ein Rückblick als teilbares Bild.
 - **Neu:** neue Alben deiner Künstler, neue Podcast-Folgen. Discover Weekly und Release Radar werden jede Woche gesichert.

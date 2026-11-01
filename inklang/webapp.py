@@ -33,8 +33,8 @@ PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all"}
-ADMIN = {"/system", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq", "/api/picture")
+ADMIN = {"/system", "/layout", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq", "/api/picture", "/api/layouts")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 RESTART_AFTER_MS = 10_000      # „Zurück“ springt danach an den Songanfang statt zum vorherigen Titel
@@ -139,6 +139,109 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         return None
 
     running_version = core.version()      # Stand dieses Prozesses (git HEAD ändert sich schon während des Updates)
+
+    # ------------------------------------------------ Layout (Baukasten fürs Display)
+    from . import layouts as L
+    thumbs: dict = {}
+
+    def _store():
+        if shared.layouts is None:
+            shared.layouts = L.Store()
+        return shared.layouts
+
+    def _sample(key: str):
+        """Daten für die Vorschau: laufender Song oder Beispiel. Liefert (NowPlaying, Zusatzwerte)."""
+        import copy as _copy
+        pb = shared.playback if key == "live" else None
+        if pb is not None:
+            pb = _copy.copy(pb)
+            if pb.is_playing:
+                pb.progress_ms = min(pb.duration_ms or 0, pb.progress_ms + int((time.time() - shared.playback_time) * 1000))
+            pb.queue = list(shared.queue)
+            return pb, L.extras(shared, pb)
+        np = _copy.deepcopy(L.SAMPLES.get(key) or L.SAMPLES["song"])
+        ex = L.extras(shared, None)
+        ex.update(plays=68, today_ms=ex.get("today_ms") or 8_040_000)
+        if key != "ohne_cover" and np.kind == "track":
+            ex["demo_cover"] = _demo_cover()
+        return np, ex
+
+    _demo = {}
+
+    def _demo_cover():
+        if "img" not in _demo:
+            _demo["img"] = L.demo_cover()
+        return _demo["img"]
+
+    def _png(img) -> Response:
+        import io
+        buf = io.BytesIO()
+        img.convert("L").save(buf, "PNG")
+        return Response(buf.getvalue(), mimetype="image/png", headers={"Cache-Control": "no-store"})
+
+    @app.get("/layout")
+    def page_layout():
+        return send_file(WEB_DIR / "layout.html")
+
+    @app.get("/api/layouts")
+    def layouts_list():
+        return jsonify(layouts=_store().all(), active=shared.cfg["display"].get("layout", L.CLASSIC),
+                       widgets=L.widget_schema(), order=list(L.WIDGETS), choices=L.CHOICES, ranges=L.RANGES, samples=L.SAMPLE_NAMES,
+                       playing=shared.playback is not None)
+
+    @app.post("/api/layouts/save")
+    def layouts_save():
+        b = request.get_json(silent=True) or {}
+        lid = _store().save(b.get("id"), b.get("name", ""), b.get("blocks"))
+        if shared.cfg["display"].get("layout") == lid:
+            shared.poke(redraw=True)
+        return jsonify(ok=True, layout=_store().get(lid))
+
+    @app.post("/api/layouts/delete")
+    def layouts_delete():
+        lid = str((request.get_json(silent=True) or {}).get("id") or "")
+        if not _store().delete(lid):
+            return jsonify(error="Dieses Layout gibt es nicht (Vorlagen lassen sich nicht löschen)."), 404
+        if shared.cfg["display"].get("layout") == lid:
+            core.apply_settings(shared.cfg, {"display": {"layout": L.CLASSIC}})
+            shared.poke(redraw=True)
+        return jsonify(ok=True)
+
+    @app.post("/api/layouts/activate")
+    def layouts_activate():
+        lid = str((request.get_json(silent=True) or {}).get("id") or "")
+        if not _store().get(lid):
+            return jsonify(error="Dieses Layout gibt es nicht."), 404
+        core.apply_settings(shared.cfg, {"display": {"layout": lid}})
+        shared.poke(redraw=True)
+        log.info("Display-Layout: %s (von %s)", _store().get(lid)["name"], g.user["name"])
+        return jsonify(ok=True, active=lid)
+
+    @app.post("/api/layouts/preview")
+    def layouts_preview():
+        b = request.get_json(silent=True) or {}
+        np, ex = _sample(str(b.get("sample") or "live"))
+        lid = b.get("id")
+        if lid == L.CLASSIC and b.get("blocks") is None:
+            return _png(L.render(L.CLASSIC, _store(), np, ex, shared.cfg["behaviour"]["show_cover"])
+                        if not ex.get("demo_cover") else L.draw_layout(L.PRESETS[L.CLASSIC][1], np, ex))
+        blocks = L.clean_blocks(b["blocks"]) if b.get("blocks") is not None else ((_store().get(lid) or {}).get("blocks") or [])
+        return _png(L.draw_layout(blocks, np, ex))
+
+    @app.get("/api/layouts/thumb/<lid>.png")
+    def layouts_thumb(lid):
+        lay = _store().get(lid)
+        if not lay:
+            return jsonify(error="Unbekannt"), 404
+        key = (lid, lay.get("updated", 0), shared.playback.item_id if shared.playback else "", int(time.time() // 120))
+        if key not in thumbs:
+            np, ex = _sample("live" if shared.playback else "song")
+            img = (L.render(L.CLASSIC, _store(), np, ex, shared.cfg["behaviour"]["show_cover"])
+                   if lid == L.CLASSIC and not ex.get("demo_cover") else L.draw_layout(lay["blocks"], np, ex))
+            if len(thumbs) > 40:
+                thumbs.clear()
+            thumbs[key] = img
+        return _png(thumbs[key])
 
     # ------------------------------------------------ Bühne (Visualisierung)
     @app.get("/buehne")

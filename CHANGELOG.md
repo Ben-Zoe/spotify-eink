@@ -1,5 +1,16 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Neu
+- **Layouts fürs Display:** neuer Tab „Layout“ (Admins) mit sechs Vorlagen und einem Baukasten für eigene Layouts – Bausteine ziehen und skalieren, Eigenschaften einstellen, Live-Vorschau vom Pi mit echten und Beispieldaten, Rückgängig, Export/Import. „Aufs Display“ macht ein Layout aktiv; Klassisch bleibt Standard und unverändert. Eigene Layouts sind im Backup
+
+### Aufgeräumt
+- **Ordnerstruktur:** Der Python-Code liegt jetzt im Ordner `inklang/`, im Projektordner bleiben nur die Startpunkte (`main.py`, `auth.py`, `users.py`), Skripte und Daten. Befehle wie `.venv/bin/python auth.py` und `./update.sh` bleiben gleich; den Equalizer richtet man per SSH jetzt mit `.venv/bin/python -m inklang.eq install` ein
+
+### Behoben
+- Weiterhören: Podcast-Folgen, die woanders zu Ende gehört wurden (Auto, Pi aus), blieben als „angefangen“ stehen. Inklang fragt jetzt bei Spotify nach dem echten Stand (sparsam, höchstens alle 6 Stunden je Folge) und übernimmt auch, wenn woanders weitergehört wurde. Neu: Knopf „Fertig“ zum Ausblenden von Hand
+
 ## 1.0.0-beta.2 – 25. Oktober 2026
 
 Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter System → Software; einmal `./update.sh` per SSH, falls die Seite das meldet.
@@ -30,11 +41,7 @@ Erste Version nach der Einrichtung auf echter Hardware. Update per Knopf unter S
 - **Display und Pi** auf der Seite Jetzt (nur Admin): Display aus-/einschalten (weiß, Verlauf zählt weiter; bleibt nach Neustart aus), App neu starten, Pi neu starten, Herunterfahren. Die Knöpfe auf der System-Seite sind dafür weg
 - **Automatisch abmelden** nach 30 Minuten ohne Bedienung (einstellbar, 0 = nie). Hintergrund-Abfragen zählen nicht, Tippen und Scrollen schon
 
-### Aufgeräumt
-- **Ordnerstruktur:** Der Python-Code liegt jetzt im Ordner `inklang/`, im Projektordner bleiben nur die Startpunkte (`main.py`, `auth.py`, `users.py`), Skripte und Daten. Befehle wie `.venv/bin/python auth.py` und `./update.sh` bleiben gleich; den Equalizer richtet man per SSH jetzt mit `.venv/bin/python -m inklang.eq install` ein
-
 ### Behoben
-- Weiterhören: Podcast-Folgen, die woanders zu Ende gehört wurden (Auto, Pi aus), blieben als „angefangen“ stehen. Inklang fragt jetzt bei Spotify nach dem echten Stand (sparsam, höchstens alle 6 Stunden je Folge) und übernimmt auch, wenn woanders weitergehört wurde. Neu: Knopf „Fertig“ zum Ausblenden von Hand
 - Jetzt: Zufallswiedergabe zeigt den neuen Stand sofort (mit Hinweis unten wie beim Wiederholen), statt erst nach Sekunden oder kurz zurückzuspringen
 - „Zurück“ beim ersten Song einer Playlist oder eines Albums: statt „Geht gerade nicht“ beginnt der Song jetzt von vorn (wie in der Spotify-App)
 - Seite Neu: Meldung „Wird abgerufen …“ war auf ein Wort pro Zeile zusammengedrückt (Klassenname doppelt belegt)

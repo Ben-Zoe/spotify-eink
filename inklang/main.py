@@ -21,6 +21,7 @@ APP_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_DIR / "lib"))  # waveshare_epd liegt in ./lib
 
 from .model import NowPlaying, QueueItem  # noqa: E402
+from . import layouts  # noqa: E402
 from . import picture  # noqa: E402
 from . import render  # noqa: E402
 from .core import RING, Shared, count_refresh, is_night, is_weekly_time, load_config, present, webapp_url  # noqa: E402
@@ -260,8 +261,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                         shared.queue = sp.queue(b["queue_length"])
                         queue_for, queue_at = pb.item_id, t
                     pb.queue = shared.queue
-                    cover = render.load_cover(pb.cover_url) if b["show_cover"] else None
-                    img = render.render_now_playing(pb, b["show_cover"], cover)
+                    img = layouts.render(cfg["display"].get("layout", layouts.CLASSIC), shared.layouts, pb,
+                                         layouts.extras(shared, pb), b["show_cover"])
                     new_item = pb.item_id != (last_key or (None,))[0]
                     present(shared, disp, img, force_full=new_item or redraw or shared.mode != "playing")
                     log.info("%s: %s – %s (%s/%s)", "▶" if pb.is_playing else "❚❚", pb.title, pb.subtitle,
@@ -394,6 +395,7 @@ def main() -> None:
             from .soloist_client import Soloist
             shared.soloist = Soloist(on_change=shared.wake.set)
             shared.soloist.start()
+        shared.layouts = layouts.Store()
         from .eq import Equalizer
         shared.eq = Equalizer(cfg)
         from .viz import Visualizer
