@@ -26,7 +26,7 @@ html.stage-page[data-theme="modern"][data-scheme="light"] { --glass: rgba(255,25
 }
 html.stage-page body { background: var(--paper); color: var(--ink); overflow-x: hidden; }
 @media (min-width: 860px) { .tabs { max-width: none; padding-left: 24px; padding-right: 24px; } }
-html.stage-page[data-theme="modern"] .tabs { margin-left: 24px; margin-right: 24px; }
+@media (min-width: 860px) { html.stage-page[data-theme="modern"] .tabs { margin-left: 24px; margin-right: 24px; } }
 
 .stagebg { position: fixed; inset: -12%; z-index: -1; filter: blur(48px) saturate(1.15); opacity: .9; transition: background 1.2s;
   background: radial-gradient(40% 50% at 22% 38%, color-mix(in srgb, var(--c1, #3d8bff) 55%, transparent), transparent 70%),
