@@ -45,7 +45,7 @@ Zwei Stile für die ganze Webapp, jeder hell, dunkel oder automatisch wie das Ge
 - **Papier:** schlicht wie das E-Ink-Display, mit Linien und kantigen Formen.
 - **Modern:** wie die Bühne, mit Glas-Karten, runden Knöpfen und Farbverläufen.
 
-Jeder wählt unter **Konto → Darstellung** für sich selbst, die Wahl gilt auf allen eigenen Geräten. Den Standard für die Anmeldeseite und alle ohne eigene Wahl legt ein Admin unter System → Einstellungen → Webapp fest. Die Bühne macht mit: Im Stil Papier ist sie flach und ohne Leuchten, im Stil Modern hell oder dunkel. Das E-Ink-Display ändert sich nicht.
+Jeder wählt unter **Konto → Darstellung** für sich selbst, die Wahl gilt auf allen eigenen Geräten. Den Standard für die Anmeldeseite und alle ohne eigene Wahl legt ein Admin unter System → Einstellungen → Webapp fest. Die Bühne macht mit: Im Stil Papier ist sie flach und ohne Leuchten, im Stil Modern hell oder dunkel. Auch Anmeldeseite, Update-Hinweis und Fehlerseite folgen dem Stil; nach dem Abmelden merkt sich der Browser dafür den zuletzt benutzten. Das E-Ink-Display ändert sich nicht.
 
 ### Benutzer & Rollen
 

@@ -198,10 +198,33 @@ html[data-theme="modern"] .tipbox { border-color: color-mix(in srgb, var(--c-pod
 html[data-theme="modern"] div.ok { border-color: var(--surface-b); background: var(--field); }
 html[data-theme="modern"] :is(.toast, .inkdone) { border-radius: 999px; box-shadow: var(--shadow-l); padding: 10px 20px; }
 html[data-theme="modern"] .tip { border-radius: 10px; box-shadow: var(--shadow-l); }
-html[data-theme="modern"] .inkbusy { background: color-mix(in srgb, var(--paper) 60%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-html[data-theme="modern"] .inkbusy .box { border: 1px solid var(--surface-b); border-radius: var(--r); box-shadow: var(--shadow-l); }
-html[data-theme="modern"] .inkbusy .spin { border-top-color: var(--acc); }
-html[data-theme="modern"] .inkbusy li::before { color: var(--acc3); }
+/* Sperrbildschirm bei Update/Neustart: Glaskarte mit Leuchten und laufender Linie */
+html[data-theme="modern"] .inkbusy { background: color-mix(in srgb, var(--paper) 55%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+html[data-theme="modern"] .inkbusy::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(35% 40% at 35% 40%, var(--glow1), transparent 70%), radial-gradient(35% 40% at 65% 62%, var(--glow2), transparent 70%); }
+html[data-theme="modern"] .inkbusy .box { position: relative; overflow: hidden; width: min(470px, 100%); padding: 28px 26px 24px;
+  border: 1px solid var(--surface-b); border-radius: 22px; box-shadow: var(--shadow-l);
+  background: color-mix(in srgb, var(--paper) 82%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+html[data-theme="modern"] .inkbusy .box::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--acc), var(--acc2), transparent); background-size: 50% 100%; background-repeat: no-repeat;
+  animation: inkrun 1.6s ease-in-out infinite; }
+html[data-theme="modern"] .inkbusy .box:has(.spin.stop)::before { animation: none; background: linear-gradient(90deg, var(--acc), var(--acc2)); background-size: 100% 100%; opacity: .5; }
+@keyframes inkrun { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+html[data-theme="modern"] .inkbusy .spin { width: 40px; height: 40px; border: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 25%, var(--acc) 60%, var(--acc2));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+html[data-theme="modern"] .inkbusy .spin.stop { background: var(--ink-soft); }
+html[data-theme="modern"] .inkbusy h2 { font-size: 24px; letter-spacing: -0.02em; margin-top: 16px; }
+html[data-theme="modern"] .inkbusy ol { border-top-color: var(--rule); }
+html[data-theme="modern"] .inkbusy li { align-items: center; padding: 4px 0; }
+html[data-theme="modern"] .inkbusy li::before { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px;
+  background: color-mix(in srgb, var(--acc3) 20%, transparent); color: var(--acc3); }
+html[data-theme="modern"] .inkbusy li.cur::before { background: color-mix(in srgb, var(--acc) 22%, transparent); color: var(--acc); }
+html[data-theme="modern"] .inkdone { background: color-mix(in srgb, var(--paper) 80%, transparent); color: var(--ink); border: 1px solid var(--surface-b);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+html[data-theme="modern"] .inkdone span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; margin-right: 4px;
+  background: linear-gradient(135deg, var(--acc3), var(--acc)); color: #fff; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { html[data-theme="modern"] .inkbusy .box::before { animation: none; } }
 html[data-theme="modern"] .log { border-radius: var(--r-s); background: var(--field); }
 html[data-theme="modern"] .badge-n { background: var(--red); }
 html[data-theme="modern"] :is(.badge, .tag) { border-radius: 999px; }

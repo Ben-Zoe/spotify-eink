@@ -29,7 +29,7 @@ WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
 # ---------------------------------------------------------------- Zugriffsregeln
 # Alles, was hier nicht steht, braucht mindestens die Rolle "member".
-PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico", "/healthz", "/api/busy"}
+PUBLIC = {"/login", "/setup", "/manifest.webmanifest", "/api/auth/status", "/api/auth/login", "/api/auth/setup", "/favicon.ico", "/healthz", "/api/busy"}
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
@@ -98,8 +98,21 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     # so blitzt beim Laden nie der falsche Stil auf.
     page_cache: dict[str, tuple[float, str]] = {}
 
+    LOOK_COOKIE = "ink_look"     # merkt sich den Stil im Browser, damit auch Anmelde- und Fehlerseiten passen
+
     def look() -> tuple[str, str]:
-        return _look_of(g.get("user") or current_user())
+        u = g.get("user") or current_user()
+        if not u:      # nicht angemeldet: zuletzt in diesem Browser benutzter Stil, sonst Standard
+            t, _, sc = (request.cookies.get(LOOK_COOKIE) or "").partition(".")
+            if t in THEMES and sc in SCHEMES:
+                return t, sc
+        return _look_of(u)
+
+    def remember_look(r: Response, theme: str, scheme: str) -> Response:
+        v = f"{theme}.{scheme}"
+        if request.cookies.get(LOOK_COOKIE) != v:
+            r.set_cookie(LOOK_COOKIE, v, max_age=365 * 86400, samesite="Lax", secure=request.is_secure)
+        return r
 
     def _look_of(u: dict | None) -> tuple[str, str]:
         w = shared.cfg["web"]
@@ -127,7 +140,28 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             html = html.replace("</head>", f'<link rel="stylesheet" href="/static/modern.css?v={v}">\n</head>', 1)
         except OSError:
             pass
+        html = html.replace('href="/static/manifest.webmanifest"', 'href="/manifest.webmanifest"', 1)
         r = Response(html, mimetype="text/html")
+        r.headers["Cache-Control"] = "no-cache"
+        return remember_look(r, theme, scheme) if (g.get("user") or current_user()) else r
+
+    @app.errorhandler(404)
+    def not_found(e):
+        if request.path.startswith(("/api/", *PUBLIC_PREFIX)) or request.method != "GET":
+            return jsonify(error="Nicht gefunden."), 404
+        r = page("fehler.html")
+        r.status_code = 404
+        return r
+
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        """App-Manifest mit den Farben des Stils (Startbildschirm am Handy)."""
+        import json
+        theme, scheme = look()
+        d = json.loads((WEB_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+        c = THEME_COLOR[theme, "light" if scheme == "light" else "dark"]
+        d["background_color"] = d["theme_color"] = c
+        r = Response(json.dumps(d, ensure_ascii=False), mimetype="application/manifest+json")
         r.headers["Cache-Control"] = "no-cache"
         return r
 
@@ -429,7 +463,8 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         except UserError as e:
             return jsonify(error=str(e)), 400
         u = users.get(g.user["id"])
-        return jsonify(ok=True, theme=u.get("theme"), scheme=u.get("scheme"), effective=dict(zip(("theme", "scheme"), _look_of(u))))
+        eff = _look_of(u)
+        return remember_look(jsonify(ok=True, theme=u.get("theme"), scheme=u.get("scheme"), effective=dict(zip(("theme", "scheme"), eff))), *eff)
 
     @app.post("/api/auth/ping")
     def auth_ping():
