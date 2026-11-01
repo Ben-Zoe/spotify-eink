@@ -29,6 +29,29 @@ label.f { display: block; font-weight: 700; margin: 14px 0 6px; }
 .badge { display: inline-block; font-size: 13px; font-weight: 800; padding: 2px 8px; border: 1.5px solid currentColor; margin-left: 8px; vertical-align: 2px; }
 .rights { margin: 10px 0 0; padding-left: 1.2em; color: var(--ink-soft); font-size: 15px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+/* Darstellung: zwei Stil-Karten mit Mini-Vorschau */
+.looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; max-width: 460px; }
+.look { display: grid; gap: 8px; padding: 8px 8px 10px; background: none; border: 2px solid var(--rule); text-align: left; color: var(--ink); }
+.look[aria-pressed="true"] { border-color: var(--ink); }
+.look b { font-size: 16px; padding: 0 2px; }
+.look small { display: block; font-size: 13px; color: var(--ink-soft); font-weight: 400; }
+.mini { aspect-ratio: 16 / 10; position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: 14% 8% 8%; }
+.mini::before { content: ""; position: absolute; left: 8%; right: 8%; top: 5%; height: 6%; }
+.mini i { display: block; }
+.mini .scr { background: #F4F4F0; }
+.mini .col { display: grid; align-content: start; gap: 10%; }
+.mini .col i { height: 14%; min-height: 4px; }
+.mini.p { background: #EDEEEA; }
+.mini.p::before { border-bottom: 1.5px solid #000; height: 4%; }
+.mini.p .scr { outline: 3px solid #3A3B38; }
+.mini.p .col i { background: #000; } .mini.p .col i + i { background: #C9CAC5; height: 2px; min-height: 2px; }
+.mini.m { background: radial-gradient(60% 60% at 15% 20%, rgba(79,124,255,.35), transparent 70%), radial-gradient(60% 60% at 90% 90%, rgba(163,92,255,.32), transparent 70%), #0D0D12; }
+.mini.m::before { background: rgba(255,255,255,.12); border-radius: 99px; }
+.mini.m .scr { outline: 3px solid #1B1C23; border-radius: 3px; }
+.mini.m .col { background: rgba(255,255,255,.08); border-radius: 6px; padding: 8%; }
+.mini.m .col i { background: #F2F2EE; border-radius: 2px; } .mini.m .col i + i { background: linear-gradient(90deg, #4F7CFF, #A35CFF); height: 6%; min-height: 3px; }
+.scheme { margin-top: 16px; }
+.lookfoot { font-size: 14px; color: var(--ink-soft); margin: 12px 0 0; }
 </style>
 </head>
 <body>
@@ -39,6 +62,29 @@ label.f { display: block; font-weight: 700; margin: 14px 0 6px; }
   <div id="sysnav"></div>
   <p class="who" id="who">…</p>
   <ul class="rights" id="rights"></ul>
+
+  <section aria-labelledby="hLook">
+    <h2 id="hLook">Darstellung</h2>
+    <p class="hint">Gilt nur für dich, auf allen deinen Geräten. Das E-Ink-Display bleibt, wie es ist.</p>
+    <div class="looks" role="group" aria-label="Stil">
+      <button type="button" class="look" data-theme="papier" aria-pressed="false">
+        <span class="mini p" aria-hidden="true"><i class="scr"></i><span class="col"><i></i><i></i><i></i></span></span>
+        <b>Papier<small>schlicht wie das E-Ink-Display</small></b>
+      </button>
+      <button type="button" class="look" data-theme="modern" aria-pressed="false">
+        <span class="mini m" aria-hidden="true"><i class="scr"></i><span class="col"><i></i><i></i></span></span>
+        <b>Modern<small>Glas, Farben, wie die Bühne</small></b>
+      </button>
+    </div>
+    <div class="scheme">
+      <span class="seg" role="group" aria-label="Helligkeit" id="scheme">
+        <button type="button" data-scheme="auto" aria-pressed="false">Automatisch</button>
+        <button type="button" data-scheme="light" aria-pressed="false">Hell</button>
+        <button type="button" data-scheme="dark" aria-pressed="false">Dunkel</button>
+      </span>
+    </div>
+    <p class="lookfoot" id="lookFoot"></p>
+  </section>
 
   <section aria-labelledby="hPw">
     <h2 id="hPw">Passwort ändern</h2>
@@ -89,6 +135,33 @@ $("pwForm").onsubmit = async (e) => {
     m.className = "msg"; m.textContent = "Passwort geändert. Andere Geräte müssen sich neu anmelden."; e.target.reset(); }
   catch (ex) { m.className = "msg err"; m.textContent = ex.message; }
 };
+// ---- Darstellung
+const TN = {papier: "Papier", modern: "Modern"}, SN = {auto: "automatisch", light: "hell", dark: "dunkel"};
+let own = {theme: null, scheme: null}, def = {theme: "papier", scheme: "auto"};
+function paintLook() {
+  const cur = INKLOOK.get();
+  document.querySelectorAll(".look").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === cur.theme));
+  document.querySelectorAll("#scheme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.scheme === cur.scheme));
+  const f = $("lookFoot"); f.replaceChildren();
+  if (own.theme || own.scheme) {
+    f.append(`Standard für alle: ${TN[def.theme]}, ${SN[def.scheme]}. `);
+    const a = document.createElement("button"); a.type = "button"; a.className = "link-btn"; a.textContent = "Standard verwenden";
+    a.onclick = () => saveLook(null, null); f.append(a);
+  } else f.textContent = "Du nutzt gerade den Standard. Ein Admin legt ihn unter System → Einstellungen fest.";
+}
+async function saveLook(theme, scheme) {
+  const before = INKLOOK.get();
+  INKLOOK.set(theme || def.theme, scheme || def.scheme);      // sofort sichtbar
+  try { const d = await post("/api/auth/look", {theme, scheme}); own = {theme: d.theme || null, scheme: d.scheme || null};
+        INKLOOK.set(d.effective.theme, d.effective.scheme); }
+  catch (ex) { INKLOOK.set(before.theme, before.scheme); $("lookFoot").textContent = ex.message; return; }
+  paintLook();
+}
+document.querySelectorAll(".look").forEach(b => b.onclick = () => saveLook(b.dataset.theme, own.scheme));
+document.querySelectorAll("#scheme button").forEach(b => b.onclick = () => saveLook(own.theme, b.dataset.scheme));
+window.ME.then(me => { own = {theme: me.theme || null, scheme: me.scheme || null}; def = me.look_default || def; paintLook(); });
+paintLook();
+
 $("logout").onclick = async () => { await post("/api/auth/logout"); location.replace("/login"); };
 $("logoutAll").onclick = async () => { await post("/api/auth/logout-all"); $("outMsg").textContent = "Alle anderen Geräte sind abgemeldet."; };
 </script>

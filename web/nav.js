@@ -88,6 +88,31 @@
   }
   render(cached);   // sofort aus dem Zwischenspeicher, dann mit der echten Rolle
 
+  /* ---------- Stil (Papier/Modern, hell/dunkel) ----------
+     Der Pi schreibt den Stil schon ins <html>-Tag. Hier nur: live umschalten (Konto-Seite)
+     und Regler im Stil „Modern“ bis zur aktuellen Stelle einfärben. */
+  const root = document.documentElement;
+  window.INKLOOK = {
+    get: () => ({theme: root.dataset.theme || "papier", scheme: root.dataset.scheme || "auto"}),
+    set(theme, scheme) {
+      root.dataset.theme = theme; root.dataset.scheme = scheme;
+      const dark = scheme === "dark" || (scheme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+      const col = {papier: ["#EDEEEA", "#1D1E1B"], modern: ["#F3F4F8", "#0D0D12"]}[theme] || ["#EDEEEA", "#1D1E1B"];
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+      const m = document.createElement("meta"); m.name = "theme-color"; m.content = col[dark ? 1 : 0]; document.head.append(m);
+      dispatchEvent(new CustomEvent("inklook", {detail: {theme, scheme}}));
+    },
+  };
+  const fillRange = (el) => {
+    const min = +el.min || 0, max = el.max === "" ? 100 : +el.max, p = max > min ? ((+el.value - min) / (max - min)) * 100 : 0;
+    const v = p.toFixed(1) + "%";
+    if (el.style.getPropertyValue("--v") !== v) el.style.setProperty("--v", v);
+  };
+  const fillAll = () => document.querySelectorAll('input[type="range"]').forEach(fillRange);
+  addEventListener("input", (e) => { if (e.target.matches && e.target.matches('input[type="range"]')) fillRange(e.target); }, true);
+  setInterval(() => { if (root.dataset.theme === "modern" && document.visibilityState === "visible") fillAll(); }, 500);   // auch wenn die Seite den Wert setzt
+  addEventListener("DOMContentLoaded", fillAll);
+
   /* ---------- Sperrbildschirm bei Update und Neustart ----------
      Während ein Update läuft oder Inklang/der Pi neu startet, funktioniert nichts – darum legt sich
      auf allen offenen Seiten eine Hinweisfläche darüber. Ist der Pi wieder da, lädt die Seite neu. */

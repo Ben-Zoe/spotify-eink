@@ -25,6 +25,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 APP_DIR = Path(__file__).resolve().parents[1]
 USERS_FILE = APP_DIR / "users.json"
+THEMES = ("papier", "modern")          # Stil der Webapp
+SCHEMES = ("auto", "light", "dark")    # Helligkeit; auto = wie das Gerät
 SECRET_FILE = APP_DIR / ".secret_key"
 
 ROLES = {"guest": 1, "member": 2, "admin": 3}
@@ -81,7 +83,7 @@ class Users:
 
     @staticmethod
     def public(u: dict) -> dict:
-        return {k: u[k] for k in ("id", "name", "role", "created", "last_login") if k in u} | \
+        return {k: u[k] for k in ("id", "name", "role", "created", "last_login", "theme", "scheme") if k in u} | \
                {"role_label": ROLE_LABEL[u["role"]]}
 
     # ------------------------------------------------------------ Abfragen
@@ -158,6 +160,21 @@ class Users:
             if u["role"] == "admin" and self.admins() == 1:
                 raise UserError("Der letzte Admin kann nicht gelöscht werden.")
             self._data["users"].remove(u)
+            self._save()
+
+    def set_look(self, uid: str, theme: str | None, scheme: str | None) -> None:
+        """Stil der Webapp für diesen Benutzer. None = Standard aus den Systemeinstellungen."""
+        if theme not in (None, *THEMES) or scheme not in (None, *SCHEMES):
+            raise UserError("Unbekannter Stil.")
+        with self.lock:
+            u = self.get(uid)
+            if not u:
+                raise UserError("Benutzer nicht gefunden.")
+            for k, v in (("theme", theme), ("scheme", scheme)):
+                if v is None:
+                    u.pop(k, None)
+                else:
+                    u[k] = v
             self._save()
 
     def logout_everywhere(self, uid: str) -> None:

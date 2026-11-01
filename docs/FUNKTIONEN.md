@@ -38,6 +38,15 @@ Läuft automatisch mit: **http://inklang.local:8080** (Hostname aus der Installa
 - Beim ersten Öffnen legst du ein **Admin-Konto** an. Weitere Benutzer unter System → Benutzer.
 - Die Webapp ist fürs Heimnetz gedacht: nicht per Portfreigabe ins Internet stellen.
 
+### Stil: Papier oder Modern
+
+Zwei Stile für die ganze Webapp, jeder hell, dunkel oder automatisch wie das Gerät:
+
+- **Papier:** schlicht wie das E-Ink-Display, mit Linien und kantigen Formen.
+- **Modern:** wie die Bühne, mit Glas-Karten, runden Knöpfen und Farbverläufen.
+
+Jeder wählt unter **Konto → Darstellung** für sich selbst, die Wahl gilt auf allen eigenen Geräten. Den Standard für die Anmeldeseite und alle ohne eigene Wahl legt ein Admin unter System → Einstellungen → Webapp fest. Die Bühne macht mit: Im Stil Papier ist sie flach und ohne Leuchten, im Stil Modern hell oder dunkel. Das E-Ink-Display ändert sich nicht.
+
 ### Benutzer & Rollen
 
 | Rolle | Darf |
@@ -217,7 +226,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](IN
 spotify-eink/
 ├── main.py, auth.py, users.py   Startpunkte (Dienst, Spotify-Login, Benutzer per SSH)
 ├── inklang/                     der Python-Code (Tabelle unten)
-├── web/                         Seiten, Styles, Icons der Webapp
+├── web/                         Seiten, Styles (style.css = Papier, modern.css = Modern), Icons
 ├── docs/                        Anleitung, Funktionen, Bilder
 ├── install.sh, update.sh        Installation und Update per SSH
 ├── setup_connect.sh             Pi als Spotify-Lautsprecher

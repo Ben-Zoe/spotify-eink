@@ -6,6 +6,7 @@ Läuft als Thread im selben Prozess wie die Display-Schleife.
 from __future__ import annotations
 
 import logging
+import re
 import mimetypes
 import tempfile
 import threading
@@ -20,7 +21,7 @@ from flask import Flask, Response, g, has_request_context, jsonify, redirect, re
 
 from . import core
 from . import picture as _pic
-from .users import ROLE_LABEL, ROLES, Throttle, UserError, Users, secret_key
+from .users import ROLE_LABEL, ROLES, SCHEMES, THEMES, Throttle, UserError, Users, secret_key
 
 log = logging.getLogger(__name__)
 mimetypes.add_type("application/manifest+json", ".webmanifest")
@@ -32,11 +33,14 @@ PUBLIC = {"/login", "/setup", "/api/auth/status", "/api/auth/login", "/api/auth/
 PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
-         "/api/auth/password", "/api/auth/logout-all"}
+         "/api/auth/password", "/api/auth/logout-all", "/api/auth/look"}
 ADMIN = {"/system", "/layout", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
 ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq", "/api/picture", "/api/layouts")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
+# Farbe der Browserleiste am Handy je Stil und Helligkeit
+THEME_COLOR = {("papier", "light"): "#EDEEEA", ("papier", "dark"): "#1D1E1B",
+               ("modern", "light"): "#F3F4F8", ("modern", "dark"): "#0D0D12"}
 RESTART_AFTER_MS = 10_000      # „Zurück“ springt danach an den Songanfang statt zum vorherigen Titel
 
 
@@ -88,6 +92,44 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         if u and session.get("ver") == u["ver"]:   # Passwort geändert / abgemeldet -> Sitzung ungültig
             return u
         return None
+
+    # ------------------------------------------------ Seiten im gewählten Stil ausliefern
+    # Der Stil (Papier/Modern, hell/dunkel) steht schon im <html>-Tag, wenn die Seite ankommt –
+    # so blitzt beim Laden nie der falsche Stil auf.
+    page_cache: dict[str, tuple[float, str]] = {}
+
+    def look() -> tuple[str, str]:
+        return _look_of(g.get("user") or current_user())
+
+    def _look_of(u: dict | None) -> tuple[str, str]:
+        w = shared.cfg["web"]
+        theme = (u or {}).get("theme") or w.get("theme") or "papier"
+        scheme = (u or {}).get("scheme") or w.get("scheme") or "auto"
+        return (theme if theme in THEMES else "papier"), (scheme if scheme in SCHEMES else "auto")
+
+    def page(name: str) -> Response:
+        path = WEB_DIR / name
+        mtime = path.stat().st_mtime
+        hit = page_cache.get(name)
+        if not hit or hit[0] != mtime:
+            hit = page_cache[name] = (mtime, path.read_text(encoding="utf-8"))
+        theme, scheme = look()
+        html = hit[1].replace('<html lang="de"', f'<html lang="de" data-theme="{theme}" data-scheme="{scheme}"', 1)
+        html = re.sub(r'<meta name="theme-color"[^>]*>\n?', "", html)
+        if scheme == "auto":
+            meta = (f'<meta name="theme-color" content="{THEME_COLOR[theme, "light"]}" media="(prefers-color-scheme: light)">\n'
+                    f'<meta name="theme-color" content="{THEME_COLOR[theme, "dark"]}" media="(prefers-color-scheme: dark)">\n')
+        else:
+            meta = f'<meta name="theme-color" content="{THEME_COLOR[theme, scheme]}">\n'
+        html = html.replace("<title>", meta + "<title>", 1)
+        try:      # Stil „Modern“ nach den Seiten-Styles, damit er sie überschreiben kann
+            v = int((WEB_DIR / "modern.css").stat().st_mtime)
+            html = html.replace("</head>", f'<link rel="stylesheet" href="/static/modern.css?v={v}">\n</head>', 1)
+        except OSError:
+            pass
+        r = Response(html, mimetype="text/html")
+        r.headers["Cache-Control"] = "no-cache"
+        return r
 
     @app.before_request
     def guard():
@@ -181,7 +223,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/layout")
     def page_layout():
-        return send_file(WEB_DIR / "layout.html")
+        return page("layout.html")
 
     @app.get("/api/layouts")
     def layouts_list():
@@ -246,7 +288,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     # ------------------------------------------------ Bühne (Visualisierung)
     @app.get("/buehne")
     def page_buehne():
-        return send_file(WEB_DIR / "buehne.html")
+        return page("buehne.html")
 
     @app.get("/api/viz/stream")
     def viz_stream():
@@ -317,11 +359,11 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/login")
     def page_login():
-        return redirect("/setup") if users.empty() else send_file(WEB_DIR / "login.html")
+        return redirect("/setup") if users.empty() else page("login.html")
 
     @app.get("/setup")
     def page_setup():
-        return send_file(WEB_DIR / "login.html") if users.empty() else redirect("/login")
+        return page("login.html") if users.empty() else redirect("/login")
 
     @app.get("/api/auth/status")
     def auth_status():
@@ -373,9 +415,21 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def auth_me():
         me = Users.public(g.user)
         me["idle_logout_minutes"] = int(shared.cfg["web"].get("idle_logout_minutes") or 0)
+        me["look_default"] = {"theme": shared.cfg["web"].get("theme", "papier"), "scheme": shared.cfg["web"].get("scheme", "auto")}
         if g.user["role"] == "admin" and shared.updater:
             me["update_available"] = shared.updater.state["behind"] > 0
         return jsonify(me)
+
+    @app.post("/api/auth/look")
+    def auth_look():
+        """Eigener Stil: theme papier|modern, scheme auto|light|dark; null = Standard aus System."""
+        b = request.get_json(silent=True) or {}
+        try:
+            users.set_look(g.user["id"], b.get("theme") or None, b.get("scheme") or None)
+        except UserError as e:
+            return jsonify(error=str(e)), 400
+        u = users.get(g.user["id"])
+        return jsonify(ok=True, theme=u.get("theme"), scheme=u.get("scheme"), effective=dict(zip(("theme", "scheme"), _look_of(u))))
 
     @app.post("/api/auth/ping")
     def auth_ping():
@@ -397,7 +451,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/https")
     def page_https():
-        return send_file(WEB_DIR / "https.html")
+        return page("https.html")
 
     @app.get("/api/https")
     def https_status():
@@ -530,7 +584,7 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     # ------------------------------------------------ DNS (Admin)
     @app.get("/dns")
     def page_dns():
-        return send_file(WEB_DIR / "dns.html")
+        return page("dns.html")
 
     def need_dns():
         if not shared.dns:
@@ -635,39 +689,39 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
 
     @app.get("/konto")
     def page_account():
-        return send_file(WEB_DIR / "konto.html")
+        return page("konto.html")
 
     @app.get("/benutzer")
     def page_users():
-        return send_file(WEB_DIR / "benutzer.html")
+        return page("benutzer.html")
 
     @app.get("/")
     def index():
-        return send_file(WEB_DIR / "index.html")
+        return page("index.html")
 
     @app.get("/verlauf")
     def page_history():
-        return send_file(WEB_DIR / "verlauf.html")
+        return page("verlauf.html")
 
     @app.get("/statistik")
     def page_stats():
-        return send_file(WEB_DIR / "statistik.html")
+        return page("statistik.html")
 
     @app.get("/musik")
     def page_music():
-        return send_file(WEB_DIR / "musik.html")
+        return page("musik.html")
 
     @app.get("/rueckblick")
     def page_wrapped():
-        return send_file(WEB_DIR / "rueckblick.html")
+        return page("rueckblick.html")
 
     @app.get("/system")
     def page_system():
-        return send_file(WEB_DIR / "system.html")
+        return page("system.html")
 
     @app.get("/neu")
     def page_new():
-        return send_file(WEB_DIR / "neu.html")
+        return page("neu.html")
 
     @app.get("/demo-cover/<name>")
     def demo_cover(name):

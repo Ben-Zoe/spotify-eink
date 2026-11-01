@@ -14,9 +14,12 @@
   --c-podcast: #AD6C14;
   --grid: #D3D4CF;
   --font: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  color-scheme: light;
 }
+/* Dunkel: data-scheme="dark" immer, "auto" (oder ohne Angabe) wie das Gerät.
+   Stil „Modern“ steht in modern.css und baut auf denselben Variablen auf. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-scheme="light"]) {
     --paper: #1D1E1B;
     --ink: #EDEEEA;
     --ink-soft: #A3A59C;
@@ -30,7 +33,24 @@
     --c-music: #6A92DE;
     --c-podcast: #BA822C;
     --grid: #33342F;
+    color-scheme: dark;
   }
+}
+:root[data-scheme="dark"] {
+  --paper: #1D1E1B;
+  --ink: #EDEEEA;
+  --ink-soft: #A3A59C;
+  --rule: #3A3B37;
+  --bezel: #0E0E0D;
+  --bezel-edge: #000;
+  --red: #E2483A;
+  --track: #393A36;
+  --btn-ink: #1D1E1B;
+  /* dunkel: geprüft gegen #1D1E1B */
+  --c-music: #6A92DE;
+  --c-podcast: #BA822C;
+  --grid: #33342F;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

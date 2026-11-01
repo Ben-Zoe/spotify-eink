@@ -175,6 +175,10 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
           </fieldset>
           <fieldset><legend>Webapp</legend>
             <div class="row"><label for="u_idle">Automatisch abmelden<small>nach so vielen Minuten ohne Bedienung, 0 = nie</small></label><span class="num">nach <input id="u_idle" type="number" min="0" max="1440"> Min</span></div>
+            <div class="row"><label for="u_theme">Standard-Stil<small>für die Anmeldung und alle, die unter Konto nichts Eigenes gewählt haben</small></label>
+              <select id="u_theme"><option value="papier">Papier</option><option value="modern">Modern</option></select></div>
+            <div class="row"><label for="u_scheme">Standard-Helligkeit</label>
+              <select id="u_scheme"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
           </fieldset>
         </div>
       </div>
@@ -445,7 +449,7 @@ const F = {
   display: {partial_refresh: ["d_partial", "c"], full_refresh_every: ["d_full", "n"], rotate: ["d_rotate", "rot"]},
   night: {enabled: ["n_on", "c"], start: ["n_start", "v"], end: ["n_end", "v"], show_music: ["n_music", "c"]},
   weekly: {enabled: ["w_on", "c"], weekday: ["w_day", "n"], start: ["w_start", "v"], end: ["w_end", "v"]},
-  web: {idle_logout_minutes: ["u_idle", "n"]},
+  web: {idle_logout_minutes: ["u_idle", "n"], theme: ["u_theme", "v"], scheme: ["u_scheme", "v"]},
   backup: {host: ["k_host", "v"], share: ["k_share", "v"], path: ["k_path", "v"], user: ["k_user", "v"], folder: ["k_folder", "v"],
            enabled: ["k_on", "c"], day: ["k_day", "n"], time: ["k_time", "v"], keep: ["k_keep", "n"],
            wol: ["k_wol", "c"], wol_mac: ["k_mac", "v"], wol_wait: ["k_wolwait", "n"]},

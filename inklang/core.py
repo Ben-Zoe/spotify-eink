@@ -48,7 +48,8 @@ DEFAULTS = {
     "https": {"enabled": False, "provider": "desec", "domain": "", "token": "", "point_dns": True,
               "port": 443, "redirect_port": 80},
     "web": {"enabled": True, "host": "0.0.0.0", "port": 8080, "public_url": "",
-            "idle_logout_minutes": 30},    # 0 = nie automatisch abmelden
+            "idle_logout_minutes": 30,     # 0 = nie automatisch abmelden
+            "theme": "papier", "scheme": "auto"},   # Standard-Stil für neue Benutzer und die Anmeldeseite
     "history": {"enabled": True, "file": "history.db"},
     "eq": {"enabled": False, "gains": [0.0] * 10},    # Equalizer für den Pi-Lautsprecher (eq.py)
 }
@@ -77,7 +78,8 @@ EDITABLE = {
               "device_name": (str, None, 100), "capture_time": ("time", None, None), "auto_save": (bool, None, None)},
     "releases": {"enabled": (bool, None, None), "use_liked": (bool, None, None), "use_followed": (bool, None, None),
                  "use_history": (bool, None, None), "min_liked": (int, 1, 20), "include_features": (bool, None, None)},
-    "web": {"idle_logout_minutes": (int, 0, 1440)},
+    "web": {"idle_logout_minutes": (int, 0, 1440),
+            "theme": (("choice", "papier", "modern"), None, None), "scheme": (("choice", "auto", "light", "dark"), None, None)},
     "eq": {"enabled": (bool, None, None), "gains": ("raw", None, None)},   # gains vorher eq.clean_gains
     "https": {"enabled": (bool, None, None), "provider": (("choice", "desec", "dynv6", "ipv64", "duckdns", "cloudflare"), None, None),
               "domain": (str, None, 253), "token": ("secret", None, 300), "point_dns": (bool, None, None)},

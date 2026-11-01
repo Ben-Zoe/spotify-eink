@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Zwei Stile für die Webapp:** „Papier“ (wie bisher) und „Modern“ (wie die Bühne: Glas-Karten, runde Knöpfe, Farbverläufe), jeweils hell, dunkel oder automatisch. Jeder wählt unter Konto → Darstellung selbst; den Standard legt ein Admin unter System → Einstellungen fest. Die Bühne folgt dem Stil, auch hell und im flachen Papier-Look
 - **Layouts fürs Display:** neuer Tab „Layout“ (Admins) mit sechs Vorlagen und einem Baukasten für eigene Layouts – Bausteine ziehen und skalieren, Eigenschaften einstellen, Live-Vorschau vom Pi mit echten und Beispieldaten, Rückgängig, Export/Import. „Aufs Display“ macht ein Layout aktiv; Klassisch bleibt Standard und unverändert. Eigene Layouts sind im Backup
 
 ### Aufgeräumt
