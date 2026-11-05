@@ -34,8 +34,8 @@ PUBLIC_PREFIX = ("/static/", "/demo-cover/")
 GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/konto", "/display.png", "/api/state", "/api/control", "/api/devices", "/api/transfer",
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all", "/api/auth/look"}
-ADMIN = {"/system", "/layout", "/dns", "/https", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/eq", "/api/picture", "/api/layouts")
+ADMIN = {"/system", "/layout", "/dns", "/https", "/fernzugriff", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
+ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 # Farbe der Browserleiste am Handy je Stil und Helligkeit
@@ -178,7 +178,10 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         # Formulare von fremden Seiten abweisen (Schutz vor CSRF)
         if method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("Origin")
-            if origin and urlparse(origin).netloc != request.host:
+            hosts = {request.host}
+            if request.remote_addr in ("127.0.0.1", "::1") and request.headers.get("X-Forwarded-Host"):
+                hosts.add(request.headers["X-Forwarded-Host"])     # über `tailscale serve` (HTTPS im Tailnet)
+            if origin and urlparse(origin).netloc not in hosts:
                 return jsonify(error="Anfrage von fremder Seite abgelehnt."), 403
         need = required_role(path, method)
         if need is None:
@@ -722,6 +725,29 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         core.apply_settings(shared.cfg, {"dns": {"allow": allow}})
         res = shared.dns.apply()
         return jsonify(res), (200 if res.get("ok") else 500)
+
+    # ------------------------------------------------ Fernzugriff (Tailscale)
+    @app.get("/fernzugriff")
+    def page_remote():
+        return page("fernzugriff.html")
+
+    @app.get("/api/tailscale")
+    def ts_status():
+        return jsonify(shared.tailscale.status()) if shared.tailscale else (jsonify(error="Nicht verfügbar."), 404)
+
+    @app.post("/api/tailscale/<action>")
+    def ts_action(action):
+        t = shared.tailscale
+        if not t:
+            return jsonify(error="Nicht verfügbar."), 404
+        b = request.get_json(silent=True) or {}
+        fn = {"install": t.install, "connect": t.connect, "disconnect": t.disconnect, "logout": t.logout,
+              "https": lambda: t.https(bool(b.get("on")))}.get(action)
+        if not fn:
+            return jsonify(error="Unbekannte Aktion."), 404
+        log.info("Tailscale: %s%s (von %s)", action, f" {'an' if b.get('on') else 'aus'}" if action == "https" else "", g.user["name"])
+        res = fn()
+        return jsonify({**res, "status": t.status()}), (200 if res.get("ok") or res.get("enable_url") else 400)
 
     @app.get("/konto")
     def page_account():

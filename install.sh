@@ -8,11 +8,12 @@ SYSTEM_ONLY=0
 [ "${1:-}" = "--system" ] && SYSTEM_ONLY=1      # von update.sh: nur Dienst, Rechte und DNS-Helfer erneuern
 
 install_system() {
-  echo "==> DNS-Hilfsprogramm installieren"
+  echo "==> Hilfsprogramme für DNS und Tailscale installieren"
   sudo install -D -m 755 -o root -g root "$APP_DIR/inklang/dnsctl.py" /usr/local/lib/spotify-eink/dnsctl.py
+  sudo install -D -m 755 -o root -g root "$APP_DIR/inklang/tsctl.py" /usr/local/lib/spotify-eink/tsctl.py
 
-  echo "==> Rechte für Neustart, Herunterfahren und DNS"
-  RULE="$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/python3 /usr/local/lib/spotify-eink/dnsctl.py *"
+  echo "==> Rechte für Neustart, Herunterfahren, DNS und Tailscale-Einrichtung"
+  RULE="$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/python3 /usr/local/lib/spotify-eink/dnsctl.py *, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py install, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py setup, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py status"
   echo "$RULE" | sudo tee /etc/sudoers.d/spotify-eink >/dev/null
   sudo chmod 440 /etc/sudoers.d/spotify-eink
   sudo visudo -cf /etc/sudoers.d/spotify-eink >/dev/null || { echo "sudoers-Regel ungültig, entferne sie"; sudo rm -f /etc/sudoers.d/spotify-eink; }
@@ -97,7 +98,7 @@ NETWATCH
 
   # Fingerabdruck der root-Teile: daran erkennt die Webapp, ob nach einem Update
   # per Knopf noch einmal ./update.sh nötig ist (Berechnung identisch in updater.py)
-  cat "$APP_DIR/inklang/dnsctl.py" "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
+  cat "$APP_DIR/inklang/dnsctl.py" "$APP_DIR/inklang/tsctl.py" "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
     | sha256sum | cut -d' ' -f1 | sudo tee /usr/local/lib/spotify-eink/system.stamp >/dev/null
 }
 

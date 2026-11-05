@@ -402,6 +402,8 @@ def main() -> None:
         shared.viz = Visualizer(shared)
         from .tls import Tls
         shared.tls = Tls(cfg, APP_DIR)
+        from . import tailscale
+        shared.tailscale = (tailscale.DemoTailscale if args.fake else tailscale.Tailscale)(int(cfg["web"]["port"]))
         from .updater import Updater
         # Demo: echte Prüfung gegen GitHub, aber nie selbst neu starten
         shared.updater = Updater(APP_DIR, restart=(lambda: log.info("Demo: Neustart nach Update übersprungen"))

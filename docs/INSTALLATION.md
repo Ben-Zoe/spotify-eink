@@ -16,9 +16,10 @@ Diese Anleitung führt dich von der leeren SD-Karte bis zum laufenden Inklang-Di
 10. [Optional: Backup aufs NAS (mit Wake on LAN)](#10-optional-backup-aufs-nas-mit-wake-on-lan)
 11. [Optional: Pi als DNS-Server fürs Heimnetz](#11-optional-pi-als-dns-server-fürs-heimnetz)
 12. [Optional: HTTPS mit echtem Zertifikat](#12-optional-https-mit-echtem-zertifikat)
-13. [Updates](#13-updates)
-14. [Spotify-Limit: was du wissen solltest](#14-spotify-limit-was-du-wissen-solltest)
-15. [Wenn etwas nicht klappt](#15-wenn-etwas-nicht-klappt)
+13. [Optional: Fernzugriff mit Tailscale](#13-optional-fernzugriff-mit-tailscale)
+14. [Updates](#14-updates)
+15. [Spotify-Limit: was du wissen solltest](#15-spotify-limit-was-du-wissen-solltest)
+16. [Wenn etwas nicht klappt](#16-wenn-etwas-nicht-klappt)
 
 ---
 
@@ -332,7 +333,23 @@ Das Zertifikat erneuert sich etwa 30 Tage vor Ablauf von selbst, ohne Neustart. 
 
 ---
 
-## 13. Updates
+## 13. Optional: Fernzugriff mit Tailscale
+
+Inklang auch unterwegs steuern, ohne Portfreigabe im Router: [Tailscale](https://tailscale.com) verbindet deine Geräte über ein privates Netz. Für private Nutzung kostenlos.
+
+1. Webapp → **System → Fernzugriff** → **Tailscale installieren** (1–3 Minuten, Paket aus der offiziellen Quelle `pkgs.tailscale.com`).
+   Bei einer älteren Installation erscheint stattdessen der Hinweis, einmal `./update.sh` per SSH auszuführen – danach geht es per Knopf.
+2. **Fernzugriff an** einschalten und **Bei Tailscale anmelden** antippen. Mit demselben Konto anmelden, das du auf Handy oder Laptop nutzt. Die Seite merkt von selbst, wenn es geklappt hat.
+3. Auf dem Handy die Tailscale-App installieren, anmelden und verbinden. Inklang ist dann unterwegs unter **http://inklang:8080** erreichbar (oder über die 100.x-Adresse, die die Seite anzeigt).
+4. Optional **HTTPS über Tailscale** einschalten: Inklang läuft dann zusätzlich unter `https://inklang.<dein-tailnet>.ts.net` mit gültigem Zertifikat. Beim ersten Mal muss Tailscale das einmal freischalten, die Seite zeigt den Link dazu.
+
+Mit dem Schalter trennst du den Pi vom Tailscale-Netz, er bleibt aber angemeldet und ist mit einem Tipp wieder da. **Pi aus Tailscale abmelden** entfernt ihn ganz; zum Wiederverbinden ist dann eine neue Anmeldung nötig.
+
+Lieber per SSH? Das geht genauso: `curl -fsSL https://tailscale.com/install.sh | sh` und `sudo tailscale up`. Die Fernzugriff-Seite erkennt das und übernimmt.
+
+---
+
+## 14. Updates
 
 **Per Knopf (empfohlen):** Webapp → **System** → **Software**. Der Pi schaut alle 6 Stunden nach einer neuen Version; ist eine da, erscheint ein Punkt am Zahnrad. „Was ist neu?“ zeigt die Änderungen, **Jetzt aktualisieren** installiert sie und startet die App neu (etwa 20 Sekunden). Schlägt etwas fehl, bleibt automatisch die bisherige Version. Mit **Vorherige Version wiederherstellen** geht es jederzeit einen Schritt zurück.
 
@@ -357,7 +374,7 @@ Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben bei allen Upd
 
 ---
 
-## 14. Spotify-Limit: was du wissen solltest
+## 15. Spotify-Limit: was du wissen solltest
 
 Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt keine genauen Zahlen. Ist es aufgebraucht, sperrt Spotify einzelne Funktionen (z. B. „Pause“ oder „Künstler-Alben“) für bis zu 24 Stunden. Inklang geht damit so um:
 
@@ -368,7 +385,7 @@ Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt kein
 
 ---
 
-## 15. Wenn etwas nicht klappt
+## 16. Wenn etwas nicht klappt
 
 | Problem | Lösung |
 |---|---|

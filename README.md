@@ -21,6 +21,7 @@
   - NAS-Backup mit Wake on LAN
   - DNS-Werbeblocker
   - HTTPS mit echtem Zertifikat
+  - Fernzugriff von unterwegs über Tailscale, per Knopf ein- und ausschaltbar
   - Benutzer mit Rollen
   - Wachhund und WLAN-Wächter, die einen hängenden Pi selbst wieder hochholen
 
@@ -69,7 +70,7 @@ Ohne Pi zum Ausprobieren: `python main.py --fake` startet eine Demo mit simulier
 - **Spotify-Konto:** Premium ist nötig, dazu eine eigene App im [Spotify-Developer-Dashboard](https://developer.spotify.com/dashboard). Die App läuft im Development Mode mit Tageskontingent, Inklang fragt deshalb sparsam an. Spielt der Pi selbst, braucht es gar keine Anfragen.
 - **Nur fürs Heimnetz gedacht:** Die Webapp nicht per Portfreigabe ins Internet stellen. HTTPS funktioniert auch ohne offenen Port.
 - **Deine Daten bleiben auf dem Pi:** Verlauf und Einstellungen liegen dort. Für Genres gehen nur Künstlernamen an Apple Music und Deezer, das lässt sich abschalten.
-- **Hilfe:** Die häufigsten Probleme und ihre Lösung stehen am Ende der [Installationsanleitung](docs/INSTALLATION.md#15-wenn-etwas-nicht-klappt). Das Protokoll findest du in der Webapp unter System → Protokoll.
+- **Hilfe:** Die häufigsten Probleme und ihre Lösung stehen am Ende der [Installationsanleitung](docs/INSTALLATION.md#16-wenn-etwas-nicht-klappt). Das Protokoll findest du in der Webapp unter System → Protokoll.
 
 ## Mitwirkende
 

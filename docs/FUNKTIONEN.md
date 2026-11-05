@@ -154,6 +154,19 @@ Unter **System → HTTPS** (nur Admin). Echtes Let's-Encrypt-Zertifikat für ein
 - Im Heimnetz zeigt die Adresse auf den Pi: automatisch, wenn der Pi dein DNS-Server ist; sonst setzt der Pi den öffentlichen Eintrag auf seine Heimnetz-IP (deSEC, DuckDNS), und in der Fritz!Box braucht es eine Ausnahme beim DNS-Rebind-Schutz – die Seite sagt Bescheid.
 - Erneuerung automatisch etwa 30 Tage vor Ablauf, ohne Neustart. `http://Adresse` leitet auf https um, über die IP-Adresse bleibt `http://…:8080` erreichbar.
 
+## Fernzugriff (Tailscale)
+
+Unter **System → Fernzugriff** holt Inklang den Pi in dein [Tailscale](https://tailscale.com)-Netz. Dann erreichst du die Webapp auch unterwegs, nur von deinen eigenen Geräten und ohne offenen Port im Router.
+
+- **Installieren per Knopf:** Tailscale kommt aus der offiziellen Paketquelle. Root braucht dafür nur ein kleines Hilfsprogramm (`tsctl.py`), das ausschließlich installieren und einrichten kann. Danach schaltet Inklang ohne root ein und aus.
+- **Anmelden:** Nach dem Einschalten zeigt die Seite einen Link zur Tailscale-Anmeldung. Sie merkt von selbst, wenn es geklappt hat.
+- **Adresse unterwegs:** `http://inklang:8080` (MagicDNS) oder die 100.x-Adresse. Die Seite zeigt beides.
+- **HTTPS über Tailscale:** Ein Schalter richtet `tailscale serve` ein, dann läuft Inklang zusätzlich unter `https://inklang.<tailnet>.ts.net` mit Zertifikat. Muss im Tailnet einmal freigeschaltet werden, die Seite zeigt den Link.
+- **Aus / Abmelden:** Der Schalter trennt nur (bleibt angemeldet). „Pi aus Tailscale abmelden“ entfernt ihn ganz.
+- Tailscale übernimmt auf dem Pi keine DNS-Einstellung (`--accept-dns=false`), damit es den DNS-Server von Inklang nicht stört.
+
+Schritt für Schritt: [Installationsanleitung, Abschnitt 13](INSTALLATION.md#13-optional-fernzugriff-mit-tailscale).
+
 ## DNS-Server
 
 Unter **System → DNS** (nur Admin). Der Pi beantwortet dann die DNS-Anfragen deines Heimnetzes.
@@ -202,7 +215,7 @@ Mehr in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Fehlersuche
 
-Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 15](INSTALLATION.md#15-wenn-etwas-nicht-klappt). Die häufigsten Fälle:
+Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 16](INSTALLATION.md#16-wenn-etwas-nicht-klappt). Die häufigsten Fälle:
 
 | Problem | Lösung |
 |---|---|
@@ -250,7 +263,7 @@ Persönliche Daten liegen ebenfalls im Projektordner, aber nie im Repository: `c
 | `render.py` | Layout aller Bildschirme |
 | `display.py` | Waveshare-Treiber, Teil-/Voll-Refresh, eigener Zeichen-Thread, PNG-Vorschau |
 | `core.py` | Konfiguration, Einstellungen, gemeinsamer Zustand |
-| `webapp.py` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System, DNS, HTTPS, Benutzer, Konto, Login |
+| `webapp.py` | Webapp (Flask): Jetzt, Musik, Neu, Verlauf, Statistik/Rückblick, System, DNS, HTTPS, Fernzugriff, Benutzer, Konto, Login |
 | `history.py` | Mitschreiben, Lücken füllen, Import des Spotify-Datenexports |
 | `stats.py` | Auswertungen für Verlauf & Statistik |
 | `genres.py` | Hauptgenre-Zuordnung, Nachladen über Apple Music, Deezer, Spotify |
@@ -259,6 +272,7 @@ Persönliche Daten liegen ebenfalls im Projektordner, aber nie im Repository: `c
 | `mixes.py` | Discover Weekly & Release Radar wöchentlich sichern |
 | `users.py` | Benutzer, Rollen, Passwörter (Kommandozeile: `users.py` im Projektordner) |
 | `dns.py`, `dnsctl.py` | DNS-Server: Konfiguration, Blocklisten, Statistik; Root-Hilfsprogramm mit Positivliste |
+| `tailscale.py`, `tsctl.py` | Fernzugriff über Tailscale; Root-Hilfsprogramm nur für Installation und Einrichtung |
 | `backup.py` | Backup auf NAS (SMB) oder Ordner, Wake on LAN |
 | `tls.py` | HTTPS: Zertifikat über acme.sh (DNS-Nachweis), Erneuerung |
 | `updater.py` | Updates per Knopf mit automatischem Zurücksetzen |

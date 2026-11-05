@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EDEEEA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1E1B" media="(prefers-color-scheme: dark)">
+<title>Inklang · Fernzugriff</title>
+<link rel="icon" href="/static/icons/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="application-name" content="Inklang">
+<meta name="apple-mobile-web-app-title" content="Inklang">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+.narrow > * { max-width: 680px; }   /* Rahmen bleibt 1040 px breit wie System/DNS */
+section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 30px; }
+.lede { color: var(--ink-soft); margin: 8px 0 0; line-height: 1.5; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; max-width: 560px; border-bottom: 0; }
+.row small { display: block; color: var(--ink-soft); font-size: 14px; font-weight: 400; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.msg { margin-top: 10px; font-weight: 700; min-height: 1.4em; }
+.msg.err { color: var(--red); }
+.state { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+.state .big { font-size: clamp(28px, 7vw, 40px); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.state .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ink-soft); flex: none; }
+.state.on .dot { background: var(--c-music); }
+.state.wait .dot { background: var(--c-podcast); animation: tsblink 1.2s ease-in-out infinite; }
+@keyframes tsblink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .state.wait .dot { animation: none; } }
+.sub { margin: 8px 0 0; color: var(--ink-soft); }
+.box { border: 2px solid var(--ink); padding: 14px 16px; margin-top: 16px; }
+.box b { display: block; font-size: 17px; }
+.box p { margin: 4px 0 0; color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+.box .actions { margin-top: 12px; }
+.facts { list-style: none; margin: 12px 0 0; padding: 0; }
+.facts li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.facts li span:first-child { color: var(--ink-soft); }
+.facts li span:last-child { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.facts a { color: var(--ink); }
+ol.steps { margin: 10px 0 0; padding-left: 1.3em; line-height: 1.6; }
+ol.steps li { margin: 4px 0; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; font: inherit; font-weight: 700; cursor: pointer; }
+.link.danger { color: var(--red); }
+html[data-theme="modern"] .box { border: 1px solid var(--surface-b); border-radius: var(--r-s); background: var(--field); }
+html[data-theme="modern"] .box.go { border-color: color-mix(in srgb, var(--acc) 40%, transparent); background: color-mix(in srgb, var(--acc) 8%, transparent); }
+</style>
+</head>
+<body>
+<nav class="tabs" id="nav" aria-label="Bereiche"></nav>
+<script src="/static/nav.js"></script>
+<div class="wrap narrow">
+  <h1 class="page-title">Fernzugriff</h1>
+  <div id="sysnav"></div>
+  <p class="lede">Mit <b>Tailscale</b> erreichst du Inklang auch unterwegs – über ein privates Netz nur für deine eigenen Geräte. Kein offener Port im Router, der Pi bleibt aus dem Internet unerreichbar.</p>
+
+  <div class="state" id="state"><span class="dot"></span><span class="big" id="stateT">…</span></div>
+  <p class="sub" id="stateS"></p>
+  <div id="boxes"></div>
+
+  <section aria-labelledby="hOn" id="secOn" hidden>
+    <h2 id="hOn">Tailscale</h2>
+    <div class="row"><label for="on">Fernzugriff an<small>Verbindet den Pi mit deinem Tailscale-Netz. Aus = getrennt, bleibt aber angemeldet.</small></label>
+      <input class="switch" id="on" type="checkbox"></div>
+    <ul class="facts" id="facts"></ul>
+    <p class="msg" id="onMsg" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hHttps" id="secHttps" hidden>
+    <h2 id="hHttps">HTTPS über Tailscale</h2>
+    <div class="row"><label for="https">Verschlüsselt mit Zertifikat<small>Inklang zusätzlich unter https://…ts.net – ohne Warnung im Browser. Braucht im Tailscale-Konto einmal „HTTPS Certificates“.</small></label>
+      <input class="switch" id="https" type="checkbox"></div>
+    <div id="httpsBox"></div>
+    <p class="msg" id="httpsMsg" role="status"></p>
+  </section>
+
+  <section aria-labelledby="hHow">
+    <h2 id="hHow">So nutzt du es</h2>
+    <ol class="steps">
+      <li>Tailscale-App auf Handy oder Laptop installieren (<a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>) und mit <b>demselben Konto</b> anmelden wie den Pi.</li>
+      <li>In der App verbinden – unterwegs genauso wie zu Hause.</li>
+      <li>Inklang über die Adresse oben öffnen. Tipp: Diese Adresse zum Startbildschirm hinzufügen, dann klappt es überall.</li>
+    </ol>
+    <p class="hint" style="margin-top:12px">Anmeldung, Rollen und automatisches Abmelden gelten wie im WLAN. Spielt der Pi selbst, hörst du das natürlich nur zu Hause.</p>
+    <div class="actions" id="outBox" hidden><button class="link danger" type="button" id="logout">Pi aus Tailscale abmelden</button></div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({})); if (!r.ok && !d.enable_url) throw new Error(d.error || `Fehler ${r.status}`); return d;
+}
+function msg(id, text, err) { $(id).className = "msg" + (err ? " err" : ""); $(id).textContent = text || ""; }
+const linkTo = (href, text) => { const a = el("a", null, text || href.replace(/^https?:\/\//, "")); a.href = href; a.target = "_blank"; a.rel = "noopener"; return a; };
+function box(title, text, button, cls) {
+  const b = el("div", "box" + (cls ? " " + cls : "")); b.append(el("b", null, title));
+  if (text) b.append(el("p", null, text));
+  if (button) { const a = el("div", "actions"); a.append(button); b.append(a); }
+  return b;
+}
+function btn(text, fn, secondary) { const b = el("button", "btn" + (secondary ? " secondary" : ""), text); b.type = "button"; b.onclick = fn; return b; }
+function abtn(text, href) { const a = el("a", "btn", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.style.display = "inline-block"; a.style.textDecoration = "none"; return a; }
+
+let S = null, timer = null, enableUrl = "";
+const TXT = {missing: "Nicht installiert", daemon: "Dienst läuft nicht", off: "Aus", login: "Anmeldung nötig", approve: "Freigabe nötig",
+             starting: "Startet …", on: "Verbunden"};
+function render(s) {
+  S = s;
+  const job = s.job || {}, busy = job.kind === "install" || job.kind === "connect";
+  const st = $("state"); st.className = "state" + (s.state === "on" ? " on" : busy || s.state === "login" || s.state === "starting" ? " wait" : "");
+  $("stateT").textContent = job.kind === "install" ? "Wird installiert …" : TXT[s.state] || s.state;
+  const sub = $("stateS"); sub.replaceChildren();
+  const B = $("boxes"); B.replaceChildren();
+  const local = `http://${s.name || "inklang"}:${s.port}`;
+  if (s.state === "on") {
+    sub.append("Unterwegs erreichbar unter ", linkTo(local), s.https_url ? " und " : "", s.https_url ? linkTo(s.https_url) : "");
+  } else if (job.kind === "install") {
+    sub.textContent = "Lädt Tailscale aus der offiziellen Paketquelle. Dauert auf dem Pi Zero ein bis drei Minuten.";
+  } else if (s.state === "missing") {
+    sub.textContent = "Einmal installieren, danach lässt sich der Fernzugriff hier ein- und ausschalten.";
+    B.append(s.helper ? box("Tailscale installieren", "Installiert Tailscale aus der offiziellen Paketquelle (pkgs.tailscale.com) und richtet es für Inklang ein. Ein Tailscale-Konto ist kostenlos für private Nutzung.", btn("Tailscale installieren", install))
+                      : box("Einmal ./update.sh ausführen", "Für die Installation per Knopf braucht Inklang einmalig neue Rechte. Per SSH: cd ~/spotify-eink && ./update.sh – danach hier auf „Tailscale installieren“ tippen."));
+  } else if (s.state === "login") {
+    sub.textContent = "Der Pi muss einmal mit deinem Tailscale-Konto verbunden werden.";
+    B.append(s.auth_url ? box("Bei Tailscale anmelden", "Öffnet die Anmeldung bei Tailscale. Nimm dasselbe Konto wie auf deinem Handy. Diese Seite merkt von selbst, wenn es geklappt hat.", abtn("Bei Tailscale anmelden ↗", s.auth_url), "go")
+                        : box("Anmeldelink holen", "Tailscale braucht einen neuen Anmeldelink.", btn("Anmelden", connect), "go"));
+  } else if (s.state === "approve") {
+    B.append(box("Gerät in Tailscale freigeben", "Dein Tailnet verlangt, dass neue Geräte bestätigt werden. In der Tailscale-Verwaltung den Pi freigeben.", abtn("Tailscale-Verwaltung öffnen ↗", "https://login.tailscale.com/admin/machines"), "go"));
+  } else if (s.state === "daemon") {
+    B.append(box("Tailscale-Dienst starten", "Tailscale ist installiert, der Dienst läuft aber nicht.", btn("Dienst starten", connect)));
+  } else if (s.state === "off") sub.textContent = "Der Pi ist angemeldet, aber gerade nicht mit Tailscale verbunden.";
+  if (job.error) msg("onMsg", job.error, true);
+
+  const ready = ["on", "off", "starting", "login", "approve"].includes(s.state) && job.kind !== "install";
+  $("secOn").hidden = !ready;
+  $("on").checked = s.state === "on" || s.state === "starting" || job.kind === "connect" || s.state === "login" || s.state === "approve";
+  const f = $("facts"); f.replaceChildren();
+  const add = (k, v) => { const li = el("li"); const a = el("span", null, k), b = el("span"); b.append(v); li.append(a, b); f.append(li); };
+  if (s.state === "on") {
+    add("Adresse unterwegs", linkTo(local));
+    if (s.dns) add("Voller Name", linkTo(`http://${s.dns}:${s.port}`, s.dns));
+    if (s.ips && s.ips[0]) add("Tailscale-IP", s.ips[0]);
+    if (s.tailnet) add("Tailscale-Konto", s.tailnet);
+  }
+  $("secHttps").hidden = s.state !== "on";
+  $("https").checked = !!s.https;
+  const hb = $("httpsBox"); hb.replaceChildren();
+  const eu = enableUrl || s.serve_url;
+  if (s.https_url) { const p = el("p", "sub"); p.append("Erreichbar unter ", linkTo(s.https_url)); hb.append(p); }
+  else if (eu) hb.append(box("HTTPS im Tailnet freischalten", "Tailscale muss Zertifikate für dein Netz einmal erlauben. Danach den Schalter noch einmal einschalten.", abtn("In Tailscale freischalten ↗", eu), "go"));
+  $("outBox").hidden = !["on", "off"].includes(s.state);
+  schedule();
+}
+function schedule() {
+  clearTimeout(timer);
+  const fast = S && ((S.job && S.job.kind) || ["login", "starting", "approve", "daemon"].includes(S.state));
+  timer = setTimeout(load, fast ? 2500 : 15000);
+}
+async function load() { try { render(await api("/api/tailscale")); } catch (e) { $("stateT").textContent = "Nicht verfügbar"; msg("onMsg", e.message, true); } }
+async function act(action, body, msgId) {
+  msg(msgId || "onMsg", "");
+  try { const d = await api("/api/tailscale/" + action, body || {}); if (d.enable_url) enableUrl = d.enable_url; else if (action === "https") enableUrl = "";
+        if (d.error && !d.ok) msg(msgId || "onMsg", d.error, !d.enable_url); render(d.status); }
+  catch (e) { msg(msgId || "onMsg", e.message, true); load(); }
+}
+const install = () => act("install");
+const connect = () => act("connect");
+$("on").onchange = (e) => act(e.target.checked ? "connect" : "disconnect");
+$("https").onchange = (e) => act("https", {on: e.target.checked}, "httpsMsg");
+$("logout").onclick = () => { if (confirm("Pi wirklich aus Tailscale abmelden? Zum Wiederverbinden ist dann eine neue Anmeldung nötig.")) act("logout"); };
+load();
+</script>
+</body>
+</html>

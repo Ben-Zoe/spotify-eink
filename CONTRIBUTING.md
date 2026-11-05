@@ -24,7 +24,7 @@ Danach einmal `--fake` starten und die geänderten Seiten im Browser durchklicke
 
 ## Aufbau
 
-Der Python-Code liegt im Paket `inklang/` und importiert sich untereinander relativ (`from .core import …`). Im Projektordner liegen nur die Startpunkte `main.py`, `auth.py`, `users.py`, die Shell-Skripte und die Daten. Module mit eigener Kommandozeile startet man aus dem Projektordner mit `-m`, z. B. `.venv/bin/python -m inklang.eq install`. Eine Ausnahme ist `inklang/dnsctl.py`: Es läuft als root für sich allein und darf nichts aus dem Paket importieren.
+Der Python-Code liegt im Paket `inklang/` und importiert sich untereinander relativ (`from .core import …`). Im Projektordner liegen nur die Startpunkte `main.py`, `auth.py`, `users.py`, die Shell-Skripte und die Daten. Module mit eigener Kommandozeile startet man aus dem Projektordner mit `-m`, z. B. `.venv/bin/python -m inklang.eq install`. Ausnahmen sind `inklang/dnsctl.py` und `inklang/tsctl.py`: Sie laufen als root für sich allein und dürfen nichts aus dem Paket importieren.
 
 ## Regeln
 
@@ -32,5 +32,5 @@ Der Python-Code liegt im Paket `inklang/` und importiert sich untereinander rela
 - Texte in der Webapp und auf dem Display sind deutsch, in normaler Sprache, ohne Fachjargon.
 - Neue Einstellungen: Standardwert in `inklang/core.py` (`DEFAULTS`), erlaubte Werte in `EDITABLE`, Beispiel in `config.example.toml`.
 - Neue Seiten: Zugriffsregel in `inklang/webapp.py` (`GUEST`, `ADMIN`, sonst Mitglied) und Tab in `web/nav.js`.
-- Alles, was Root-Rechte braucht, läuft nur über `inklang/dnsctl.py` mit Positivliste, nie direkt aus der Webapp.
+- Alles, was Root-Rechte braucht, läuft nur über die Hilfsprogramme `inklang/dnsctl.py` (Positivliste) und `inklang/tsctl.py` (feste Befehle ohne Argumente), nie direkt aus der Webapp. Ändert sich eins davon, ändert sich der Fingerabdruck in `updater.py` und `install.sh` mit.
 - Neue Version: `VERSION` und `CHANGELOG.md` anpassen, Release mit Tag `vX.Y.Z` auf GitHub.

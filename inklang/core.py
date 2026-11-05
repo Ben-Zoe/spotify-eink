@@ -279,6 +279,7 @@ class Shared:
         self.scheduler = None
         self.updater = None
         self.tls = None
+        self.tailscale = None           # Fernzugriff über Tailscale (tailscale.py)
         self.servers = None
         self.soloist = None             # lokaler Spotify-Soloist-Lautsprecher (WebSocket)
         self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)
