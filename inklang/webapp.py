@@ -111,7 +111,8 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     def remember_look(r: Response, theme: str, scheme: str) -> Response:
         v = f"{theme}.{scheme}"
         if request.cookies.get(LOOK_COOKIE) != v:
-            r.set_cookie(LOOK_COOKIE, v, max_age=365 * 86400, samesite="Lax", secure=request.is_secure)
+            # bewusst ohne „Secure“: nur eine Vorliebe, kein Geheimnis – so gilt sie über http und https
+            r.set_cookie(LOOK_COOKIE, v, max_age=365 * 86400, samesite="Lax")
         return r
 
     def _look_of(u: dict | None) -> tuple[str, str]:

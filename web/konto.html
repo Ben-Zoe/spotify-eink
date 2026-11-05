@@ -143,11 +143,22 @@ function paintLook() {
   document.querySelectorAll(".look").forEach(b => b.setAttribute("aria-pressed", b.dataset.theme === cur.theme));
   document.querySelectorAll("#scheme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.scheme === cur.scheme));
   const f = $("lookFoot"); f.replaceChildren();
+  const link = (text, fn) => { const a = document.createElement("button"); a.type = "button"; a.className = "link-btn"; a.textContent = text; a.onclick = fn; return a; };
+  const differs = cur.theme !== def.theme || cur.scheme !== def.scheme;
   if (own.theme || own.scheme) {
-    f.append(`Standard für alle: ${TN[def.theme]}, ${SN[def.scheme]}. `);
-    const a = document.createElement("button"); a.type = "button"; a.className = "link-btn"; a.textContent = "Standard verwenden";
-    a.onclick = () => saveLook(null, null); f.append(a);
-  } else f.textContent = "Du nutzt gerade den Standard. Ein Admin legt ihn unter System → Einstellungen fest.";
+    f.append(`Standard für alle: ${TN[def.theme]}, ${SN[def.scheme]}. Den siehst du auch auf der Anmeldeseite, wenn der Browser deine Wahl vergessen hat. `);
+    f.append(link("Standard verwenden", () => saveLook(null, null)));
+    if (isAdmin && differs) { f.append(" · "); f.append(link("Meine Wahl als Standard für alle", makeDefault)); }
+  } else f.textContent = isAdmin ? "Du nutzt gerade den Standard. Ändern lässt er sich auch unter System → Einstellungen."
+                                 : "Du nutzt gerade den Standard. Ein Admin legt ihn unter System → Einstellungen fest.";
+}
+let isAdmin = false;
+async function makeDefault() {
+  const cur = INKLOOK.get();
+  try { const r = await post("/api/settings", {web: {theme: cur.theme, scheme: cur.scheme}});
+        if (r.errors) throw new Error(r.errors.join(", "));
+        def = {theme: r.web.theme, scheme: r.web.scheme}; paintLook(); }
+  catch (ex) { $("lookFoot").textContent = ex.message; }
 }
 async function saveLook(theme, scheme) {
   const before = INKLOOK.get();
@@ -159,7 +170,7 @@ async function saveLook(theme, scheme) {
 }
 document.querySelectorAll(".look").forEach(b => b.onclick = () => saveLook(b.dataset.theme, own.scheme));
 document.querySelectorAll("#scheme button").forEach(b => b.onclick = () => saveLook(own.theme, b.dataset.scheme));
-window.ME.then(me => { own = {theme: me.theme || null, scheme: me.scheme || null}; def = me.look_default || def; paintLook(); });
+window.ME.then(me => { own = {theme: me.theme || null, scheme: me.scheme || null}; def = me.look_default || def; isAdmin = me.role === "admin"; paintLook(); });
 paintLook();
 
 $("logout").onclick = async () => { await post("/api/auth/logout"); location.replace("/login"); };
