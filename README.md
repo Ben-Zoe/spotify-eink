@@ -80,5 +80,3 @@ Ohne Pi zum Ausprobieren: `python main.py --fake` startet eine Demo mit simulier
 | <img src="https://github.com/anthropics.png" width="40" alt=""> | **Claude** (Anthropic) | Code, Design der Webapp, Dokumentation |
 
 Beiträge sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Test
