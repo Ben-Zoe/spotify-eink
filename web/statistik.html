@@ -66,6 +66,17 @@ section > h2 { margin-bottom: 2px; }
 .chart g.bucket:hover .seg-music, .chart g.bucket:focus-within .seg-music,
 .chart g.bucket:hover .seg-pod, .chart g.bucket:focus-within .seg-pod { filter: brightness(1.18); }
 .chart g.bucket:focus-within .focusring { stroke: var(--ink); }
+/* Heute: Vorhersage über den Tag */
+.todayhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.todayhead h2 { margin: 0; }
+.todaynums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); gap: 10px 28px; margin: 14px 0 8px; }
+@media (max-width: 520px) { .todaynums { grid-template-columns: 1fr 1fr; } .todaynums b { font-size: 19px; } .todaynums div:nth-child(2) { grid-row: span 2; } }
+.todaynums div { display: grid; gap: 2px; }
+.todaynums b { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.todaynums span { font-size: 14px; color: var(--ink-soft); }
+.chart .nowlbl { fill: var(--ink); font-weight: 700; }
+.legend .dash { width: 18px; height: 0; border-top: 2px dashed var(--ink-soft); display: inline-block; }
+.legend .band { width: 14px; height: 10px; background: color-mix(in srgb, var(--c-music) 18%, transparent); display: inline-block; }
 details.table { margin-top: 10px; }
 details.table summary { cursor: pointer; color: var(--ink-soft); font-size: 15px; }
 table { border-collapse: collapse; width: 100%; font-size: 15px; margin-top: 8px; }
@@ -143,6 +154,20 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
       <div class="split" id="split"></div>
     </div>
     <div class="tiles" id="tiles"></div>
+
+    <section aria-labelledby="hToday" id="todaySec" hidden>
+      <div class="todayhead">
+        <h2 id="hToday">Heute</h2>
+        <div class="seg" id="todayMode" role="group" aria-label="Darstellung">
+          <button type="button" data-m="hour" aria-pressed="true">pro Stunde</button>
+          <button type="button" data-m="sum" aria-pressed="false">aufsummiert</button>
+        </div>
+      </div>
+      <div class="todaynums" id="todayNums"></div>
+      <div class="chart" id="todayChart" role="img"></div>
+      <div class="legend" id="todayLegend"></div>
+      <p class="hint" id="todayHint"></p>
+    </section>
 
     <section aria-labelledby="hTime">
       <h2 id="hTime">Hörzeit</h2>
@@ -239,7 +264,7 @@ async function load() {
     const r = await fetch(`/api/stats?range=${range}&offset=${offset}`);
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Fehler");
-    data = d; render();
+    data = d; render(); loadToday();
   } catch (e) {
     $("content").replaceChildren(el("p", "empty-state", e.message));
   }
@@ -373,6 +398,150 @@ function renderChart() {
   $("chartTable").replaceChildren(tbl);
 }
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => data && data.totals.ms && renderChart(), 150); });
+
+/* ---------- Heute: Verlauf und Vorhersage über den Tag ---------- */
+let today = null, todayMode = "hour", todayTimer = null;
+async function loadToday() {
+  clearTimeout(todayTimer);
+  const sec = $("todaySec");
+  if (offset !== 0) { sec.hidden = true; return; }
+  try {
+    const r = await fetch("/api/stats/today"); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Fehler");
+    today = d; sec.hidden = false; renderToday();
+  } catch { sec.hidden = true; }
+  todayTimer = setTimeout(() => { if (document.visibilityState === "visible") loadToday(); else todayTimer = setTimeout(loadToday, 60000); }, 300000);
+}
+const clock = (h) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${String(Math.round((h % 1) * 60) % 60).padStart(2, "0")}`;
+// weiche Kurve durch Punkte, monoton (Fritsch-Carlson): kein Überschwingen unter 0 oder über Spitzen
+function smooth(pts) {
+  const n = pts.length; if (!n) return "";
+  let d = `M${pts[0][0]},${pts[0][1]}`; if (n === 1) return d;
+  const m = [], t = new Array(n);
+  for (let i = 0; i < n - 1; i++) { const dx = pts[i + 1][0] - pts[i][0]; m.push(dx ? (pts[i + 1][1] - pts[i][1]) / dx : 0); }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], s2 = a * a + b * b;
+    if (s2 > 9) { const k = 3 / Math.sqrt(s2); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h = (x1 - x0) / 3;
+    d += `C${x0 + h},${y0 + t[i] * h} ${x1 - h},${y1 - t[i + 1] * h} ${x1},${y1}`;
+  }
+  return d;
+}
+function renderToday() {
+  const D = today, nums = $("todayNums"), box = $("todayChart"), hint = $("todayHint"), leg = $("todayLegend");
+  document.querySelectorAll("#todayMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === todayMode)));
+  nums.replaceChildren(); box.replaceChildren(); leg.replaceChildren();
+  if (!D.ready) { $("todayMode").hidden = true; hint.textContent = D.reason; return; }
+  $("todayMode").hidden = false;
+  const num = (v, l) => { const d = el("div"); d.append(el("b", null, v), el("span", null, l)); nums.append(d); };
+  num(hm(D.so_far_ms), "bis jetzt");
+  const diff = (D.expected_ms - D.typical_ms) / Math.max(D.typical_ms, 1);
+  num(`ca. ${hm(Math.round(D.expected_ms / 300000) * 300000)}`, Math.abs(diff) < 0.1 ? `erwartet bis Mitternacht, wie an einem üblichen ${D.weekday}`
+      : `erwartet bis Mitternacht, ${diff > 0 ? "mehr" : "weniger"} als an einem üblichen ${D.weekday}`);
+  if (D.peak) num(`${D.peak.from}–${D.peak.to} Uhr`, "am meisten wohl");
+
+  const N = D.now, hcur = Math.floor(N), fnow = N - hcur;
+  const sumMode = todayMode === "sum";
+  // Werte je Stunde; die laufende Stunde = bisher + was in ihr noch zu erwarten ist
+  const act = D.actual.map((v, h) => h < hcur ? v : h === hcur ? Math.min(60, v + D.forecast[h] * (1 - fnow)) : null);
+  const cum = (arr, from = 0, start = 0) => { let c = start; return arr.map((v, h) => h < from ? null : (c += v)); };
+  let series;
+  if (!sumMode) series = {act, fc: D.forecast, low: D.low, high: D.high};
+  else {
+    const soFar = D.so_far_ms / 60000;
+    const rest = D.forecast.map((v, h) => h < hcur ? 0 : h === hcur ? v * (1 - fnow) : v);
+    const lowR = D.low.map((v, h) => h < hcur ? 0 : h === hcur ? v * (1 - fnow) : v);
+    const highR = D.high.map((v, h) => h < hcur ? 0 : h === hcur ? v * (1 - fnow) : v);
+    let c = 0;
+    series = {act: D.actual.map((v, h) => h < hcur ? (c += v) : h === hcur ? soFar : null),
+              fc: cum(D.typical), proj: cum(rest, hcur, soFar), low: cum(lowR, hcur, soFar), high: cum(highR, hcur, soFar)};
+  }
+
+  const W = Math.max(300, box.clientWidth), H = 210, padL = 46, padB = 24, padT = 16;
+  const plotW = W - padL - 6, plotH = H - padT - padB;
+  const all = [...series.fc, ...(series.high || []), ...series.act, ...(series.proj || [])].filter(v => v != null);
+  const maxV = Math.max(sumMode ? 30 : 10, ...all);
+  const step = sumMode ? [15, 30, 60, 120, 180, 240].find(s => maxV / s <= 4) || 360 : [5, 10, 15, 20, 30].find(s => maxV / s <= 4) || 60;
+  const top = Math.ceil(maxV / step) * step;
+  const x = (h) => padL + (h / 24) * plotW, y = (v) => padT + plotH - (v / top) * plotH, yB = y(0);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, height: H});
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    svg.append(sv("line", {x1: padL, x2: W, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}));
+    const t = sv("text", {x: padL - 8, y: y(v) + 4, "text-anchor": "end"});
+    t.textContent = v === 0 ? "0" : sumMode ? (v % 60 ? `${(v / 60).toLocaleString("de-DE")} h` : `${v / 60} h`) : `${v} Min`; svg.append(t);
+  }
+  for (const h of [0, 3, 6, 9, 12, 15, 18, 21, 24]) {
+    if (plotW < 420 && h % 6) continue;
+    const t = sv("text", {x: x(h), y: H - 6, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle"});
+    t.textContent = `${h} Uhr`.replace(" Uhr", plotW < 420 ? "" : " Uhr"); svg.append(t);
+  }
+  const mus = css("--c-music"), soft = css("--ink-soft");
+  // pro Stunde: Punkte in der Stundenmitte; aufsummiert: am Stundenende
+  const px = (h) => sumMode ? h + 1 : h + 0.5;
+  const pts = (arr, from = 0, to = 24) => arr.map((v, h) => v == null || h < from || h >= to ? null : [x(px(h)), y(v)]).filter(Boolean);
+  const edge = (arr) => sumMode ? [[x(0), y(0)]] : [[x(0), y(arr[0] ?? 0)]];
+  // übliche Spanne
+  if (series.low) {
+    const from = sumMode ? hcur : 0;
+    const hi = pts(series.high, from), lo = pts(series.low, from);
+    if (sumMode && hi.length) { hi.unshift([x(N), y(D.so_far_ms / 60000)]); lo.unshift([x(N), y(D.so_far_ms / 60000)]); }
+    else if (!sumMode) { hi.unshift(...edge(series.high)); hi.push([x(24), y(series.high[23])]); lo.unshift(...edge(series.low)); lo.push([x(24), y(series.low[23])]); }
+    if (hi.length > 1) {
+      const back = smooth(lo.slice().reverse(), yB).replace(/^M/, "L");
+      svg.append(sv("path", {d: smooth(hi, yB) + back + "Z", fill: mus, opacity: .14}));
+    }
+  }
+  // Vorhersage bzw. üblicher Tag (gestrichelt)
+  const f = pts(series.fc); f.unshift(...edge(series.fc)); if (!sumMode) f.push([x(24), y(series.fc[23])]);
+  svg.append(sv("path", {d: smooth(f, yB), fill: "none", stroke: soft, "stroke-width": 2, "stroke-dasharray": "5 5", "stroke-linecap": "round"}));
+  if (series.proj) {
+    const p = pts(series.proj, hcur); p.unshift([x(N), y(D.so_far_ms / 60000)]);
+    svg.append(sv("path", {d: smooth(p, yB), fill: "none", stroke: mus, "stroke-width": 2.5, "stroke-dasharray": "2 6", "stroke-linecap": "round"}));
+  }
+  // heute gehört (Fläche + Linie bis jetzt)
+  const a = sumMode ? [[x(0), y(0)], ...pts(series.act, 0, hcur), [x(N), y(D.so_far_ms / 60000)]]
+                    : [...edge(series.act), ...pts(series.act, 0, hcur + 1)];
+  if (!sumMode && a.length) a.push([x(N), a[a.length - 1][1]]);
+  if (a.length > 1) {
+    const line = smooth(a, yB);
+    svg.append(sv("path", {d: `${line}L${a[a.length - 1][0]},${yB}L${a[0][0]},${yB}Z`, fill: mus, opacity: .28}));
+    svg.append(sv("path", {d: line, fill: "none", stroke: mus, "stroke-width": 2.5, "stroke-linejoin": "round"}));
+  }
+  // jetzt
+  svg.append(sv("line", {x1: x(N), x2: x(N), y1: padT - 4, y2: yB, stroke: css("--ink"), "stroke-width": 1.5, "stroke-dasharray": "2 3"}));
+  const nl = sv("text", {class: "nowlbl", x: x(N) + (N > 21 ? -6 : 6), y: padT + 8, "text-anchor": N > 21 ? "end" : "start"});
+  nl.textContent = `jetzt ${clock(N)}`; svg.append(nl);
+  svg.append(sv("line", {x1: padL, x2: W, y1: yB, y2: yB, stroke: soft, "stroke-width": 1}));
+  // Tooltip je Stunde
+  for (let h = 0; h < 24; h++) {
+    const hit = sv("rect", {class: "hit", x: x(h), y: padT, width: plotW / 24, height: plotH, tabindex: 0,
+      "aria-label": `${h} bis ${h + 1} Uhr: erwartet ${Math.round(D.forecast[h])} Minuten${h <= hcur ? `, gehört ${Math.round(D.actual[h])} Minuten` : ""}`});
+    const show = (ev) => showTip(hit, (t) => {
+      t.append(el("div", null, `${h}–${h + 1} Uhr`));
+      if (h <= hcur) tipRow(t, mus, `${Math.round(D.actual[h])} Min`, h === hcur ? "bisher gehört" : "gehört");
+      tipRow(t, soft, `${Math.round(D.forecast[h])} Min`, h < hcur ? "erwartet war" : "erwartet");
+      t.append(el("div", "sub", `üblich ${Math.round(D.low[h])}–${Math.round(D.high[h])} Min`));
+    }, ev);
+    hit.addEventListener("pointermove", show); hit.addEventListener("focus", () => show());
+    hit.addEventListener("pointerleave", hideTip); hit.addEventListener("blur", hideTip);
+    svg.append(hit);
+  }
+  box.append(svg);
+  box.setAttribute("aria-label", `Heute bisher ${hm(D.so_far_ms)} gehört, erwartet bis Mitternacht etwa ${hm(D.expected_ms)}.`);
+  for (const [cls, label] of [["sw", "heute gehört"], ["dash", sumMode ? "üblicher Tag" : "Vorhersage"], ["band", "übliche Spanne"]]) {
+    const s2 = el("span"); const i = el("i", cls); if (cls === "sw") i.style.background = mus; s2.append(i, document.createTextNode(label)); leg.append(s2);
+  }
+  if (sumMode) { const s2 = el("span"); const i = el("i", "dash"); i.style.borderTopColor = mus; i.style.borderTopStyle = "dotted"; s2.append(i, document.createTextNode("hochgerechnet")); leg.append(s2); }
+  const wk = D.weeks ? ` und dem ${D.weekday} ${D.weeks === 1 ? "der Vorwoche" : "der letzten zwei Wochen"}` : "";
+  hint.textContent = `Vorhersage aus den letzten ${D.days} Tagen${wk}. Jüngere Tage zählen mehr. Was du heute schon gehört hast, passt den Rest des Tages an.`;
+}
+document.querySelectorAll("#todayMode button").forEach(b => b.onclick = () => { todayMode = b.dataset.m; renderToday(); });
+window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (data && data.totals.ms) renderChart(); if (today) renderToday(); }, 150); });
 
 /* ---------- Genres ---------- */
 function bar(frac) { const tr = el("div", "track"); const f = el("div", "fill"); f.style.width = Math.max(0.5, frac * 100).toFixed(1) + "%"; tr.append(f); return tr; }

@@ -965,6 +965,12 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         data["genres_pending"] = shared.enricher.pending() if shared.enricher else 0
         return jsonify(data)
 
+    @app.get("/api/stats/today")
+    def stats_today():
+        if (r := need_history()):
+            return r
+        return jsonify(shared.stats.day_forecast())
+
     @app.get("/api/genre")
     def genre():
         if (r := need_history()):

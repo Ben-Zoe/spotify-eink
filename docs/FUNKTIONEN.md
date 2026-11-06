@@ -17,7 +17,7 @@ Die Kurzfassung steht im [README](../README.md), die Einrichtung in der [Install
 - **Musik**: Spotify durchsuchen und abspielen, automatische Playlists, deine Playlists
 - **Neu**: neue Alben/Singles deiner Künstler, neue Podcast-Folgen, **Discover Weekly und Release Radar jede Woche gesichert**
 - **Verlauf**: alles, was auf deinem Konto lief, Podcasts mit Weiterhören
-- **Statistik und Rückblick**: Hörzeit pro Tag/Monat/Jahr, Top-Listen, Genres, Hörtyp, dein eigenes „Wrapped“ als Bild und Playlist
+- **Statistik und Rückblick**: Hörzeit pro Tag/Monat/Jahr, Vorhersage für den heutigen Tag, Top-Listen, Genres, Hörtyp, dein eigenes „Wrapped“ als Bild und Playlist
 - **System**: Pi-Werte, Einstellungen, **Updates per Knopf**, Neustart/Herunterfahren, Protokoll, Spotify-Anfragen des Tages
 - **Login** mit Rollen (Admin, Mitglied, Gast), automatisches Abmelden nach 30 Minuten ohne Bedienung
 
@@ -85,6 +85,7 @@ Läuft automatisch mit, Seiten **Verlauf** und **Statistik** in der Webapp.
 - **Lücken:** Alle 30 Min holt der Pi zusätzlich Spotifys „Zuletzt gespielt“ (die letzten 50 Songs) und ergänzt, was lief, während er aus war. Podcasts liefert Spotify dort nicht.
 - **Vergangenheit importieren:** spotify.com → Konto → Datenschutzeinstellungen → „Erweiterter Streamingverlauf“ anfordern. Die ZIP-Datei aus der Mail auf der Verlauf-Seite hochladen. Doppelte Einträge werden erkannt. Auch die einfachen „Kontodaten“ (letztes Jahr) gehen.
 - **Genres:** kommen aus der Apple-Music-Suche (iTunes) und von Deezer (kostenlos, nur der Künstlername wird gesendet), Spotify nur als letzter Ersatz. Die feinen Genres werden zu Hauptgenres wie Hip-Hop, Rock oder Elektronik zusammengefasst (`genres.py`). Abschalten: `[history] online_genres = false`.
+- **Heute mit Vorhersage:** Oben in der Statistik zeigt eine Kurve, wie viel du heute pro Stunde gehört hast und wie der restliche Tag voraussichtlich verläuft. Dazu kommt die übliche Spanne als Fläche, umschaltbar auf „aufsummiert“. Die Vorhersage nimmt die letzten 7 Tage (jüngere zählen mehr) und denselben Wochentag der letzten zwei Wochen. Was heute schon gehört wurde, passt den Rest des Tages an, umso stärker, je später es ist. Ab drei Tagen Verlauf.
 - **Daten:** alles lokal in `history.db` (SQLite) und im NAS-Backup.
 
 ## Was das Display zeigt

@@ -13,7 +13,7 @@
 - **Zwei Stile:** Papier (schlicht wie das E-Ink-Display) oder Modern (Glas und Farbverläufe), jeweils hell, dunkel oder automatisch. Jeder Benutzer wählt selbst.
 - **Layouts:** sechs Vorlagen fürs Display (Klassisch, Großes Cover, Nur Text, Minimal, Cover-Vollbild, Uhr + Song) und ein Baukasten für eigene Layouts mit Live-Vorschau.
 - **Bühne:** Vollbild-Visualisierung des laufenden Songs in sechs Darstellungen (Ring, Röhren, Balken, Säulen, Welle, Linie) mit frei wählbarer Farbe. Live zur Musik, wenn der Pi selbst spielt.
-- **Verlauf, Statistik, Rückblick:** jede Wiedergabe gespeichert. Hörzeit, Genres, Top-Songs, Geräte, Serien und ein Rückblick als teilbares Bild.
+- **Verlauf, Statistik, Rückblick:** jede Wiedergabe gespeichert. Hörzeit, Vorhersage für den Tag, Genres, Top-Songs, Geräte, Serien und ein Rückblick als teilbares Bild.
 - **Neu:** neue Alben deiner Künstler, neue Podcast-Folgen. Discover Weekly und Release Radar werden jede Woche gesichert.
 - **Pi als Lautsprecher:** offizieller Spotify-Client (Soloist) mit USB-Soundkarte und 10-Band-Equalizer.
 - **Rund um den Pi:**

@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Statistik → Heute:** Kurve mit der Hörzeit pro Stunde und einer Vorhersage für den restlichen Tag, dazu die übliche Spanne und die Zeit, in der du wohl am meisten hörst. Grundlage sind die letzten 7 Tage und derselbe Wochentag der Vorwochen; was heute schon lief, passt den Rest an. Umschaltbar auf „aufsummiert“
 - **Fernzugriff über Tailscale:** neue Seite System → Fernzugriff. Tailscale per Knopf installieren, anmelden, ein- und ausschalten, optional HTTPS unter `…ts.net`. Inklang ist dann unterwegs erreichbar, ohne Portfreigabe. Braucht einmal `./update.sh` per SSH (neue Rechte für die Installation)
 - **Zwei Stile für die Webapp:** „Papier“ (wie bisher) und „Modern“ (wie die Bühne: Glas-Karten, runde Knöpfe, Farbverläufe), jeweils hell, dunkel oder automatisch. Jeder wählt unter Konto → Darstellung selbst; den Standard legt ein Admin unter System → Einstellungen fest. Die Bühne folgt dem Stil, auch hell und im flachen Papier-Look. Anmeldeseite, Update-/Neustart-Hinweis, „Seite nicht gefunden“ und die Farben beim Start vom Handy-Startbildschirm passen sich ebenfalls an; die Anmeldeseite merkt sich dafür den zuletzt benutzten Stil im Browser
 - **Layouts fürs Display:** neuer Tab „Layout“ (Admins) mit sechs Vorlagen und einem Baukasten für eigene Layouts – Bausteine ziehen und skalieren, Eigenschaften einstellen, Live-Vorschau vom Pi mit echten und Beispieldaten, Rückgängig, Export/Import. „Aufs Display“ macht ein Layout aktiv; Klassisch bleibt Standard und unverändert. Eigene Layouts sind im Backup

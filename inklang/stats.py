@@ -191,6 +191,98 @@ class Stats:
                     best_weekday=WEEKDAYS[max(range(7), key=lambda d: days[d])] if any(days) else None,
                     devices=devices, discoveries=discoveries, streak=self.streaks(P))
 
+    # ------------------------------------------------------------ Tagesvorhersage
+    FC_DAYS = 7          # so viele zurückliegende Tage fließen ein (jüngere zählen mehr)
+    FC_DECAY = 0.8       # Gewicht pro Tag weiter zurück
+    FC_WEEKLY = 0.5      # Anteil „gleicher Wochentag vor einer/zwei Wochen“ an der Vorhersage
+
+    def _hourly_minutes(self, start: datetime, days: int) -> list[list[float]]:
+        """Hörminuten je Stunde für `days` Tage ab `start` (lokale Mitternacht). Lange Wiedergaben
+        (Podcasts) werden über die Stunden verteilt, in denen sie liefen."""
+        t0 = start.timestamp()
+        t1 = (start + timedelta(days=days)).timestamp()
+        grid = [[0.0] * 24 for _ in range(days)]
+        rows = self.h.query("SELECT started_at, listened_ms FROM plays WHERE started_at < ? AND started_at + listened_ms / 1000.0 > ?",
+                            (t1, t0))
+        for r in rows:
+            a = max(r["started_at"], t0)
+            b = min(r["started_at"] + (r["listened_ms"] or 0) / 1000.0, t1)
+            while a < b:
+                dt = datetime.fromtimestamp(a)
+                nxt = (dt.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)).timestamp()
+                seg = min(b, nxt) - a
+                day = (dt.date() - start.date()).days
+                if 0 <= day < days:
+                    grid[day][dt.hour] += seg / 60.0
+                a += seg if seg > 0 else 1
+        return [[min(60.0, v) for v in d] for d in grid]
+
+    def day_forecast(self, now: datetime | None = None) -> dict:
+        """Wie viel heute über den Tag voraussichtlich gehört wird – je Stunde.
+
+        Grundlage: die letzten 7 Tage (jüngere stärker gewichtet) und derselbe Wochentag vor einer
+        und zwei Wochen. Was heute schon gehört wurde, schiebt den Rest des Tages nach oben oder
+        unten (je später am Tag, desto stärker)."""
+        now = now or datetime.now()
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        first = self.first_ts()
+        lookback = 14
+        grid = self._hourly_minutes(today - timedelta(days=lookback), lookback + 1)
+        actual = grid[lookback]
+        first_day = datetime.fromtimestamp(first).replace(hour=0, minute=0, second=0, microsecond=0) if first else today
+        avail = lambda back: today - timedelta(days=back) >= first_day   # noqa: E731  Tag liegt in der Aufzeichnung?
+
+        recent = [(grid[lookback - k], self.FC_DECAY ** (k - 1)) for k in range(1, self.FC_DAYS + 1) if avail(k)]
+        weekly = [(grid[lookback - k], w) for k, w in ((7, 2.0), (14, 1.0)) if avail(k)]
+        if len(recent) < 3:
+            return {"ready": False, "days": len(recent),
+                    "reason": "Für eine Vorhersage braucht es mindestens drei Tage Verlauf."}
+
+        def mean(samples):
+            tw = sum(w for _, w in samples)
+            return [sum(d[h] * w for d, w in samples) / tw for h in range(24)]
+        base = mean(recent)
+        if weekly:
+            wk = mean(weekly)
+            base = [(1 - self.FC_WEEKLY) * base[h] + self.FC_WEEKLY * wk[h] for h in range(24)]
+        # leicht glätten: eine Stunde früher/später hört man oft genauso
+        base = [0.25 * base[max(h - 1, 0)] + 0.5 * base[h] + 0.25 * base[min(h + 1, 23)] for h in range(24)]
+
+        # Spannweite: mittlere Hälfte der einzelnen Tage (25.–75. Perzentil)
+        samples = [d for d, _ in recent] + [d for d, _ in weekly]
+        def q(vals, p):
+            v = sorted(vals); i = p * (len(v) - 1); lo = int(i)
+            return v[lo] + (v[min(lo + 1, len(v) - 1)] - v[lo]) * (i - lo)
+        sm = lambda v: [0.25 * v[max(h - 1, 0)] + 0.5 * v[h] + 0.25 * v[min(h + 1, 23)] for h in range(24)]   # noqa: E731
+        low = sm([q([d[h] for d in samples], .25) for h in range(24)])
+        high = [min(60.0, v) for v in sm([q([d[h] for d in samples], .75) for h in range(24)])]
+
+        # heute bisher vs. erwartet bisher → Rest des Tages anpassen
+        hnow = now.hour + now.minute / 60
+        frac = hnow / 24
+        so_far = sum(actual)
+        exp_so_far = sum(base[h] for h in range(now.hour)) + base[now.hour] * (now.minute / 60)
+        ratio = (so_far + 15) / (exp_so_far + 15)                # +15 Min: ein Song mehr oder weniger kippt nichts
+        factor = 1 + (max(0.6, min(1.5, ratio)) - 1) * 0.7 * frac   # vormittags viel gehört heißt nicht automatisch abends viel
+        fc = [min(60.0, base[h] * (factor if h >= now.hour else 1)) for h in range(24)]
+        rest = fc[now.hour] * (1 - now.minute / 60) + sum(fc[h] for h in range(now.hour + 1, 24))
+        expected = so_far + rest
+
+        # wann voraussichtlich am meisten (2-Stunden-Fenster, noch vor uns)
+        win = None
+        cand = [(fc[h] + fc[h + 1], h) for h in range(now.hour, 23)]
+        if cand:
+            v, h = max(cand)
+            if v >= 6:
+                win = {"from": h, "to": h + 2, "minutes": round(v)}
+
+        r1 = lambda xs: [round(x, 1) for x in xs]   # noqa: E731
+        return {"ready": True, "now": round(hnow, 3), "weekday": WEEKDAYS[now.weekday()],
+                "actual": r1(actual), "forecast": r1(fc), "typical": r1(base), "low": r1(low), "high": r1(high),
+                "so_far_ms": round(so_far * 60000), "expected_ms": round(expected * 60000),
+                "typical_ms": round(sum(base) * 60000), "factor": round(factor, 2), "peak": win,
+                "days": len(recent), "weeks": len(weekly)}
+
     def genres(self, P: dict, genres_of=None) -> dict:
         genres_of = genres_of if genres_of is not None else self._artist_genres()
         main_ms: Counter[str] = Counter()
