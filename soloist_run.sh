@@ -10,8 +10,16 @@ BIN="$HOME/.local/lib/inklang/soloist/soloist"
 [ -x "$BIN" ] || "$APP_DIR/soloist_update.sh" --no-restart || exit 1
 
 args=(--device-name "${INKLANG_DEVICE_NAME:-Inklang}" --api-key "$SOLOIST_API_KEY"
-      --ws "127.0.0.1:${INKLANG_SOLOIST_PORT:-47123}" --initial-volume "${INKLANG_INITIAL_VOLUME:-60}"
-      --cache-size 300)
+      --ws "127.0.0.1:${INKLANG_SOLOIST_PORT:-47123}" --initial-volume "${INKLANG_INITIAL_VOLUME:-60}")
+# Zwischenspeicher in MB (Standard 300). 0 = Soloist ohne eigenen Zwischenspeicher starten (zum Eingrenzen von Fehlern)
+cache="${INKLANG_SOLOIST_CACHE:-300}"
+[ "$cache" != 0 ] && args+=(--cache-size "$cache")
+# Weitere Soloist-Optionen zum Testen, z. B. mehr Protokoll (welche es gibt: soloist --help)
+if [ -n "${INKLANG_SOLOIST_EXTRA:-}" ]; then
+  read -r -a extra <<< "$INKLANG_SOLOIST_EXTRA"
+  args+=("${extra[@]}")
+  echo "Zusätzliche Optionen: $INKLANG_SOLOIST_EXTRA"
+fi
 
 # Ausgabe: Equalizer (falls eingerichtet, er leitet zur Soundkarte weiter), sonst die eingestellte
 # Soundkarte, sonst die erste USB-Soundkarte, sonst Standardausgabe

@@ -142,6 +142,10 @@ class Soloist(threading.Thread):
         with self.lock:
             if t == "auth_state":
                 changed = (m.get("is_active"), m.get("logged_in")) != (self.auth.get("is_active"), self.auth.get("logged_in"))
+                if self.auth.get("logged_in") and not m.get("logged_in"):
+                    log.warning("Soloist hat die Spotify-Sitzung verloren (abgemeldet) – Spotify-Apps müssen Inklang neu wählen")
+                elif self.auth.get("is_active") and m.get("logged_in") and not m.get("is_active"):
+                    log.info("Inklang ist nicht mehr das aktive Spotify-Gerät")
                 self.auth = m
             elif t == "playback_state":
                 self.state, changed = m, True

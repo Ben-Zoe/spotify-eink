@@ -66,6 +66,10 @@ INKLANG_SOLOIST_PORT=47123
 INKLANG_INITIAL_VOLUME=60
 # Bestimmte Ausgabe erzwingen (Name aus: pactl list short sinks), leer = erste USB-Soundkarte
 INKLANG_SINK=
+# Zwischenspeicher in MB, 0 = aus (nur zum Eingrenzen von Fehlern)
+INKLANG_SOLOIST_CACHE=300
+# Weitere Soloist-Optionen, z. B. für mehr Protokoll (siehe: ~/.local/lib/inklang/soloist/soloist --help)
+INKLANG_SOLOIST_EXTRA=
 EOF
 chmod 600 "$ENV_FILE"
 umask 022
