@@ -65,11 +65,23 @@ def _parent(entity: dict | None) -> dict:
     return ((((entity or {}).get("decorations") or {}).get("parent") or {}).get("entity")) or {}
 
 
+# Soloist verliert manchmal mitten in der Wiedergabe die Spotify-Sitzung (meldet sich ab und gleich
+# wieder an, ist danach aber nicht mehr das aktive Gerät – die Spotify-App am PC/Handy verliert die
+# Verbindung). Passiert das, holt Inklang die Wiedergabe einmal von selbst zurück.
+RECOVER_WINDOW = 60     # Neuanmeldung höchstens so viele Sekunden nach dem Abmelden
+RECOVER_DELAY = 4       # so lange warten, ob Soloist von selbst wieder aktiv wird
+RECOVER_GAP = 120       # höchstens ein Rückholversuch pro 2 Minuten (keine Schleifen)
+
+
 class Soloist(threading.Thread):
-    def __init__(self, port: int | None = None, on_change=None, data_dir: Path = DATA_DIR):
+    def __init__(self, port: int | None = None, on_change=None, data_dir: Path = DATA_DIR, on_recover=None):
         super().__init__(name="soloist", daemon=True)
         self.port, self.data_dir = port, data_dir
         self.on_change = on_change or (lambda: None)
+        self.on_recover = on_recover          # f(device_name): Wiedergabe per Web API auf Soloist zurückholen
+        self._drop_at = 0.0                   # wann die Sitzung während der Wiedergabe verloren ging
+        self._last_recover = 0.0
+        self.recoveries = 0
         self.lock = threading.Lock()
         self.connected = False
         self.auth: dict = {}
@@ -142,9 +154,16 @@ class Soloist(threading.Thread):
         with self.lock:
             if t == "auth_state":
                 changed = (m.get("is_active"), m.get("logged_in")) != (self.auth.get("is_active"), self.auth.get("logged_in"))
-                if self.auth.get("logged_in") and not m.get("logged_in"):
-                    log.warning("Soloist hat die Spotify-Sitzung verloren (abgemeldet) – Spotify-Apps müssen Inklang neu wählen")
-                elif self.auth.get("is_active") and m.get("logged_in") and not m.get("is_active"):
+                was_in, now_in = bool(self.auth.get("logged_in")), bool(m.get("logged_in"))
+                if was_in and not now_in:
+                    log.warning("Soloist hat die Spotify-Sitzung verloren (abgemeldet)")
+                    if self.auth.get("is_active") or self.state.get("is_active") or self.state.get("status") == "playing":
+                        self._drop_at = time.time()
+                    self.state["is_active"] = False
+                elif not was_in and now_in and self._drop_at and time.time() - self._drop_at < RECOVER_WINDOW:
+                    self._drop_at = 0.0
+                    threading.Thread(target=self._recover, name="soloist-recover", daemon=True).start()
+                elif self.auth.get("is_active") and now_in and not m.get("is_active"):
                     log.info("Inklang ist nicht mehr das aktive Spotify-Gerät")
                 self.auth = m
             elif t == "playback_state":
@@ -173,6 +192,44 @@ class Soloist(threading.Thread):
             self._send({"type": "command", "command": "get_queue", "limit": 5})
         if changed:
             self.on_change()          # Display-Schleife sofort aufwecken
+
+    def _recover(self) -> None:
+        """Nach Abmelden + Neuanmeldung: ist Soloist nicht wieder aktiv, Wiedergabe zurückholen."""
+        time.sleep(RECOVER_DELAY)
+        with self.lock:
+            active = bool(self.auth.get("is_active"))
+            name = self.auth.get("device_name") or ""
+        if active:
+            log.info("Soloist ist nach der Neuanmeldung von selbst wieder aktiv")
+            return
+        if time.time() - self._last_recover < RECOVER_GAP:
+            log.warning("Spotify-Apps müssen Inklang neu als Lautsprecher wählen")
+            return
+        self._last_recover = time.time()
+        # 1. Soloist selbst bitten, wieder aktives Gerät zu werden und weiterzuspielen (ohne Web API)
+        try:
+            self._send({"type": "command", "command": "activate"})
+            time.sleep(3)
+            with self.lock:
+                active, status = bool(self.auth.get("is_active")), self.state.get("status")
+            if active:
+                if status != "playing":
+                    self._send({"type": "command", "command": "play"})
+                self.recoveries += 1
+                log.info("Soloist ist wieder das aktive Gerät, Wiedergabe läuft weiter")
+                return
+        except Exception as e:      # noqa: BLE001
+            log.debug("activate fehlgeschlagen: %s", e)
+        # 2. sonst über die Spotify Web API auf den Lautsprecher übertragen
+        if not self.on_recover:
+            log.warning("Spotify-Apps müssen Inklang neu als Lautsprecher wählen")
+            return
+        try:
+            if self.on_recover(name):
+                self.recoveries += 1
+                log.info("Wiedergabe nach der Neuanmeldung von Soloist auf „%s“ zurückgeholt", name or "Inklang")
+        except Exception as e:      # noqa: BLE001 – nie den Soloist-Thread stören
+            log.warning("Wiedergabe zurückholen fehlgeschlagen: %s", e)
 
     # ------------------------------------------------------------ Für Inklang
     def active(self) -> bool:

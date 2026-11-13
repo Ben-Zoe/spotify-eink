@@ -393,7 +393,17 @@ def main() -> None:
         shared.sp = sp
         if not args.fake:
             from .soloist_client import Soloist
-            shared.soloist = Soloist(on_change=shared.wake.set)
+            def recover(name: str) -> bool:
+                """Wiedergabe per Web API auf den Soloist-Lautsprecher zurückholen."""
+                want = (name or "Inklang").casefold()
+                dev = next((d for d in sp.devices() if d.name.casefold() == want), None)
+                if not dev:
+                    log.warning("Lautsprecher „%s“ nicht in der Geräteliste – nicht zurückgeholt", name or "Inklang")
+                    return False
+                if not dev.active:
+                    sp.transfer(dev.id, play=True)
+                return True
+            shared.soloist = Soloist(on_change=shared.wake.set, on_recover=recover)
             shared.soloist.start()
         shared.layouts = layouts.Store()
         from .eq import Equalizer

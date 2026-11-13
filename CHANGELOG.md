@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Soloist holt sich die Wiedergabe zurück:** Verliert Soloist mitten in der Wiedergabe die Spotify-Sitzung (seit Soloist 1.3.10 z. B. beim „Zurück“ in der Spotify-App), wird Inklang automatisch wieder aktives Gerät und spielt weiter – erst über Soloist selbst, notfalls über die Web API. Höchstens einmal pro 2 Minuten, ein bewusster Gerätewechsel bleibt unberührt
 - **Soloist-Fehlersuche:** In `~/.config/inklang/soloist.env` lassen sich der Zwischenspeicher (`INKLANG_SOLOIST_CACHE`, 0 = aus) und zusätzliche Soloist-Optionen (`INKLANG_SOLOIST_EXTRA`) einstellen. Verliert Soloist die Spotify-Sitzung, steht das jetzt im Protokoll
 - **Statistik → Heute:** Kurve mit der Hörzeit pro Stunde und einer Vorhersage für den restlichen Tag, dazu die übliche Spanne und die Zeit, in der du wohl am meisten hörst. Grundlage sind die letzten 7 Tage und derselbe Wochentag der Vorwochen; was heute schon lief, passt den Rest an. Umschaltbar auf „aufsummiert“
 - **Fernzugriff über Tailscale:** neue Seite System → Fernzugriff. Tailscale per Knopf installieren, anmelden, ein- und ausschalten, optional HTTPS unter `…ts.net`. Inklang ist dann unterwegs erreichbar, ohne Portfreigabe. Braucht einmal `./update.sh` per SSH (neue Rechte für die Installation)
