@@ -128,14 +128,23 @@ class WlanLog:
             rows = bucket[k]
             losses = [r[2] for r in rows if r[2] is not None]
             series.append([k * 600, avg(rows, 1), round(max(losses), 1) if losses else None])
-        week = [o for o in (outages or []) if (o.get("end") or o["start"]) > now - 7 * 86400]
-        down = sum(((o.get("end") or now) - o["start"]) for o in week)
+        cut = now - 7 * 86400
+        week = [o for o in (outages or []) if (o.get("end") or o.get("last") or o["start"]) > cut]
+        online_now = bool(cur) and cur[2] is not None and cur[2] < 100
+
+        def end_of(o):
+            if o.get("end"):
+                return o["end"]
+            # noch offen: läuft nur dann noch, wenn das WLAN gerade wirklich weg ist
+            return now if not online_now else (o.get("last") or o["start"])
+        down = sum(max(0, min(end_of(o), now) - max(o["start"], cut)) for o in week)
         tips = []
         if sig is not None and sig < -72:
             tips.append("weak")
         if loss is not None and loss >= 3:
             tips.append("loss")
-        if len(week) >= 2:
+        recent = [o for o in week if o["start"] > now - 2 * 86400]
+        if len(week) >= 2 and (recent or (sig is not None and sig < -65)):
             evening = [o for o in week if 17 <= time.localtime(o["start"]).tm_hour <= 21]
             if len(evening) >= 2 and len(evening) >= len(week) / 2:
                 tips.append("evening")

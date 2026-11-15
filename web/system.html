@@ -408,12 +408,22 @@ function renderWlanChart() {
   }
   const yl = sv("text", {x: 4, y: pt + 10}); yl.textContent = "dBm"; s.append(yl);
   // Paketverlust als rote Striche von unten (0–100 % auf das untere Drittel)
-  const bw = Math.max(1.5, pw / ((t1 - t0) / 600) - 1);
+  const bw = Math.max(1.5, Math.min(pw / ((t1 - t0) / 600) - 1, pw / 48));     // höchstens eine halbe Stunde breit
   S.forEach(r => { if (r[2] > 0) { const hgt = Math.max(2, Math.min(1, r[2] / 100) * ph / 3);
     s.append(sv("rect", {x: x(r[0]), y: pt + ph - hgt, width: bw, height: hgt, fill: css("--red"), opacity: .75})); } });
   // Signal-Linie (Lücken, wo nicht verbunden)
-  let d = "", pen = false;
-  S.forEach(r => { if (r[1] == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(r[0] + 300).toFixed(1)},${y(r[1]).toFixed(1)}`; pen = true; });
+  // Lücken (nicht verbunden oder nicht gemessen, z. B. Pi aus) nicht überbrücken
+  let d = "", pen = false, prev = 0;
+  S.forEach(r => {
+    if (r[1] == null || r[0] - prev > 600) pen = false;
+    prev = r[0];
+    if (r[1] == null) return;
+    d += `${pen ? "L" : "M"}${x(r[0] + 300).toFixed(1)},${y(r[1]).toFixed(1)}`; pen = true;
+  });
+  // einzelne Messpunkte (ohne Nachbarn) als Punkt zeigen
+  S.forEach((r, i) => { if (r[1] == null) return;
+    const lone = (i === 0 || S[i - 1][1] == null || r[0] - S[i - 1][0] > 600) && (i === S.length - 1 || S[i + 1][1] == null || S[i + 1][0] - r[0] > 600);
+    if (lone) s.append(sv("circle", {cx: x(r[0] + 300), cy: y(r[1]), r: 2.5, fill: css("--ink")})); });
   s.append(sv("path", {d, fill: "none", stroke: css("--ink"), "stroke-width": 2, "stroke-linejoin": "round"}));
   for (let i = 0; i <= 4; i++) {
     const tt = t0 + (t1 - t0) * i / 4, t = sv("text", {x: x(tt), y: H - 6, "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle"});

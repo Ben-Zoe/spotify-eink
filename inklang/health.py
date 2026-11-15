@@ -121,9 +121,11 @@ def outages(days: int = 14, path: Path = NETWATCH_LOG) -> list[dict]:
             continue
         t, kind, text = int(parts[0]), parts[1], parts[2]
         if kind == "lost" or cur is None:
-            if cur:
+            if cur:      # kein „wieder da“ (z. B. Neustart dazwischen): Ende = letzter Eintrag, höchstens bis jetzt
+                cur["end"], cur["open"] = cur["last"], True
                 out.append(cur)
-            cur = dict(start=t, end=None, steps=[], reboot=False)
+            cur = dict(start=t, end=None, last=t, steps=[], reboot=False)
+        cur["last"] = t
         if kind == "ok":
             cur["end"] = t
             out.append(cur)
@@ -131,9 +133,13 @@ def outages(days: int = 14, path: Path = NETWATCH_LOG) -> list[dict]:
         elif kind != "lost":
             cur["steps"].append(text)
             cur["reboot"] = cur["reboot"] or kind == "reboot"
+            if kind == "reboot":            # nach dem Neustart beginnt das Protokoll neu
+                cur["end"], cur["open"] = t, True
+                out.append(cur)
+                cur = None
     if cur:
-        out.append(cur)
-    return [o for o in reversed(out) if (o["end"] or o["start"]) >= since]
+        out.append(cur)                     # läuft evtl. noch (end = None)
+    return [o for o in reversed(out) if (o["end"] or o["last"]) >= since]
 
 
 def protection() -> dict:
@@ -254,3 +260,5 @@ class Health(threading.Thread):
             self._write(self.file, s)
         except Exception:
             pass
+        if getattr(self.shared, "wlan", None):      # WLAN-Verlauf seit dem letzten Speichern nicht verlieren
+            self.shared.wlan.save()
