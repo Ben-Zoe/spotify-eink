@@ -31,38 +31,56 @@ install_system() {
   sudo install -d -m 755 /var/lib/inklang
   sudo tee /usr/local/lib/spotify-eink/netwatch.sh >/dev/null <<'NETWATCH'
 #!/bin/bash
-# Inklang WLAN-Wächter (alle 2 Minuten per Timer). Antwortet der Router nicht, Schritt für Schritt:
-# WLAN neu verbinden -> Netzwerkdienst neu starten -> WLAN-Treiber neu laden. Neustart des Pi nur,
-# wenn der WLAN-Chip verschwunden ist oder das Netz in Reichweite ist und trotzdem nichts geht
+# Inklang WLAN-Wächter (alle 30 Sekunden per Timer). Antwortet der Router nicht, Schritt für Schritt
+# nach Dauer des Ausfalls: WLAN neu verbinden (ab 30 s) -> Netzwerkdienst neu starten (ab 1,5 Min)
+# -> WLAN-Treiber neu laden (ab 3 Min), danach im Wechsel weiter. Neustart des Pi nur, wenn der
+# WLAN-Chip verschwunden ist oder das Netz in Reichweite ist und trotzdem 30 Min nichts geht
 # (höchstens alle 6 Stunden). Protokoll für die System-Seite: /var/lib/inklang/netwatch.log
 LOG=/var/lib/inklang/netwatch.log
-STATE=/run/inklang-netwatch
+STATE=/run/inklang-netwatch          # "seit wann weg" und "welcher Schritt zuletzt"
 note() {
   echo "$(date +%s)|$1|$2" >> "$LOG"; logger -t inklang-netwatch "$2"
-  tail -n 80 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; chmod 644 "$LOG"
+  tail -n 120 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; chmod 644 "$LOG"
 }
 online() {
   local gw; gw=$(ip -4 route show default 2>/dev/null | awk '{print $3; exit}')
-  [ -n "$gw" ] && ping -c1 -W3 "$gw" >/dev/null 2>&1 && return 0
+  # 3 Versuche: bei schwachem WLAN geht schon mal ein einzelnes Paket verloren
+  [ -n "$gw" ] && ping -c3 -i0.3 -W2 "$gw" >/dev/null 2>&1 && return 0
   [ "$(nmcli -t -f CONNECTIVITY general 2>/dev/null)" = "full" ]
 }
-n=$(cat "$STATE" 2>/dev/null || echo 0)
+dur() { local s=$1; [ "$s" -lt 90 ] && echo "${s} s" || echo "$(( (s + 30) / 60 )) Min"; }
+now=$(date +%s)
+{ read -r since step < "$STATE"; } 2>/dev/null || { since=0; step=0; }
 if online; then
-  [ "$n" -gt 0 ] && note ok "Netz wieder da (war etwa $((n * 2)) Min weg)"
-  echo 0 > "$STATE"; exit 0
+  [ "${since:-0}" -gt 0 ] && note ok "Netz wieder da (war etwa $(dur $((now - since))) weg)"
+  echo "0 0" > "$STATE"; exit 0
 fi
-n=$((n + 1)); echo "$n" > "$STATE"
-[ "$n" = 1 ] && note lost "Router nicht erreichbar"
+if [ "${since:-0}" = 0 ]; then
+  since=$now; step=0; note lost "Router nicht erreichbar"
+fi
+gone=$((now - since))
 up=$(cut -d. -f1 /proc/uptime)
 if [ ! -e /sys/class/net/wlan0 ] && [ "$up" -gt 600 ] && [ -e /sys/module/brcmfmac ]; then
-  note reboot "WLAN-Chip verschwunden (Treiber abgestürzt), starte den Pi neu"; systemctl reboot; exit 0
+  note reboot "WLAN-Chip verschwunden (Treiber abgestürzt), starte den Pi neu"; echo "0 0" > "$STATE"; systemctl reboot; exit 0
 fi
-case "$n" in
-  2|6|12|20|30|45) note retry "WLAN neu verbinden"; nmcli radio wifi off; sleep 4; nmcli radio wifi on ;;
-  4|9|16|25) note restart "Netzwerkdienst neu starten"; systemctl restart NetworkManager ;;
-  8|35) note driver "WLAN-Treiber neu laden"; modprobe -r brcmfmac_wcc 2>/dev/null; modprobe -r brcmfmac; sleep 2; modprobe brcmfmac ;;
+# Fahrplan: Sekunden seit dem Ausfall -> Schritt (jeder höchstens einmal), danach alle 5 Min im Wechsel
+plan=(30:retry 90:restart 180:driver 300:retry 450:restart 600:driver)
+next=""; idx=0
+for p in "${plan[@]}"; do
+  idx=$((idx + 1)); t=${p%%:*}
+  if [ "$gone" -ge "$t" ] && [ "$step" -lt "$idx" ]; then next=${p##*:}; step=$idx; fi
+done
+if [ -z "$next" ] && [ "$gone" -ge 900 ]; then
+  k=$(( (gone - 600) / 300 + ${#plan[@]} ))
+  if [ "$step" -lt "$k" ]; then step=$k; [ $((k % 2)) = 0 ] && next=retry || next=restart; fi
+fi
+echo "$since $step" > "$STATE"
+case "$next" in
+  retry)   note retry "WLAN neu verbinden"; nmcli radio wifi off; sleep 3; nmcli radio wifi on ;;
+  restart) note restart "Netzwerkdienst neu starten"; systemctl restart NetworkManager ;;
+  driver)  note driver "WLAN-Treiber neu laden"; modprobe -r brcmfmac_wcc 2>/dev/null; modprobe -r brcmfmac; sleep 2; modprobe brcmfmac ;;
 esac
-if [ "$n" -ge 15 ] && [ $((n % 15)) = 0 ] && [ "$up" -gt 21600 ]; then
+if [ "$gone" -ge 1800 ] && [ "$up" -gt 21600 ] && [ $(( (gone / 30) % 60 )) = 0 ]; then
   con=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless" {print $1; exit}')
   ssid=$(nmcli -g 802-11-wireless.ssid connection show "$con" 2>/dev/null)
   if [ -n "$ssid" ] && nmcli -t -f SSID device wifi list --rescan yes 2>/dev/null | grep -qxF "$ssid"; then
@@ -74,7 +92,7 @@ NETWATCH
   sudo chmod 755 /usr/local/lib/spotify-eink/netwatch.sh
   printf '[Unit]\nDescription=Inklang WLAN-Wächter\n\n[Service]\nType=oneshot\nExecStart=/usr/local/lib/spotify-eink/netwatch.sh\n' \
     | sudo tee /etc/systemd/system/inklang-netwatch.service >/dev/null
-  printf '[Unit]\nDescription=Inklang WLAN-Wächter alle 2 Minuten\n\n[Timer]\nOnBootSec=3min\nOnUnitActiveSec=2min\nAccuracySec=15s\n\n[Install]\nWantedBy=timers.target\n' \
+  printf '[Unit]\nDescription=Inklang WLAN-Wächter alle 30 Sekunden\n\n[Timer]\nOnBootSec=2min\nOnUnitActiveSec=30s\nAccuracySec=5s\n\n[Install]\nWantedBy=timers.target\n' \
     | sudo tee /etc/systemd/system/inklang-netwatch.timer >/dev/null
 
   echo "==> Hardware-Watchdog: startet den Pi neu, falls er komplett hängt"
@@ -94,7 +112,8 @@ NETWATCH
   sudo systemctl daemon-reexec        # übernimmt auch den Hardware-Watchdog
   sudo systemctl daemon-reload
   sudo systemctl enable spotify-eink.service
-  sudo systemctl enable --now inklang-netwatch.timer
+  sudo systemctl enable inklang-netwatch.timer
+  sudo systemctl restart inklang-netwatch.timer      # neuer Takt sofort
 
   # Fingerabdruck der root-Teile: daran erkennt die Webapp, ob nach einem Update
   # per Knopf noch einmal ./update.sh nötig ist (Berechnung identisch in updater.py)

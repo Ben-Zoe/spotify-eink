@@ -419,6 +419,9 @@ def main() -> None:
         shared.updater = Updater(APP_DIR, restart=(lambda: log.info("Demo: Neustart nach Update übersprungen"))
                                  if args.fake else None)
         shared.updater.start()
+        from .wlan import WlanLog
+        (APP_DIR / "cache").mkdir(exist_ok=True)
+        shared.wlan = WlanLog(APP_DIR / "cache" / "wlan.json", demo=args.fake)
         from .scheduler import Scheduler
         shared.scheduler = Scheduler(shared)
         shared.scheduler.start()

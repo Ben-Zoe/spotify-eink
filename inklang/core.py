@@ -280,6 +280,7 @@ class Shared:
         self.updater = None
         self.tls = None
         self.tailscale = None           # Fernzugriff über Tailscale (tailscale.py)
+        self.wlan = None                # WLAN-Qualität im Minutentakt (wlan.py)
         self.servers = None
         self.soloist = None             # lokaler Spotify-Soloist-Lautsprecher (WebSocket)
         self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)

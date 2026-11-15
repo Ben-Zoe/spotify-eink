@@ -69,6 +69,16 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 .warn summary { cursor: pointer; font-weight: 700; }
 .warn .log { margin-top: 6px; max-height: 220px; }
 .warn .actions { margin-top: 10px; }
+/* WLAN-Qualität */
+.wstate { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.wstate b { font-size: clamp(26px, 6vw, 34px); font-weight: 800; letter-spacing: -0.02em; }
+.wstate span { color: var(--ink-soft); }
+.wstate i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; align-self: center; background: var(--ink-soft); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sw { width: 10px; height: 10px; display: inline-block; }
+.legend .ln { width: 16px; height: 2px; display: inline-block; }
+.wstate.good i { background: var(--c-music); } .wstate.ok i { background: var(--c-podcast); } .wstate.bad i { background: var(--red); }
 .evlist { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
 .evlist li { padding: 7px 0; border-bottom: 1px solid var(--rule); }
 .evlist b { font-variant-numeric: tabular-nums; }
@@ -138,6 +148,16 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
     <p class="hint">Neustarts und WLAN-Aussetzer der letzten 14 Tage. Hängt etwas, starten Wachhund, WLAN-Wächter und Hardware-Watchdog es von selbst neu.</p>
     <ul class="facts" id="stabFacts"></ul>
     <div id="stabMore"></div>
+  </section>
+
+  <section aria-labelledby="hWlan" id="wlan" hidden>
+    <h2 id="hWlan">WLAN</h2>
+    <p class="hint">Signal, Datenrate und Paketverlust zum Router, jede Minute gemessen. Verlauf der letzten 24 Stunden.</p>
+    <div class="wstate" id="wState"></div>
+    <ul class="facts" id="wFacts"></ul>
+    <div class="chart" id="wChart"></div>
+    <div class="legend" id="wLegend"></div>
+    <div id="wTips"></div>
   </section>
 
   <section aria-labelledby="hSet" id="einstellungen">
@@ -339,7 +359,71 @@ async function loadSystem() {
   renderTemps(d.temps);
   renderBackupFacts(d.backup);
   if (d.health) renderHealth(d.health);
+  renderWlan(d.wlan);
 }
+
+/* ---------- WLAN-Qualität ---------- */
+let wlanData = null;
+function renderWlan(W) {
+  wlanData = W;
+  const sec = $("wlan");
+  if (!W || !W.samples) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const n = W.now || {}, sig = W.signal_1h ?? n.dbm;
+  const cls = sig == null ? "bad" : sig >= -65 ? "good" : sig >= -72 ? "ok" : "bad";
+  const st = $("wState"); st.className = "wstate " + cls; st.replaceChildren();
+  st.append(el("i"), el("b", null, W.level[0].toUpperCase() + W.level.slice(1)),
+            el("span", null, sig != null ? `${Math.round(sig)} dBm im Schnitt der letzten Stunde` : "gerade keine Verbindung"));
+  const f = $("wFacts"); f.replaceChildren();
+  const add = (k, v) => { const li = el("li"); li.append(el("span", null, k), el("span", null, v)); f.append(li); };
+  if (n.dbm != null) add("Signal jetzt", `${Math.round(n.dbm)} dBm`);
+  if (n.bitrate != null) add("Datenrate", `${n.bitrate.toLocaleString("de-DE")} MBit/s`);
+  if (W.loss_1h != null) add("Paketverlust zum Router", `${W.loss_1h.toLocaleString("de-DE")} % (letzte Stunde)`);
+  if (n.rtt != null) add("Antwortzeit Router", `${Math.round(n.rtt)} ms`);
+  add("Ausfälle (7 Tage)", W.outages_7d ? `${W.outages_7d}, zusammen ${span(W.down_7d_s)}` : "keine");
+  renderWlanChart();
+  const tips = $("wTips"); tips.replaceChildren();
+  const T = {
+    weak: "Das Signal ist schwach. Ab etwa −72 dBm reißt die Verbindung bei kleinen Störungen ab, dann hakt Spotify und Inklang verliert den Kontakt. Hilft am meisten: den Pi näher zum Router stellen, weg von Metall, USB-Kabeln und dem DAC-Netzteil, oder ein Repeater in der Nähe. Am stabilsten ist ein Netzwerkkabel über einen Micro-USB-OTG-Hub mit LAN-Anschluss (Chip RTL8152/8153 oder AX88179).",
+    loss: "Viele Pakete gehen schon auf dem Weg zum Router verloren. Das bremst Downloads und kann Spotify kurz abreißen lassen. Am Router das 2,4-GHz-WLAN auf Kanal 1, 6 oder 11 und 20 MHz Breite stellen, und den Pi besser platzieren.",
+    evening: "Die Ausfälle häufen sich am Abend. Typisch für Störungen um diese Zeit: Mikrowelle (funkt auf 2,4 GHz), mehr WLAN-Verkehr bei dir und den Nachbarn. Bei schwachem Signal reicht das schon.",
+  };
+  (W.tips || []).forEach(k => tips.append(el("div", "tipbox", T[k])));
+}
+function renderWlanChart() {
+  const W = wlanData, box = $("wChart"), leg = $("wLegend"); box.replaceChildren(); leg.replaceChildren();
+  const S = (W.series || []).filter(r => r[1] != null || r[2] != null);
+  if (S.length < 2) { box.append(el("p", "muted", "Noch zu wenige Messwerte – der Verlauf füllt sich in den nächsten Minuten.")); return; }
+  const Wd = Math.max(300, box.clientWidth), H = 190, pl = 52, pb = 24, pt = 10, pw = Wd - pl - 4, ph = H - pt - pb;
+  const t0 = S[0][0], t1 = S[S.length - 1][0] + 600, lo = -90, hi = -40;
+  const x = (t) => pl + (t - t0) / Math.max(1, t1 - t0) * pw, y = (v) => pt + ph - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * ph;
+  const s = sv("svg", {viewBox: `0 0 ${Wd} ${H}`, height: H, role: "img",
+    "aria-label": `WLAN-Signal der letzten 24 Stunden, zuletzt ${S[S.length - 1][1] ?? "?"} dBm`});
+  // Bereiche: gut / mäßig / schwach
+  [[-40, -65, "--c-music", .07], [-65, -72, "--c-podcast", .08], [-72, -90, "--red", .07]].forEach(([a, b, c, o]) =>
+    s.append(sv("rect", {x: pl, y: y(a), width: pw, height: y(b) - y(a), fill: css(c), opacity: o})));
+  for (const v of [-50, -60, -70, -80, -90]) {
+    s.append(sv("line", {x1: pl, x2: Wd, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}));
+    const t = sv("text", {x: pl - 6, y: y(v) + 4, "text-anchor": "end"}); t.textContent = `${v}`; s.append(t);
+  }
+  const yl = sv("text", {x: 4, y: pt + 10}); yl.textContent = "dBm"; s.append(yl);
+  // Paketverlust als rote Striche von unten (0–100 % auf das untere Drittel)
+  const bw = Math.max(1.5, pw / ((t1 - t0) / 600) - 1);
+  S.forEach(r => { if (r[2] > 0) { const hgt = Math.max(2, Math.min(1, r[2] / 100) * ph / 3);
+    s.append(sv("rect", {x: x(r[0]), y: pt + ph - hgt, width: bw, height: hgt, fill: css("--red"), opacity: .75})); } });
+  // Signal-Linie (Lücken, wo nicht verbunden)
+  let d = "", pen = false;
+  S.forEach(r => { if (r[1] == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(r[0] + 300).toFixed(1)},${y(r[1]).toFixed(1)}`; pen = true; });
+  s.append(sv("path", {d, fill: "none", stroke: css("--ink"), "stroke-width": 2, "stroke-linejoin": "round"}));
+  for (let i = 0; i <= 4; i++) {
+    const tt = t0 + (t1 - t0) * i / 4, t = sv("text", {x: x(tt), y: H - 6, "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle"});
+    t.textContent = hm(tt); s.append(t);
+  }
+  box.append(s);
+  const item = (color, text, line) => { const sp = el("span"); const i = el("i", line ? "ln" : "sw"); i.style.background = color; sp.append(i, document.createTextNode(text)); leg.append(sp); };
+  item(css("--ink"), "Signal", true); item(css("--red"), "Paketverlust");
+}
+window.addEventListener("resize", () => { if (wlanData && !$("wlan").hidden) renderWlanChart(); });
 
 /* ---------- Stabilität: Vorfälle, WLAN-Aussetzer, Schutz ---------- */
 let healthKey = "";

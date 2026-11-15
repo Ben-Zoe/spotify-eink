@@ -104,3 +104,8 @@ class Scheduler(threading.Thread):
         t = cpu_temp()
         if t is not None:
             self.temps.append((round(time.time()), t))
+        if getattr(self.s, "wlan", None):
+            try:
+                self.s.wlan.tick()
+            except Exception:
+                log.debug("WLAN-Messung fehlgeschlagen", exc_info=True)
