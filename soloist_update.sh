@@ -25,7 +25,25 @@ URL="${SOLOIST_URL:-https://soloist-builds.spotifycdn.com/soloist_release_${ARCH
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-curl --fail --location --silent --show-error --retry 3 -o "$tmp/soloist.tar.gz" "$URL"
+# Abbrüche mitten im Download (z. B. „unexpected eof“, WLAN-Aussetzer) kommen vor: bis zu 5 Versuche,
+# jeweils dort weitermachen, wo der Download abgebrochen ist
+ok=0
+for try in 1 2 3 4 5; do
+  if curl --fail --location --silent --show-error --connect-timeout 15 --speed-limit 1024 --speed-time 30 \
+          --continue-at - -o "$tmp/soloist.tar.gz" "$URL"; then
+    ok=1; break
+  fi
+  echo "Download abgebrochen (Versuch $try von 5), versuche es gleich noch einmal …" >&2
+  sleep $((try * 3))
+done
+if [ "$ok" != 1 ]; then
+  echo "Soloist konnte nicht heruntergeladen werden. Die installierte Version läuft weiter; später erneut versuchen." >&2
+  exit 1
+fi
+if ! tar -tzf "$tmp/soloist.tar.gz" >/dev/null 2>&1; then     # unvollständig oder beschädigt
+  echo "Download ist unvollständig – die installierte Version läuft weiter; später erneut versuchen." >&2
+  exit 1
+fi
 tar -xzf "$tmp/soloist.tar.gz" -C "$tmp"
 if [ ! -x "$tmp/soloist" ]; then
   echo "Im Download fehlt die Datei 'soloist' – Spotify hat das Paket geändert?" >&2
