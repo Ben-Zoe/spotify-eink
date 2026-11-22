@@ -100,6 +100,55 @@ Beide Werte trägst du in Schritt 6 in `config.toml` ein.
 
    Klappt `inklang.local` nicht, schau im Router nach der IP-Adresse des Pi und nimm die: `ssh ben@192.168.0.xx`. Meldet SSH „Host key changed“ (nach erneutem Flashen), einmal `ssh-keygen -R inklang.local` ausführen.
 
+### Optional: Anmelden ohne Passwort (SSH-Schlüssel)
+
+Mit einem Schlüssel musst du beim Verbinden kein Passwort mehr eintippen. Das ist ein anderer Schlüssel als der in Schritt 5: Dieser hier liegt auf deinem **PC** und öffnet den Pi, der in Schritt 5 liegt auf dem **Pi** und öffnet GitHub.
+
+1. **Schlüssel am PC erzeugen** (PowerShell bzw. Terminal). Speicherort mit Enter bestätigen, Passphrase optional:
+
+   ```bash
+   ssh-keygen -t ed25519
+   ```
+
+   Hast du schon eine Datei `id_ed25519` in deinem `.ssh`-Ordner, überspring diesen Schritt und nimm die vorhandene.
+
+2. **Öffentlichen Schlüssel auf den Pi kopieren** (fragt ein letztes Mal nach dem Passwort):
+
+   Windows (PowerShell):
+
+   ```powershell
+   type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh ben@inklang.local "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+   ```
+
+   Mac/Linux:
+
+   ```bash
+   ssh-copy-id ben@inklang.local
+   ```
+
+   Wichtig ist das `ssh` vor `ben@…`. Fehlt es, meldet PowerShell „is not recognized as the name of a cmdlet“.
+
+3. **Testen:** `ssh ben@inklang.local` sollte jetzt ohne Passwort klappen.
+
+4. **Kurzname (optional):** Lege die Datei `.ssh/config` in deinem Benutzerordner an (Windows: `C:\Users\<du>\.ssh\config`, ohne Endung):
+
+   ```
+   Host inklang
+       HostName inklang.local
+       User ben
+   ```
+
+   Danach reicht `ssh inklang`. Für den Zugriff von unterwegs (Abschnitt 13) trägst du bei `HostName` den Tailscale-Namen ein.
+
+5. **Passwort-Login abschalten (optional):** erst, wenn der Schlüssel sicher funktioniert. Auf dem Pi:
+
+   ```bash
+   sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+   sudo systemctl restart ssh
+   ```
+
+   Lass dabei die bestehende Verbindung offen und teste in einem zweiten Fenster, ob du noch reinkommst. Sonst sperrst du dich aus und musst die SD-Karte neu flashen.
+
 **Tipp:** Vergib dem Pi im Router eine **feste IP-Adresse** (Fritz!Box: Heimnetz → Netzwerk → Gerät → „Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“). Dann bleibt der QR-Code auf dem Display immer gültig, und der DNS-Server (Abschnitt 11) braucht das sowieso.
 
 ---
@@ -393,6 +442,8 @@ Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt kein
 | Pi fällt immer wieder aus dem WLAN | `install.sh` schaltet den WLAN-Stromsparmodus ab; vorher von Hand: `sudo nmcli connection modify <WLAN-Name> 802-11-wireless.powersave 2`. Netzteil prüfen: `vcgencmd get_throttled` muss `0x0` zeigen |
 | `ssh: Could not resolve hostname inklang.local` | IP-Adresse aus dem Router nehmen |
 | SSH: „Host key changed“ | Nach erneutem Flashen normal: `ssh-keygen -R inklang.local` |
+| PowerShell: „… is not recognized as the name of a cmdlet“ beim Schlüssel-Kopieren | `ssh` vor `ben@…` vergessen, siehe [SSH-Schlüssel](#optional-anmelden-ohne-passwort-ssh-schlüssel) |
+| SSH fragt trotz Schlüssel nach dem Passwort | Schlüssel in `~/.ssh/authorized_keys` auf dem Pi prüfen, Rechte: `chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` |
 | Falsches Benutzerpasswort gesetzt | Angemeldet: `passwd`. Sonst neu flashen und das Passwort im Imager neu eintippen |
 | Display bleibt weiß, Webapp meldet „Display reagiert nicht“ | Kabel BUSY/RST prüfen; Schalter „Interface Config“ auf 0; `ls /dev/spidev*` muss etwas zeigen, sonst `sudo raspi-config nonint do_spi 0 && sudo reboot`; Display-Version in `config.toml` (`model = "epd4in2_V2"`) |
 | `git clone`: „Permission denied (publickey)“ | Deploy Key aus Schritt 5 fehlt oder falsch kopiert |
