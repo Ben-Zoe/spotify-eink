@@ -19,6 +19,15 @@ from .core import parse_hm
 
 log = logging.getLogger(__name__)
 
+
+def usb_audio() -> bool | None:
+    """Steckt eine USB-Soundkarte am Pi? None = nicht feststellbar (kein Linux-Audio, Demo)."""
+    try:
+        cards = open("/proc/asound/cards", encoding="utf-8", errors="replace").read()
+    except OSError:
+        return None
+    return "USB-Audio" in cards
+
 KINDS = {
     "dw": {"name": "Discover Weekly", "weekday": 0},   # erneuert sich montags
     "rr": {"name": "Release Radar", "weekday": 4},     # erneuert sich freitags
@@ -107,6 +116,9 @@ class Mixes:
     def _no_device(self) -> str:
         """Möglichst genau sagen, warum der Pi-Lautsprecher fehlt."""
         name = self.c.get("device_name") or "Inklang"
+        if usb_audio() is False:
+            return ("Keine USB-Soundkarte am Pi gefunden. Sind DAC bzw. Lautsprecher angeschlossen und eingeschaltet? "
+                    "Ohne Audioausgang meldet sich der Pi-Lautsprecher nicht bei Spotify.")
         st = self.soloist.status() if self.soloist else None
         if not st or not st.get("connected"):
             return (f"Pi-Lautsprecher „{name}“ läuft nicht. Ist Spotify Connect eingerichtet (setup_connect.sh)? "

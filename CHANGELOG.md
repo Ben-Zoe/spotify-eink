@@ -16,7 +16,7 @@
 - **Ordnerstruktur:** Der Python-Code liegt jetzt im Ordner `inklang/`, im Projektordner bleiben nur die Startpunkte (`main.py`, `auth.py`, `users.py`), Skripte und Daten. Befehle wie `.venv/bin/python auth.py` und `./update.sh` bleiben gleich; den Equalizer richtet man per SSH jetzt mit `.venv/bin/python -m inklang.eq install` ein
 
 ### Behoben
-- **Mix-Abruf „Pi-Lautsprecher nicht gefunden“:** Ist Soloist angemeldet, taucht bei Spotify aber nicht auf, weckt Inklang ihn jetzt selbst auf und versucht es erneut. Klappt es nicht, sagt die Meldung genau, woran es liegt (Soloist läuft nicht, bei Spotify abgemeldet oder nicht sichtbar)
+- **Mix-Abruf „Pi-Lautsprecher nicht gefunden“:** Ist Soloist angemeldet, taucht bei Spotify aber nicht auf, weckt Inklang ihn jetzt selbst auf und versucht es erneut. Klappt es nicht, sagt die Meldung genau, woran es liegt (keine USB-Soundkarte angeschlossen, Soloist läuft nicht, bei Spotify abgemeldet oder nicht sichtbar)
 - **Wiedergabe nach Soloist-Neuanmeldung zurückholen:** Der Weg über die Spotify Web API scheiterte an einem Programmfehler und griff deshalb nie
 - Weiterhören: Podcast-Folgen, die woanders zu Ende gehört wurden (Auto, Pi aus), blieben als „angefangen“ stehen. Inklang fragt jetzt bei Spotify nach dem echten Stand (sparsam, höchstens alle 6 Stunden je Folge) und übernimmt auch, wenn woanders weitergehört wurde. Neu: Knopf „Fertig“ zum Ausblenden von Hand
 
