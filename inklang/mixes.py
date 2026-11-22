@@ -62,6 +62,7 @@ class Mixes:
         self.h, self.sp, self.cfg = hist, sp, cfg
         self.lock = threading.Lock()
         self.busy = ""
+        self.soloist = None          # wird in main.py gesetzt, wenn Soloist läuft
         with hist.lock, hist.db:
             hist.db.executescript(SCHEMA)
 
@@ -91,6 +92,32 @@ class Mixes:
 
     # ------------------------------------------------------------ automatisch abrufen
     def _device(self):
+        dev = self._find_device()
+        if dev or not self.soloist or not self.soloist.wake():
+            return dev
+        # Soloist ist angemeldet, aber Spotify listet ihn nicht: aufwecken und kurz warten
+        for _ in range(4):
+            time.sleep(1.5)
+            dev = self._find_device()
+            if dev:
+                log.info("Pi-Lautsprecher nach dem Aufwecken gefunden")
+                return dev
+        return None
+
+    def _no_device(self) -> str:
+        """Möglichst genau sagen, warum der Pi-Lautsprecher fehlt."""
+        name = self.c.get("device_name") or "Inklang"
+        st = self.soloist.status() if self.soloist else None
+        if not st or not st.get("connected"):
+            return (f"Pi-Lautsprecher „{name}“ läuft nicht. Ist Spotify Connect eingerichtet (setup_connect.sh)? "
+                    "Status per SSH: systemctl --user status inklang-soloist")
+        if not st.get("logged_in"):
+            return (f"Pi-Lautsprecher „{name}“ ist bei Spotify abgemeldet. Wähle ihn einmal in der Spotify-App "
+                    "als Lautsprecher aus, dann klappt der Abruf wieder.")
+        return (f"Pi-Lautsprecher „{name}“ läuft, taucht bei Spotify aber nicht auf. Wähle ihn einmal in der "
+                "Spotify-App als Lautsprecher aus oder versuch es in ein paar Minuten nochmal.")
+
+    def _find_device(self):
         name = (self.c.get("device_name") or "").strip().lower()
         devices = self.sp.devices()
         for d in devices:
@@ -115,8 +142,7 @@ class Mixes:
                 return dict(ok=False, retry=True, reason="playing", message="Gerade läuft Musik, der Abruf würde sie kurz unterbrechen. Der Pi holt es später von selbst nach.")
             dev = self._device()
             if not dev:
-                return dict(ok=False, retry=True, reason="no_device", message=f"Pi-Lautsprecher „{self.c['device_name']}“ nicht gefunden. "
-                                                         "Ist Spotify Connect eingerichtet (setup_connect.sh)?")
+                return dict(ok=False, retry=True, reason="no_device", message=self._no_device())
             self.busy = f"{name} wird abgerufen"
             old_vol = dev.volume if dev.volume is not None else 50
             got: list[dict] = []

@@ -400,11 +400,13 @@ def main() -> None:
                 if not dev:
                     log.warning("Lautsprecher „%s“ nicht in der Geräteliste – nicht zurückgeholt", name or "Inklang")
                     return False
-                if not dev.active:
+                if not dev.is_active:
                     sp.transfer(dev.id, play=True)
                 return True
             shared.soloist = Soloist(on_change=shared.wake.set, on_recover=recover)
             shared.soloist.start()
+            if shared.mixes:
+                shared.mixes.soloist = shared.soloist   # Pi-Lautsprecher bei Bedarf aufwecken
         shared.layouts = layouts.Store()
         from .eq import Equalizer
         shared.eq = Equalizer(cfg)

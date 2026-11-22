@@ -280,6 +280,19 @@ class Soloist(threading.Thread):
             out.append(QueueItem(_name(it), sub, "episode" if ep else "track"))
         return out
 
+    def wake(self) -> bool:
+        """Soloist bitten, sich bei Spotify als Gerät zu melden (taucht dann in der Geräteliste auf)."""
+        with self.lock:
+            ok = self.connected and bool(self.auth.get("logged_in"))
+        if not ok:
+            return False
+        try:
+            self._send({"type": "command", "command": "activate"})
+            return True
+        except Exception as e:      # noqa: BLE001
+            log.debug("activate fehlgeschlagen: %s", e)
+            return False
+
     def status(self) -> dict:
         with self.lock:
             return dict(connected=self.connected, logged_in=bool(self.auth.get("logged_in")),
