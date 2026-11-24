@@ -971,6 +971,12 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
             return r
         return jsonify(shared.stats.day_forecast())
 
+    @app.get("/api/stats/profile")
+    def stats_profile():
+        if (r := need_history()):
+            return r
+        return jsonify(shared.stats.day_profile(request.args.get("range", "month"), request.args.get("offset", 0, type=int)))
+
     @app.get("/api/genre")
     def genre():
         if (r := need_history()):

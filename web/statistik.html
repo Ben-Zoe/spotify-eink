@@ -70,12 +70,14 @@ section > h2 { margin-bottom: 2px; }
 .todayhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .todayhead h2 { margin: 0; }
 .todaynums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); gap: 10px 28px; margin: 14px 0 8px; }
-@media (max-width: 520px) { .todaynums { grid-template-columns: 1fr 1fr; } .todaynums b { font-size: 19px; } .todaynums div:nth-child(2) { grid-row: span 2; } }
+@media (max-width: 520px) { .todaynums { grid-template-columns: 1fr 1fr; } .todaynums b { font-size: 19px; } .todaynums[data-v=today] div:nth-child(2) { grid-row: span 2; } }
 .todaynums div { display: grid; gap: 2px; }
 .todaynums b { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .todaynums span { font-size: 14px; color: var(--ink-soft); }
 .chart .nowlbl { fill: var(--ink); font-weight: 700; }
 .legend .dash { width: 18px; height: 0; border-top: 2px dashed var(--ink-soft); display: inline-block; }
+.legend .line { width: 18px; height: 0; border-top: 2px solid var(--ink-soft); display: inline-block; }
+.todayhead .left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .legend .band { width: 14px; height: 10px; background: color-mix(in srgb, var(--c-music) 18%, transparent); display: inline-block; }
 details.table { margin-top: 10px; }
 details.table summary { cursor: pointer; color: var(--ink-soft); font-size: 15px; }
@@ -158,7 +160,13 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 
     <section aria-labelledby="hToday" id="todaySec" hidden>
       <div class="todayhead">
-        <h2 id="hToday">Heute</h2>
+        <div class="left">
+          <h2 id="hToday">Tagesverlauf</h2>
+          <div class="seg" id="curveSrc" role="group" aria-label="Welcher Tag">
+            <button type="button" data-s="today" aria-pressed="true">Heute</button>
+            <button type="button" data-s="period" aria-pressed="false" id="curvePeriodBtn">Zeitraum</button>
+          </div>
+        </div>
         <div class="seg" id="todayMode" role="group" aria-label="Darstellung">
           <button type="button" data-m="hour" aria-pressed="true">pro Stunde</button>
           <button type="button" data-m="sum" aria-pressed="false">aufsummiert</button>
@@ -265,7 +273,7 @@ async function load() {
     const r = await fetch(`/api/stats?range=${range}&offset=${offset}`);
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Fehler");
-    data = d; render(); loadToday();
+    data = d; render(); loadCurve();
     $("loadErr").hidden = true; $("content").hidden = false;
   } catch (e) {
     // Inhalt nicht wegwerfen: sonst scheitert jeder weitere Klick, bis die Seite neu geladen wird
@@ -404,17 +412,52 @@ function renderChart() {
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => data && data.totals.ms && renderChart(), 150); });
 
 /* ---------- Heute: Verlauf und Vorhersage über den Tag ---------- */
-let today = null, todayMode = "hour", todayTimer = null;
-async function loadToday() {
+let today = null, profile = null, todayMode = "hour", todayTimer = null, curveSrc = "today";
+function periodWord() {
+  const P = data && data.period; if (!P) return "Zeitraum";
+  if (P.range === "week") return P.offset === 0 ? "Diese Woche" : P.label.split(",")[0];
+  if (P.range === "month") return P.offset === 0 ? "Dieser Monat" : P.label;
+  if (P.range === "year") return P.offset === 0 ? "Dieses Jahr" : P.label;
+  return "Gesamt";
+}
+async function loadCurve() {
   clearTimeout(todayTimer);
   const sec = $("todaySec");
-  if (offset !== 0) { sec.hidden = true; return; }
+  if (offset !== 0 && curveSrc === "today") curveSrc = "period";
+  $("curveSrc").querySelector('[data-s="today"]').hidden = offset !== 0;
+  $("curvePeriodBtn").textContent = periodWord();
+  document.querySelectorAll("#curveSrc button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === curveSrc)));
   try {
-    const r = await fetch("/api/stats/today"); const d = await r.json();
+    const url = curveSrc === "today" ? "/api/stats/today" : `/api/stats/profile?range=${range}&offset=${offset}`;
+    const r = await fetch(url); const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Fehler");
-    today = d; sec.hidden = false; renderToday();
+    if (curveSrc === "today") today = d; else profile = d;
+    sec.hidden = false; renderCurve();
   } catch { sec.hidden = true; }
-  todayTimer = setTimeout(() => { if (document.visibilityState === "visible") loadToday(); else todayTimer = setTimeout(loadToday, 60000); }, 300000);
+  if (curveSrc === "today")
+    todayTimer = setTimeout(() => { if (document.visibilityState === "visible") loadCurve(); else todayTimer = setTimeout(loadCurve, 60000); }, 300000);
+}
+const renderCurve = () => curveSrc === "today" ? (today && renderToday()) : (profile && renderProfile());
+document.querySelectorAll("#curveSrc button").forEach(b => b.onclick = () => { if (curveSrc !== b.dataset.s) { curveSrc = b.dataset.s; loadCurve(); } });
+// Gemeinsamer Rahmen der Tageskurven: Achsen, Gitter, Stunden
+function curveFrame(box, maxV, sumMode) {
+  const W = Math.max(300, box.clientWidth), H = 210, padL = 46, padB = 24, padT = 16;
+  const plotW = W - padL - 6, plotH = H - padT - padB;
+  const step = sumMode ? [15, 30, 60, 120, 180, 240].find(s => maxV / s <= 4) || 360 : [5, 10, 15, 20, 30].find(s => maxV / s <= 4) || 60;
+  const top = Math.ceil(maxV / step) * step;
+  const x = (h) => padL + (h / 24) * plotW, y = (v) => padT + plotH - (v / top) * plotH, yB = y(0);
+  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, height: H});
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    svg.append(sv("line", {x1: padL, x2: W, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}));
+    const t = sv("text", {x: padL - 8, y: y(v) + 4, "text-anchor": "end"});
+    t.textContent = v === 0 ? "0" : sumMode ? (v % 60 ? `${(v / 60).toLocaleString("de-DE")} h` : `${v / 60} h`) : `${v} Min`; svg.append(t);
+  }
+  for (const h of [0, 3, 6, 9, 12, 15, 18, 21, 24]) {
+    if (plotW < 420 && h % 6) continue;
+    const t = sv("text", {x: x(h), y: H - 6, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle"});
+    t.textContent = `${h} Uhr`.replace(" Uhr", plotW < 420 ? "" : " Uhr"); svg.append(t);
+  }
+  return {svg, x, y, yB, padL, padT, plotW, plotH, W};
 }
 const clock = (h) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${String(Math.round((h % 1) * 60) % 60).padStart(2, "0")}`;
 // weiche Kurve durch Punkte, monoton (Fritsch-Carlson): kein Überschwingen unter 0 oder über Spitzen
@@ -437,6 +480,7 @@ function smooth(pts) {
   return d;
 }
 function renderToday() {
+  $("todayNums").dataset.v = "today";
   const D = today, nums = $("todayNums"), box = $("todayChart"), hint = $("todayHint"), leg = $("todayLegend");
   document.querySelectorAll("#todayMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === todayMode)));
   nums.replaceChildren(); box.replaceChildren(); leg.replaceChildren();
@@ -466,24 +510,8 @@ function renderToday() {
               fc: cum(D.typical), proj: cum(rest, hcur, soFar), low: cum(lowR, hcur, soFar), high: cum(highR, hcur, soFar)};
   }
 
-  const W = Math.max(300, box.clientWidth), H = 210, padL = 46, padB = 24, padT = 16;
-  const plotW = W - padL - 6, plotH = H - padT - padB;
   const all = [...series.fc, ...(series.high || []), ...series.act, ...(series.proj || [])].filter(v => v != null);
-  const maxV = Math.max(sumMode ? 30 : 10, ...all);
-  const step = sumMode ? [15, 30, 60, 120, 180, 240].find(s => maxV / s <= 4) || 360 : [5, 10, 15, 20, 30].find(s => maxV / s <= 4) || 60;
-  const top = Math.ceil(maxV / step) * step;
-  const x = (h) => padL + (h / 24) * plotW, y = (v) => padT + plotH - (v / top) * plotH, yB = y(0);
-  const svg = sv("svg", {viewBox: `0 0 ${W} ${H}`, height: H});
-  for (let v = 0; v <= top + 1e-9; v += step) {
-    svg.append(sv("line", {x1: padL, x2: W, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}));
-    const t = sv("text", {x: padL - 8, y: y(v) + 4, "text-anchor": "end"});
-    t.textContent = v === 0 ? "0" : sumMode ? (v % 60 ? `${(v / 60).toLocaleString("de-DE")} h` : `${v / 60} h`) : `${v} Min`; svg.append(t);
-  }
-  for (const h of [0, 3, 6, 9, 12, 15, 18, 21, 24]) {
-    if (plotW < 420 && h % 6) continue;
-    const t = sv("text", {x: x(h), y: H - 6, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle"});
-    t.textContent = `${h} Uhr`.replace(" Uhr", plotW < 420 ? "" : " Uhr"); svg.append(t);
-  }
+  const {svg, x, y, yB, padL, padT, plotW, plotH, W} = curveFrame(box, Math.max(sumMode ? 30 : 10, ...all), sumMode);
   const mus = css("--c-music"), soft = css("--ink-soft");
   // pro Stunde: Punkte in der Stundenmitte; aufsummiert: am Stundenende
   const px = (h) => sumMode ? h + 1 : h + 0.5;
@@ -544,8 +572,65 @@ function renderToday() {
   const wk = D.weeks ? ` und dem ${D.weekday} ${D.weeks === 1 ? "der Vorwoche" : "der letzten zwei Wochen"}` : "";
   hint.textContent = `Vorhersage aus den letzten ${D.days} Tagen${wk}. Jüngere Tage zählen mehr. Was du heute schon gehört hast, passt den Rest des Tages an.`;
 }
-document.querySelectorAll("#todayMode button").forEach(b => b.onclick = () => { todayMode = b.dataset.m; renderToday(); });
-window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (data && data.totals.ms) renderChart(); if (today) renderToday(); }, 150); });
+document.querySelectorAll("#todayMode button").forEach(b => b.onclick = () => { todayMode = b.dataset.m; renderCurve(); });
+window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (data && data.totals.ms) renderChart(); renderCurve(); }, 150); });
+
+// Ein Tag im Schnitt über den gewählten Zeitraum
+const dmy = (iso) => { const [yy, mm, dd] = iso.split("-").map(Number); return `${dd}.${mm}.${yy}`; };
+function renderProfile() {
+  $("todayNums").dataset.v = "period";
+  const D = profile, nums = $("todayNums"), box = $("todayChart"), hint = $("todayHint"), leg = $("todayLegend");
+  document.querySelectorAll("#todayMode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === todayMode)));
+  nums.replaceChildren(); box.replaceChildren(); leg.replaceChildren();
+  if (!D.ready) { $("todayMode").hidden = true; hint.textContent = D.reason; return; }
+  $("todayMode").hidden = false;
+  const num = (v, l) => { const d = el("div"); d.append(el("b", null, v), el("span", null, l)); nums.append(d); };
+  num(hm(D.avg_day_ms), `am Tag im Schnitt (${D.days} ${D.days === 1 ? "Tag" : "Tage"})`);
+  if (D.peak) num(`${D.peak.from}–${D.peak.to} Uhr`, "am meisten");
+  if (D.weekend_ms != null) { num(hm(D.weekday_ms), "werktags"); num(hm(D.weekend_ms), "am Wochenende"); }
+
+  const sumMode = todayMode === "sum";
+  const cum = (arr) => { if (!arr) return null; let c = 0; return arr.map(v => (c += v)); };
+  const S = sumMode ? {avg: cum(D.avg), wd: cum(D.weekday), we: cum(D.weekend)} : {avg: D.avg, wd: D.weekday, we: D.weekend};
+  const all = [...S.avg, ...(S.wd || []), ...(S.we || [])];
+  const {svg, x, y, yB, padT, plotW, plotH} = curveFrame(box, Math.max(sumMode ? 30 : 10, ...all), sumMode);
+  const mus = css("--c-music"), soft = css("--ink-soft");
+  const px = (h) => sumMode ? h + 1 : h + 0.5;
+  const line = (arr) => {
+    const p = arr.map((v, h) => [x(px(h)), y(v)]);
+    if (sumMode) p.unshift([x(0), y(0)]); else { p.unshift([x(0), y(arr[0])]); p.push([x(24), y(arr[23])]); }
+    return p;
+  };
+  if (S.wd) svg.append(sv("path", {d: smooth(line(S.wd), yB), fill: "none", stroke: soft, "stroke-width": 1.8, "stroke-linecap": "round"}));
+  if (S.we) svg.append(sv("path", {d: smooth(line(S.we), yB), fill: "none", stroke: soft, "stroke-width": 2, "stroke-dasharray": "5 5", "stroke-linecap": "round"}));
+  const a = line(S.avg), l = smooth(a, yB);
+  svg.append(sv("path", {d: `${l}L${a[a.length - 1][0]},${yB}L${a[0][0]},${yB}Z`, fill: mus, opacity: .24}));
+  svg.append(sv("path", {d: l, fill: "none", stroke: mus, "stroke-width": 2.5, "stroke-linejoin": "round"}));
+  svg.append(sv("line", {x1: x(0), x2: x(24), y1: yB, y2: yB, stroke: soft, "stroke-width": 1}));
+  const fmtV = (v) => sumMode ? hm(v * 60000) : `${Math.round(v)} Min`;
+  for (let h = 0; h < 24; h++) {
+    const hit = sv("rect", {class: "hit", x: x(h), y: padT, width: plotW / 24, height: plotH, tabindex: 0,
+      "aria-label": `${h} bis ${h + 1} Uhr: im Schnitt ${Math.round(D.avg[h])} Minuten`});
+    const show = (ev) => showTip(hit, (t) => {
+      t.append(el("div", null, sumMode ? `bis ${h + 1} Uhr` : `${h}–${h + 1} Uhr`));
+      tipRow(t, mus, fmtV(S.avg[h]), "im Schnitt");
+      if (S.wd) tipRow(t, soft, fmtV(S.wd[h]), "werktags");
+      if (S.we) tipRow(t, soft, fmtV(S.we[h]), "am Wochenende");
+    }, ev);
+    hit.addEventListener("pointermove", show); hit.addEventListener("focus", () => show());
+    hit.addEventListener("pointerleave", hideTip); hit.addEventListener("blur", hideTip);
+    svg.append(hit);
+  }
+  box.append(svg);
+  box.setAttribute("aria-label", `Im Schnitt ${hm(D.avg_day_ms)} am Tag${D.peak ? `, am meisten zwischen ${D.peak.from} und ${D.peak.to} Uhr` : ""}.`);
+  const items = [["sw", "Ø Tag"]]; if (S.wd) items.push(["line", "werktags"], ["dash", "am Wochenende"]);
+  for (const [cls, label] of items) {
+    const s2 = el("span"); const i = el("i", cls); if (cls === "sw") i.style.background = mus; s2.append(i, document.createTextNode(label)); leg.append(s2);
+  }
+  const span = D.days === 1 ? dmy(D.from) : `${dmy(D.from)} bis ${dmy(D.to)}`;
+  hint.textContent = `Durchschnitt über ${D.days} ${D.days === 1 ? "Tag" : "Tage"} (${span}), Tage ohne Musik zählen mit.`
+    + (D.today_excluded ? " Heute kommt erst dazu, wenn der Tag vorbei ist." : "");
+}
 
 /* ---------- Genres ---------- */
 function bar(frac) { const tr = el("div", "track"); const f = el("div", "fill"); f.style.width = Math.max(0.5, frac * 100).toFixed(1) + "%"; tr.append(f); return tr; }
@@ -719,12 +804,12 @@ function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add
 
 /* ---------- Filter ---------- */
 document.querySelectorAll("#ranges button").forEach(b => b.onclick = () => {
-  range = b.dataset.r; offset = 0;
+  range = b.dataset.r; offset = 0; curveSrc = "period";
   history.replaceState(null, "", `?range=${range}`);
   load();
 });
-$("prev").onclick = () => { offset--; load(); };
-$("next").onclick = () => { offset = Math.min(0, offset + 1); load(); };
+$("prev").onclick = () => { offset--; curveSrc = "period"; load(); };
+$("next").onclick = () => { offset = Math.min(0, offset + 1); curveSrc = "period"; load(); };
 load();
 </script>
 </body>

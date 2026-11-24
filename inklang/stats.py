@@ -283,6 +283,53 @@ class Stats:
                 "typical_ms": round(sum(base) * 60000), "factor": round(factor, 2), "peak": win,
                 "days": len(recent), "weeks": len(weekly)}
 
+    def day_profile(self, rng: str = "month", offset: int = 0, now: datetime | None = None) -> dict:
+        """Ein durchschnittlicher Tag im gewählten Zeitraum: Hörminuten je Stunde, dazu die übliche
+        Spanne (mittlere Hälfte der Tage) und Werktage/Wochenende getrennt. Heute zählt nicht mit,
+        solange der Tag noch läuft – sonst sähen die Abendstunden zu leer aus."""
+        now = now or datetime.now()
+        today = now.date()
+        first = self.first_ts()
+        P = period(rng, offset, first, today)
+        start = datetime.fromtimestamp(P["start"]).date()
+        if first:
+            start = max(start, datetime.fromtimestamp(first).date())
+        end = min(datetime.fromtimestamp(P["end"]).date(), today)      # exklusiv: heute läuft noch
+        days = (end - start).days
+        base = {"range": P["range"], "offset": P["offset"], "label": P["label"]}
+        if days < 1:
+            return {**base, "ready": False, "days": 0,
+                    "reason": "In diesem Zeitraum gibt es noch keinen abgeschlossenen Tag."}
+        grid = self._hourly_minutes(datetime.combine(start, datetime.min.time()), days)
+        dates = [start + timedelta(days=i) for i in range(days)]
+
+        def q(vals, p):
+            v = sorted(vals); i = p * (len(v) - 1); lo = int(i)
+            return v[lo] + (v[min(lo + 1, len(v) - 1)] - v[lo]) * (i - lo)
+        sm = lambda v: [0.25 * v[max(h - 1, 0)] + 0.5 * v[h] + 0.25 * v[min(h + 1, 23)] for h in range(24)]   # noqa: E731
+        avg_of = lambda rows: [sum(d[h] for d in rows) / len(rows) for h in range(24)] if rows else None   # noqa: E731
+        r1 = lambda xs: [round(x, 1) for x in xs] if xs is not None else None   # noqa: E731
+
+        avg = avg_of(grid)
+        low = sm([q([d[h] for d in grid], .25) for h in range(24)]) if days >= 4 else None
+        high = [min(60.0, v) for v in sm([q([d[h] for d in grid], .75) for h in range(24)])] if days >= 4 else None
+        wd = [d for d, dt in zip(grid, dates) if dt.weekday() < 5]
+        we = [d for d, dt in zip(grid, dates) if dt.weekday() >= 5]
+        split = bool(wd) and bool(we) and days >= 7
+
+        cand = [(avg[h] + avg[h + 1], h) for h in range(23)]
+        v, h = max(cand)
+        peak = {"from": h, "to": h + 2, "minutes": round(v)} if v >= 3 else None
+        return {**base, "ready": True, "days": days, "from": start.isoformat(), "to": (end - timedelta(days=1)).isoformat(),
+                "today_excluded": datetime.fromtimestamp(P["start"]).date() <= today < datetime.fromtimestamp(P["end"]).date(),
+                "avg": r1(avg), "low": r1(low), "high": r1(high),
+                "weekday": r1(avg_of(wd)) if split else None, "weekend": r1(avg_of(we)) if split else None,
+                "weekday_days": len(wd), "weekend_days": len(we),
+                "avg_day_ms": round(sum(avg) * 60000),
+                "weekday_ms": round(sum(avg_of(wd)) * 60000) if split else None,
+                "weekend_ms": round(sum(avg_of(we)) * 60000) if split else None,
+                "peak": peak}
+
     def genres(self, P: dict, genres_of=None) -> dict:
         genres_of = genres_of if genres_of is not None else self._artist_genres()
         main_ms: Counter[str] = Counter()

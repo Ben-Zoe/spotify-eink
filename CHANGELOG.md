@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Tagesverlauf geht mit dem Zeitraum mit:** Die Kurve oben in der Statistik zeigt bei Woche, Monat, Jahr und Gesamt einen durchschnittlichen Tag im gewählten Zeitraum, mit Werktagen und Wochenende getrennt. „Heute“ mit Vorhersage bleibt per Umschalter
 - **WLAN-Qualität unter System:** Signalstärke, Datenrate, Paketverlust und Antwortzeit zum Router jede Minute, Verlauf der letzten 24 Stunden, Ausfälle der letzten 7 Tage und Tipps bei schwachem Signal oder abendlichen Ausfällen
 - **WLAN-Wächter reagiert schneller:** prüft alle 30 Sekunden statt alle 2 Minuten (3 Pings statt einem, damit ein einzelnes verlorenes Paket nicht als Ausfall zählt) und greift nach Dauer des Ausfalls ein – neu verbinden ab 30 s, Netzwerkdienst ab 1,5 Min, Treiber ab 3 Min. Aus 8 Minuten Ausfall wird meist unter eine. Braucht einmal `./update.sh`
 - **Soloist holt sich die Wiedergabe zurück:** Verliert Soloist mitten in der Wiedergabe die Spotify-Sitzung (seit Soloist 1.3.10 z. B. beim „Zurück“ in der Spotify-App), wird Inklang automatisch wieder aktives Gerät und spielt weiter – erst über Soloist selbst, notfalls über die Web API. Höchstens einmal pro 2 Minuten, ein bewusster Gerätewechsel bleibt unberührt
