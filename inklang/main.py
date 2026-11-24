@@ -17,6 +17,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import requests
+
 APP_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP_DIR / "lib"))  # waveshare_epd liegt in ./lib
 
@@ -191,6 +193,9 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                     if t >= next_backfill:   # Lücken füllen (Pi war aus) – alle 30 Min
                         next_backfill = t + 1800
                         shared.history.backfill_recent(sp.recently_played())
+                except requests.RequestException as e:   # Netz-Wackler: kein Traceback, in 5 Min nochmal
+                    next_backfill = min(next_backfill, t + 300)
+                    log.warning("Verlauf: Spotify nicht erreichbar (%s), neuer Versuch in 5 Min", type(e).__name__)
                 except Exception:
                     log.exception("Verlauf konnte nicht geschrieben werden")
             if pb and pb.is_playing:

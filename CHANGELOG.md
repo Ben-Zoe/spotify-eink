@@ -17,6 +17,8 @@
 
 ### Behoben
 - **Mix-Abruf „Pi-Lautsprecher nicht gefunden“:** Ist Soloist angemeldet, taucht bei Spotify aber nicht auf, weckt Inklang ihn jetzt selbst auf und versucht es erneut. Klappt es nicht, sagt die Meldung genau, woran es liegt (keine USB-Soundkarte angeschlossen, Soloist läuft nicht, bei Spotify abgemeldet oder nicht sichtbar)
+- **Statistik „big is null“:** Schlug das Laden einmal fehl (z. B. kurzer Netz-Aussetzer), warf die Seite ihren Inhalt weg und jeder weitere Klick scheiterte bis zum Neuladen. Jetzt erscheint nur eine Meldung, der nächste Klick lädt normal
+- **Log weniger laut bei Netz-Aussetzern:** Zeitüberschreitungen beim Abgleich des Verlaufs mit Spotify erscheinen als eine Zeile statt als Traceback, neuer Versuch nach 5 statt 30 Minuten
 - **Wiedergabe nach Soloist-Neuanmeldung zurückholen:** Der Weg über die Spotify Web API scheiterte an einem Programmfehler und griff deshalb nie
 - Weiterhören: Podcast-Folgen, die woanders zu Ende gehört wurden (Auto, Pi aus), blieben als „angefangen“ stehen. Inklang fragt jetzt bei Spotify nach dem echten Stand (sparsam, höchstens alle 6 Stunden je Folge) und übernimmt auch, wenn woanders weitergehört wurde. Neu: Knopf „Fertig“ zum Ausblenden von Hand
 

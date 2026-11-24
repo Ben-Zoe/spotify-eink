@@ -147,6 +147,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
     </div>
   </div>
 
+  <p id="loadErr" class="empty-state" role="alert" hidden></p>
   <div id="content" class="loading">
     <div class="hero">
       <div class="big" id="heroTime">–</div>
@@ -265,8 +266,11 @@ async function load() {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Fehler");
     data = d; render(); loadToday();
+    $("loadErr").hidden = true; $("content").hidden = false;
   } catch (e) {
-    $("content").replaceChildren(el("p", "empty-state", e.message));
+    // Inhalt nicht wegwerfen: sonst scheitert jeder weitere Klick, bis die Seite neu geladen wird
+    $("loadErr").textContent = `Statistik konnte nicht geladen werden: ${e.message}`;
+    $("loadErr").hidden = false; $("content").hidden = true;
   }
   $("content").classList.remove("loading");
 }
