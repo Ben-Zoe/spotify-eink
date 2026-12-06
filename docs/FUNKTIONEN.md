@@ -242,7 +242,8 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 16](IN
 spotify-eink/
 ├── main.py, auth.py, users.py   Startpunkte (Dienst, Spotify-Login, Benutzer per SSH)
 ├── inklang/                     der Python-Code (Tabelle unten)
-├── web/                         Seiten, Styles (style.css = Papier, modern.css = Modern), Icons
+├── web/                         Seiten, Styles (style.css = Inklang-Teile, modern.css = Ergänzungen für Modern), Icons
+│   └── vendor/core-ui/          Design-Grundlage aus github.com/Ben-Zoe/core-ui (Variablen, Bausteine, Themes)
 ├── docs/                        Anleitung, Funktionen, Bilder
 ├── install.sh, update.sh        Installation und Update per SSH
 ├── setup_connect.sh             Pi als Spotify-Lautsprecher

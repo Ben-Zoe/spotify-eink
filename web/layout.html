@@ -83,10 +83,8 @@ section.lib, section.panel, .grid3 > main { border: 0; padding: 0; margin: 0; }
 .prow .full { grid-column: 1 / -1; }
 .prow .chk { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink); font-weight: 400; grid-column: 1 / -1; }
 .prow .chk input { width: 18px; height: 18px; accent-color: var(--ink); }
-.seg2 { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--ink); }
-.seg2 button { border: 0; background: none; padding: 6px 9px; font: inherit; font-weight: 700; font-size: 13px; color: var(--ink); cursor: pointer; }
-.seg2 button + button { border-left: 2px solid var(--ink); }
-.seg2 button[aria-pressed="true"] { background: var(--ink); color: var(--btn-ink); }
+.seg2 { flex-wrap: wrap; }      /* Aussehen aus style.css (core-ui-Segmentschalter) */
+.seg2 button { padding: 6px 9px; font: inherit; font-weight: 700; font-size: 13px; }
 .pal { display: flex; flex-wrap: wrap; gap: 6px; }
 .pal button { border: 1.5px solid var(--ink); padding: 5px 9px; font: inherit; font-size: 13px; font-weight: 700; background: var(--paper); color: var(--ink); cursor: pointer; }
 .pal button::before { content: "+ "; color: var(--c-music); }

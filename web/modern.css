@@ -1,105 +1,25 @@
 /* =====================================================================
-   Stil „Modern“ – wie die Bühne: Glas-Karten, Pillen, Akzentfarben.
-   Gilt nur mit <html data-theme="modern">. Hell/Dunkel über data-scheme
-   (auto = wie das Gerät). Der Server hängt diese Datei an jede Seite an,
-   nach den Seiten-Styles; Papier (style.css) bleibt unberührt.
+   Stil „Modern“: Ergänzungen nur für Inklang. Farben, Formen und die
+   allgemeinen Bausteine kommen aus core-ui (themes/modern.css). Gilt nur
+   mit <html data-theme="modern">; der Server hängt die Datei hinter die
+   Seiten-Styles, damit sie diese überschreiben kann.
    ===================================================================== */
-html[data-theme="modern"] {
-  --acc: #4F7CFF; --acc2: #A35CFF; --acc3: #22D3B6;
-  --r: 18px; --r-s: 12px;
-  --paper: #F3F4F8; --ink: #15161C; --ink-soft: #5D606E;
-  --rule: rgba(20, 22, 30, .08); --track: rgba(20, 22, 30, .10); --grid: rgba(20, 22, 30, .07);
-  --btn-ink: #FFFFFF; --red: #E5484D;
-  --c-music: #4F7CFF; --c-podcast: #D9861A;
-  --bezel: #23252D; --bezel-edge: #15161C;
-  --surface: rgba(255, 255, 255, .74); --surface-b: rgba(20, 22, 30, .07); --field: rgba(20, 22, 30, .045);
-  --hover: rgba(20, 22, 30, .05);
-  --shadow: 0 8px 30px rgba(30, 40, 80, .08); --shadow-l: 0 18px 50px rgba(30, 40, 80, .16);
-  --glow1: rgba(79, 124, 255, .22); --glow2: rgba(163, 92, 255, .18); --glow3: rgba(34, 211, 182, .12);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  html[data-theme="modern"]:not([data-scheme="light"]) {
-    --paper: #0D0D12; --ink: #F2F2EE; --ink-soft: #A5A7B2;
-    --rule: rgba(255, 255, 255, .08); --track: rgba(255, 255, 255, .14); --grid: rgba(255, 255, 255, .07);
-    --btn-ink: #0D0D12; --red: #FF6369;
-    --c-music: #6E8FFF; --c-podcast: #F0A63A;
-    --bezel: #1B1C23; --bezel-edge: #000;
-    --surface: rgba(255, 255, 255, .055); --surface-b: rgba(255, 255, 255, .10); --field: rgba(255, 255, 255, .06);
-    --hover: rgba(255, 255, 255, .06);
-    --shadow: 0 10px 40px rgba(0, 0, 0, .35); --shadow-l: 0 20px 60px rgba(0, 0, 0, .55);
-    --glow1: rgba(79, 124, 255, .34); --glow2: rgba(163, 92, 255, .28); --glow3: rgba(34, 211, 182, .16);
-    color-scheme: dark;
-  }
-}
-html[data-theme="modern"][data-scheme="dark"] {
-  --paper: #0D0D12; --ink: #F2F2EE; --ink-soft: #A5A7B2;
-  --rule: rgba(255, 255, 255, .08); --track: rgba(255, 255, 255, .14); --grid: rgba(255, 255, 255, .07);
-  --btn-ink: #0D0D12; --red: #FF6369;
-  --c-music: #6E8FFF; --c-podcast: #F0A63A;
-  --bezel: #1B1C23; --bezel-edge: #000;
-  --surface: rgba(255, 255, 255, .055); --surface-b: rgba(255, 255, 255, .10); --field: rgba(255, 255, 255, .06);
-  --hover: rgba(255, 255, 255, .06);
-  --shadow: 0 10px 40px rgba(0, 0, 0, .35); --shadow-l: 0 20px 60px rgba(0, 0, 0, .55);
-  --glow1: rgba(79, 124, 255, .34); --glow2: rgba(163, 92, 255, .28); --glow3: rgba(34, 211, 182, .16);
-  color-scheme: dark;
-}
-
-/* ---------- Grund: Hintergrund mit weichem Leuchten ---------- */
-html[data-theme="modern"] body { background: var(--paper); position: relative; isolation: isolate; }
-html[data-theme="modern"] body::before {
-  content: ""; position: fixed; inset: -10%; z-index: -1; pointer-events: none; filter: blur(60px);
-  background: radial-gradient(38% 45% at 18% 20%, var(--glow1), transparent 70%),
-              radial-gradient(40% 50% at 85% 75%, var(--glow2), transparent 70%),
-              radial-gradient(30% 35% at 75% 10%, var(--glow3), transparent 70%);
-}
-html[data-theme="modern"] :focus-visible { outline-color: var(--acc); }
 html[data-theme="modern"] .page-title, html[data-theme="modern"] .now h1 { letter-spacing: -0.03em; }
 html[data-theme="modern"] h2 { letter-spacing: -0.02em; }
-html[data-theme="modern"] a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 
 /* ---------- Navigation ---------- */
-/* Handy: Glas über ein Pseudo-Element – backdrop-filter direkt an .tabs würde das fest oben
-   stehende Zahnrad (position: fixed) an die untere Leiste binden */
-html[data-theme="modern"] .tabs { background: none; border-top: 1px solid var(--surface-b); }
-html[data-theme="modern"] .tabs::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: color-mix(in srgb, var(--paper) 72%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
-}
-html[data-theme="modern"] .tabs a { border-radius: 14px; }
-html[data-theme="modern"] .tabs a[aria-current="page"] { color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, transparent); }
 html[data-theme="modern"] .tabs a.gear {
   background: var(--surface); border: 1px solid var(--surface-b); box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 html[data-theme="modern"] .tabs a.gear[aria-current="page"] { border-color: var(--acc); }
 @media (min-width: 860px) {
-  html[data-theme="modern"] .tabs {
-    margin-top: 14px; padding: 6px; gap: 2px; border: 1px solid var(--surface-b); border-radius: 999px;
-    background: var(--surface); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  }
-  html[data-theme="modern"] .tabs::before { display: none; }
-  html[data-theme="modern"] .tabs a, html[data-theme="modern"] .tabs a.gear {
-    border: 0; margin-bottom: 0; border-radius: 999px; padding: 8px 14px; box-shadow: none; background: none;
-  }
-  html[data-theme="modern"] .tabs a:hover { background: var(--hover); color: var(--ink); }
-  html[data-theme="modern"] .tabs a[aria-current="page"], html[data-theme="modern"] .tabs a.gear[aria-current="page"] {
-    background: var(--ink); color: var(--btn-ink);
-  }
-  html[data-theme="modern"] .badge-n { order: 3; }
+  html[data-theme="modern"] .tabs a.gear { border: 0; border-radius: 999px; padding: 9px 14px 10px; box-shadow: none; background: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html[data-theme="modern"] .tabs a.gear:hover { background: var(--hover); }
+  html[data-theme="modern"] .tabs a.gear[aria-current="page"] { background: var(--ink); color: var(--btn-ink); }
 }
 
-/* ---------- Abschnitte als Glas-Karten ---------- */
-html[data-theme="modern"] section:not(#story > section):not(.ringinfo) {
-  border: 1px solid var(--surface-b) !important; background: var(--surface); border-radius: var(--r);
-  padding: 18px 18px 16px !important; margin-top: 18px; box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-}
-html[data-theme="modern"] section section { background: none; box-shadow: none; border: 0 !important; padding: 0 !important; backdrop-filter: none; }
-@media (min-width: 860px) { html[data-theme="modern"] .controls > section:first-child { margin-top: 8px; } }
-@media (max-width: 520px) { html[data-theme="modern"] section:not(#story > section):not(.ringinfo) { padding: 16px 14px 14px !important; border-radius: 16px; } }
-html[data-theme="modern"] .hint { color: var(--ink-soft); }
 
 /* Kacheln (Statistik, System, DNS) */
 html[data-theme="modern"] .tiles { border-top: 0; gap: 10px; }
@@ -133,46 +53,17 @@ html[data-theme="modern"] .starts .tile.liked { background: linear-gradient(135d
 html[data-theme="modern"] .starts .epbar, html[data-theme="modern"] .starts .epbar i { border-radius: 2px; }
 html[data-theme="modern"] .picbox img { border: 1px solid var(--surface-b); border-radius: 10px; }
 
-/* Regler: Fortschritt in Akzentfarbe (--v setzt nav.js) */
-html[data-theme="modern"] input[type=range]:not([orient]) { --v: 50%; }
-html[data-theme="modern"] input[type=range]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--acc) 0 var(--v), var(--track) var(--v));
-}
-html[data-theme="modern"] input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--track); }
-html[data-theme="modern"] input[type=range]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--acc); }
-html[data-theme="modern"] input[type=range]::-webkit-slider-thumb { background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .3), 0 0 0 1px rgba(0, 0, 0, .06); }
-html[data-theme="modern"] input[type=range]::-moz-range-thumb { background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
-html[data-theme="modern"] .eqband input[type=range]::-webkit-slider-runnable-track { background: var(--track); }
 
 /* ---------- Knöpfe, Schalter, Auswahl ---------- */
-html[data-theme="modern"] .btn { border-radius: 999px; border: 1px solid transparent; padding: 11px 20px; transition: filter .15s, transform .1s; }
-html[data-theme="modern"] .btn:hover:not(:disabled) { filter: brightness(1.12); }
-html[data-theme="modern"] .btn:active:not(:disabled) { transform: scale(.97); }
-html[data-theme="modern"] .btn.small { padding: 7px 14px; }
-html[data-theme="modern"] .btn.secondary { border-color: var(--surface-b); background: var(--surface); color: var(--ink); }
-html[data-theme="modern"] .btn.secondary:hover:not(:disabled) { filter: none; background: var(--hover); }
 html[data-theme="modern"] .btn.danger, html[data-theme="modern"] .danger {
   border-color: color-mix(in srgb, var(--red) 45%, transparent) !important; background: color-mix(in srgb, var(--red) 8%, transparent) !important;
   color: var(--red) !important;
 }
-html[data-theme="modern"] .switch { border: 0; background: var(--track); }
-html[data-theme="modern"] .switch::after { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); top: 5px; left: 5px; }
-html[data-theme="modern"] .switch:checked { background: var(--acc); }
-html[data-theme="modern"] .switch:checked::after { background: #fff; }
 html[data-theme="modern"] .link-btn, html[data-theme="modern"] .linkbtn, html[data-theme="modern"] .link {
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
 }
 
-/* Segmentschalter und Chips als Pillen */
-html[data-theme="modern"] :is(.seg, .pageswitch, .seg2) {
-  border: 1px solid var(--surface-b); background: var(--field); border-radius: 999px; padding: 3px; gap: 2px;
-}
-html[data-theme="modern"] :is(.seg button, .pageswitch a, .seg2 button) { border: 0 !important; border-radius: 999px; }
-html[data-theme="modern"] :is(.seg button, .seg2 button):hover:not([aria-pressed="true"]):not(.on),
-html[data-theme="modern"] .pageswitch a:hover:not([aria-current="page"]) { background: var(--hover); }
-html[data-theme="modern"] :is(.seg button[aria-pressed="true"], .pageswitch a[aria-current="page"], .seg2 .on, .seg2 button[aria-pressed="true"]) {
-  background: var(--ink); color: var(--btn-ink); box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
-}
+/* Chips als Pillen */
 html[data-theme="modern"] :is(.chips button, .eqpresets button, .picfit button) {
   border: 1px solid var(--surface-b); background: var(--surface); border-radius: 999px; color: var(--ink-soft);
 }
@@ -182,23 +73,12 @@ html[data-theme="modern"] :is(.chips button[aria-pressed="true"], .eqpresets but
 }
 html[data-theme="modern"] .eqpresets .custom { border-style: dashed; }
 
-/* Eingabefelder */
-html[data-theme="modern"] :is(input[type=text], input[type=password], input[type=number], input[type=search], input[type=time],
-  input[type=url], input[type=email], select, textarea, .search) {
-  border: 1px solid var(--surface-b) !important; background-color: var(--field) !important; border-radius: var(--r-s) !important;
-  color: var(--ink); transition: border-color .15s, box-shadow .15s;
-}
-html[data-theme="modern"] :is(input[type=text], input[type=password], input[type=number], input[type=search], input[type=time],
-  input[type=url], input[type=email], select, textarea, .search):focus {
-  outline: none; border-color: var(--acc) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent);
-}
-html[data-theme="modern"] input[type=checkbox], html[data-theme="modern"] input[type=radio] { accent-color: var(--acc) !important; }
 
 /* ---------- Hinweise, Meldungen, Overlays ---------- */
-html[data-theme="modern"] :is(.notice, .warn, .tipbox, div.ok) {
+html[data-theme="modern"] :is(.warn, .tipbox, div.ok) {
   border: 1px solid transparent; border-left-width: 1px; border-radius: var(--r-s);
 }
-html[data-theme="modern"] :is(.notice, .warn) { border-color: color-mix(in srgb, var(--red) 30%, transparent); }
+html[data-theme="modern"] .warn { border-color: color-mix(in srgb, var(--red) 30%, transparent); }
 html[data-theme="modern"] .tipbox { border-color: color-mix(in srgb, var(--c-podcast) 35%, transparent); }
 html[data-theme="modern"] div.ok { border-color: var(--surface-b); background: var(--field); }
 html[data-theme="modern"] :is(.toast, .inkdone) { border-radius: 999px; box-shadow: var(--shadow-l); padding: 10px 20px; }
@@ -316,8 +196,6 @@ html[data-theme="modern"] .hint3 kbd { border-radius: 4px; border-color: var(--s
   html[data-theme="modern"] :is(.btn, .icon-btn, .cover img) { transition: none; }
 }
 
-/* Karten in Rastern nicht auf gleiche Höhe ziehen */
-html[data-theme="modern"] section:not(#story > section):not(.ringinfo) { align-self: start; }
 /* Konto: Stil-Karten */
 html[data-theme="modern"] .look { border: 1px solid var(--surface-b); border-radius: 14px; background: var(--surface); }
 html[data-theme="modern"] .look[aria-pressed="true"] { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 25%, transparent); }

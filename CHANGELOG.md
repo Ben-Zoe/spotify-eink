@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Design aus core-ui:** Farben, Formen und allgemeine Bausteine (Knöpfe, Schalter, Regler, Segmentschalter, Navigation, Felder) kommen jetzt aus dem eigenen Paket [core-ui](https://github.com/Ben-Zoe/core-ui), das sich auch für andere Web-Apps nutzen lässt. Aussehen bleibt gleich; `style.css` und `modern.css` sind deutlich kürzer. Die Bühnenfarbe färbt jetzt auch Regler und Schalter
 - **Tagesverlauf geht mit dem Zeitraum mit:** Die Kurve oben in der Statistik zeigt bei Woche, Monat, Jahr und Gesamt einen durchschnittlichen Tag im gewählten Zeitraum, mit Werktagen und Wochenende getrennt. „Heute“ mit Vorhersage bleibt per Umschalter
 - **WLAN-Qualität unter System:** Signalstärke, Datenrate, Paketverlust und Antwortzeit zum Router jede Minute, Verlauf der letzten 24 Stunden, Ausfälle der letzten 7 Tage und Tipps bei schwachem Signal oder abendlichen Ausfällen
 - **WLAN-Wächter reagiert schneller:** prüft alle 30 Sekunden statt alle 2 Minuten (3 Pings statt einem, damit ein einzelnes verlorenes Paket nicht als Ausfall zählt) und greift nach Dauer des Ausfalls ein – neu verbinden ab 30 s, Netzwerkdienst ab 1,5 Min, Treiber ab 3 Min. Aus 8 Minuten Ausfall wird meist unter eine. Braucht einmal `./update.sh`

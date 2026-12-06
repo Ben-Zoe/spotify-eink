@@ -136,6 +136,13 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         else:
             meta = f'<meta name="theme-color" content="{THEME_COLOR[theme, scheme]}">\n'
         html = html.replace("<title>", meta + "<title>", 1)
+        try:      # Design-Grundlage core-ui vor style.css (web/vendor/core-ui, Kopie aus Ben-Zoe/core-ui)
+            v = int((WEB_DIR / "vendor/core-ui/core-ui.css").stat().st_mtime)
+            html = html.replace('<link rel="stylesheet" href="/static/style.css">',
+                                f'<link rel="stylesheet" href="/static/vendor/core-ui/core-ui.css?v={v}">\n'
+                                '<link rel="stylesheet" href="/static/style.css">', 1)
+        except OSError:
+            pass
         try:      # Stil „Modern“ nach den Seiten-Styles, damit er sie überschreiben kann
             v = int((WEB_DIR / "modern.css").stat().st_mtime)
             html = html.replace("</head>", f'<link rel="stylesheet" href="/static/modern.css?v={v}">\n</head>', 1)

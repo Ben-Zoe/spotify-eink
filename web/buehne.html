@@ -281,7 +281,7 @@ function applyColor() {
   palette = colorKey === "cover" ? (coverCols && coverCols.length ? coverCols : ["#3d8bff", "#9b6bff"]) : c.c;
   palRGB = palette.map(hex);
   const r = document.documentElement.style;
-  r.setProperty("--acc", palette[0]);
+  r.setProperty("--acc", palette[0]); r.setProperty("--ui-accent", palette[0]);   // core-ui-Akzent (Regler, Schalter) folgt der Bühnenfarbe
   r.setProperty("--c1", palette[0]); r.setProperty("--c2", palette[1] || palette[0]); r.setProperty("--c3", palette[2] || palette[1] || palette[0]);
   $("swNow").style.background = palette.length > 1 ? `linear-gradient(135deg, ${palette.join(",")})` : palette[0];
   document.querySelectorAll("#swatches button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === colorKey)));
