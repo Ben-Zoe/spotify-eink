@@ -416,7 +416,7 @@ cd ~/spotify-eink
 **Eine bestimmte Version** statt der neuesten:
 
 ```bash
-git fetch --tags && git checkout v1.0.0-beta.2 && ./install.sh --system && sudo systemctl restart spotify-eink
+git fetch --tags && git checkout v1.0.0-beta.3 && ./install.sh --system && sudo systemctl restart spotify-eink
 ```
 
 Deine Einstellungen, der Verlauf und die Spotify-Anmeldung bleiben bei allen Updates erhalten, weil sie nicht im Repository liegen.

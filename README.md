@@ -4,7 +4,7 @@
 
 **Spotify auf E-Ink.** Ein Raspberry Pi Zero 2 W mit einem Waveshare-4.2"-Display zeigt, was gerade läuft. Dazu kommt eine Webapp fürs Handy als Fernbedienung, Bühne und Statistik. Auf Wunsch wird der Pi selbst zum Spotify-Lautsprecher.
 
-**Version 1.0.0-beta.2** · [Installation](docs/INSTALLATION.md) · [Alle Funktionen](docs/FUNKTIONEN.md) · [Änderungen](CHANGELOG.md) · [Mitmachen](CONTRIBUTING.md)
+**Version 1.0.0-beta.3** · [Installation](docs/INSTALLATION.md) · [Alle Funktionen](docs/FUNKTIONEN.md) · [Änderungen](CHANGELOG.md) · [Mitmachen](CONTRIBUTING.md)
 
 ## Was Inklang kann
 

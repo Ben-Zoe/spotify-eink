@@ -1,6 +1,8 @@
 # Änderungen
 
-## Unveröffentlicht
+## 1.0.0-beta.3 – 8. Dezember 2026
+
+Update per Knopf unter System → Software. Für den Fernzugriff über Tailscale und den schnelleren WLAN-Wächter einmal `./update.sh` per SSH.
 
 ### Neu
 - **Design aus core-ui:** Farben, Formen und allgemeine Bausteine (Knöpfe, Schalter, Regler, Segmentschalter, Navigation, Felder) kommen jetzt aus dem eigenen Paket [core-ui](https://github.com/Ben-Zoe/core-ui), das sich auch für andere Web-Apps nutzen lässt. Aussehen bleibt gleich; `style.css` und `modern.css` sind deutlich kürzer. Die Bühnenfarbe färbt jetzt auch Regler und Schalter
