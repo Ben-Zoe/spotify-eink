@@ -109,13 +109,36 @@ def guard_busy(epd, module, timeout: float | None = None) -> bool:
     return True
 
 
+# Eigene Treiber für Boards ohne Raspberry-Pi-Pins (spidev + libgpiod), Pins aus [display.pins]
+GPIOD_MODELS = {"hd7in5b_gpiod": "epd_ssd1677"}
+
+
+def fit_image(image: Image.Image, size: tuple[int, int]) -> Image.Image:
+    """Bild (z. B. 400×300) ins Panelformat bringen: gleichmäßig vergrößern, mittig auf Weiß."""
+    if image.size == size:
+        return image
+    s = min(size[0] / image.width, size[1] / image.height)
+    w, h = round(image.width * s), round(image.height * s)
+    big = image.convert("L").resize((w, h), Image.LANCZOS).point(lambda v: 255 if v >= 128 else 0).convert("1")
+    out = Image.new("1", size, 1)
+    out.paste(big, ((size[0] - w) // 2, (size[1] - h) // 2))
+    return out
+
+
 class EinkDisplay:
     def __init__(self, cfg: dict):
         d = cfg["display"]
-        self.module = importlib.import_module(f"waveshare_epd.{d['model']}")
-        self.epd = self.module.EPD()
-        if not guard_busy(self.epd, self.module):
-            log.warning("Warteschleife des Treibers nicht erkannt – ohne Zeitlimit")
+        if d["model"] in GPIOD_MODELS:
+            self.module = importlib.import_module(f".{GPIOD_MODELS[d['model']]}", __package__)
+            self.epd = self.module.EPD(d.get("pins"))           # hat ein eigenes Zeitlimit
+        else:
+            self.module = importlib.import_module(f"waveshare_epd.{d['model']}")
+            self.epd = self.module.EPD()
+            if not guard_busy(self.epd, self.module):
+                log.warning("Warteschleife des Treibers nicht erkannt – ohne Zeitlimit")
+        # Panelgröße im Querformat (Waveshare gibt bei manchen Modellen Breite/Höhe vertauscht an)
+        pw, ph = int(getattr(self.epd, "width", 400)), int(getattr(self.epd, "height", 300))
+        self.size = (max(pw, ph), min(pw, ph))
         self.rotate = int(d.get("rotate", 0))
         self.full_every = int(d.get("full_refresh_every", 10))
         self.partial_ok = bool(d.get("partial_refresh", True)) and hasattr(self.epd, "display_Partial")
@@ -149,6 +172,7 @@ class EinkDisplay:
         """Gibt "full", "partial" oder None (nichts geändert) zurück."""
         if self.rotate:
             image = image.rotate(self.rotate)
+        image = fit_image(image, self.size)
         data = image.tobytes()
         if data == self.last and not force_full:
             return None  # nichts geändert -> Display schonen
@@ -186,6 +210,11 @@ class EinkDisplay:
             self.sleep()
         except Exception:
             log.exception("Fehler beim Abschalten des Displays")
+        if hasattr(self.epd, "close"):
+            try:
+                self.epd.close()
+            except Exception:
+                log.exception("Fehler beim Freigeben der Display-Pins")
 
 
 class AsyncDisplay:

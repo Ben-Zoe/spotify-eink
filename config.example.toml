@@ -14,11 +14,21 @@ background_per_hour = 20
 # epd4in2_V2  = 4.2" schwarz/weiß, Version 2 (Aufkleber "V2" auf der Rückseite) – kann Teil-Refresh
 # epd4in2     = 4.2" schwarz/weiß, Version 1
 # epd4in2b_V2 = 4.2" schwarz/weiß/rot
+# hd7in5b_gpiod = 7,5" HD 880×528 (SSD1677) an anderen Boards, z. B. Radxa Cubie A7Z – Pins unten in [display.pins]
 # none        = ohne Display (Webapp, Verlauf und Lautsprecher laufen trotzdem)
 model = "epd4in2_V2"
 rotate = 0                 # 180, falls das Display auf dem Kopf steht
 partial_refresh = true     # Fortschrittsbalken ohne Flackern aktualisieren (nur V2). Bei Bildfehlern: false
 full_refresh_every = 10    # nach so vielen Teil-Updates einmal komplett neu (gegen Geisterbilder)
+
+# Nur für hd7in5b_gpiod: Pins als Allwinner-Namen (PB1) oder "gpiochip0:33". Standard = Radxa Cubie A7Z
+# mit Waveshare-HAT an den gleichen Pin-Nummern wie beim Pi (RST 11, DC 22, BUSY 18, PWR 12, SPI1).
+# [display.pins]
+# rst = "PB1"
+# dc = "PL5"
+# busy = "PJ25"
+# pwr = "PB5"
+# spi = "/dev/spidev1.0"
 
 [behaviour]
 refresh_seconds = 60       # Fortschrittsbalken jede Minute neu zeichnen

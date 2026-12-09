@@ -406,7 +406,10 @@ Inklang läuft auch auf anderen ARM-Boards mit Debian, getestet wird gerade der 
 - **SPI einschalten:** `sudo rsetup` → *Overlays* → *Manage overlays* → spidev auf SPI1 ankreuzen, neu starten. Danach zeigt `ls /dev/spidev*` z. B. `/dev/spidev1.0`.
 - **Hostname ändern:** neben `sudo hostnamectl set-hostname …` auch die Zeile `127.0.1.1` in `/etc/hosts` anpassen, sonst meldet `sudo` „unable to resolve host“.
 - **Installieren:** wie in Abschnitt 5 und 6. `install.sh` erkennt, dass es kein Pi ist, überspringt `raspi-config` und die Pi-Pakete und stellt `display.model = "none"` ein. Inklang läuft dann ohne Display: Webapp, Verlauf, Statistik und Lautsprecher (Abschnitt 9) funktionieren, gezeichnet wird nichts.
-- **Display:** Die Waveshare-Treiber sind für die Pins des Pi gebaut. Ein Treiber mit einstellbaren Pins für andere Boards ist in Arbeit.
+- **Display (7,5" HD, 880 × 528):** Waveshare-Treiber-HAT per 9-poligem Kabel an die gleichen Pin-Nummern wie beim Pi: VCC 1 (3,3 V), GND 6, DIN 19, CLK 23, CS 24, DC 22, RST 11, BUSY 18, PWR 12. Am HAT *Display Config* auf **B**, *Interface Config* auf **0**. Das Flachbandkabel des Panels hat eine Richtung: bleibt das Display weiß und meldet `tools/epd_test.py --probe`, dass BUSY sich nie bewegt, umgedreht einstecken (nur ohne Strom).
+  - Test: `python3 tools/epd_test.py` zeichnet ein Testbild (ein Voll-Refresh dauert etwa 23 s).
+  - In `config.toml` unter `[display]` dann `model = "hd7in5b_gpiod"` setzen und Inklang neu starten. Andere Pins: Abschnitt `[display.pins]` in `config.example.toml`.
+  - Bis es eigene Ansichten für 880 × 528 gibt, werden die 400 × 300-Ansichten gleichmäßig vergrößert und mittig gezeigt.
 
 ## 14. Updates
 

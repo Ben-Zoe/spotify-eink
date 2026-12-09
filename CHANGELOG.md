@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **7,5"-HD-Display an anderen Boards:** Neuer Treiber `hd7in5b_gpiod` für 880 × 528-Panels mit SSD1677 (z. B. HINK-E075A07) über spidev und libgpiod, Pins einstellbar in `[display.pins]` (Standard: Radxa Cubie A7Z mit Waveshare-HAT). Bis es eigene Ansichten gibt, werden die bisherigen gleichmäßig vergrößert. Dazu `tools/epd_test.py` mit Testbild, Pin-Prüfung, Fehlersuche (`--probe`), SPI-Test (`--loop`) und Zeitmessung (`--bench`)
 - **Andere Boards (z. B. Radxa Cubie A7Z):** `install.sh` erkennt Nicht-Pi-Systeme, überspringt `raspi-config` und Pi-Pakete, nutzt libgpiod und richtet den Hardware-Watchdog nur ein, wenn es einen gibt. Der WLAN-Wächter erkennt den WLAN-Treiber selbst statt fest `brcmfmac`. Mit `display.model = "none"` oder wenn der Display-Treiber nicht startet, läuft Inklang ohne Display weiter statt abzustürzen. Auf dem Pi nach dem Update einmal `./update.sh` ausführen
 
 ## 1.0.0-beta.3 – 8. Dezember 2026
