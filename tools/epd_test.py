@@ -7,6 +7,7 @@ angesteuert über spidev und libgpiod. Gedacht für den Radxa Cubie A7Z mit Wave
     python3 tools/epd_test.py --clear      # Display weiß machen
     sudo python3 tools/epd_test.py --probe # Fehlersuche: Pins im Kernel prüfen, BUSY bei jedem Schritt messen
     python3 tools/epd_test.py --loop       # SPI-Test: Pin 19 per Kabel mit Pin 21 verbinden (DIN vorher abziehen)
+    python3 tools/epd_test.py --bench      # Refresh-Dauer messen: normal und schneller Modus, je 2×
 
 Standard-Pins (gleiche Pin-Nummern wie beim Raspberry Pi):
     RST Pin 11 (PB1) · DC Pin 22 (PL5) · BUSY Pin 18 (PJ25) · PWR Pin 12 (PB5) · CS über /dev/spidev1.0 (Pin 24)
@@ -136,6 +137,13 @@ class EPD:
         self.cmd(0x22, 0xC7); self.cmd(0x20)
         return self.wait("Bild zeichnen", 60)
 
+    def fast_mode(self, temp: int = 0x6E):
+        """Schnelle Wellenform: dem Controller eine hohe Temperatur vorgeben, damit er die kurze
+        Tabelle aus seinem Speicher lädt (wie Waveshares init_fast). Gilt bis zum nächsten init()."""
+        self.cmd(0x1A, temp, 0x00)
+        self.cmd(0x22, 0x91); self.cmd(0x20)
+        return self.wait("schnelle Wellenform laden")
+
     def sleep(self):
         self.cmd(0x10, 0x01); time.sleep(0.1)
         self.p.set("pwr", False)
@@ -237,12 +245,48 @@ def loopback(a):
         print("Verfälscht zurück: Wackelkontakt an der Brücke oder zu lange Kabel.")
 
 
+def bench(a):
+    from PIL import Image, ImageDraw, ImageFont
+    def frame(text, invert=False):
+        img = Image.new("1", (W, H), 0 if invert else 1); d = ImageDraw.Draw(img)
+        try:
+            f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
+        except OSError:
+            f = ImageFont.load_default()
+        d.text((40, 200), text, font=f, fill=1 if invert else 0)
+        d.rectangle((0, 0, W - 1, H - 1), outline=1 if invert else 0, width=6)
+        return img.tobytes()
+    pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
+    epd = EPD(pins, a.spi, a.hz)
+    res = []
+    try:
+        for mode in ("normal", "schnell"):
+            for i in (1, 2):
+                epd.init()
+                if mode == "schnell":
+                    epd.fast_mode(a.fast_temp)
+                t0 = time.monotonic()
+                busy = epd.show(frame(f"{mode} {i}", invert=(i == 2)))
+                total = time.monotonic() - t0
+                res.append((mode, i, busy, total))
+                print(f"  {mode:8} {i}: Panel arbeitet {busy:5.1f} s (mit Datenübertragung {total:5.1f} s)")
+                time.sleep(2)
+        epd.init(); epd.show(bytes([0xFF]) * (W * H // 8))          # zum Schluss weiß
+        epd.sleep()
+    finally:
+        epd.close(); pins.close()
+    print("\nDarauf achten: Ist das Bild im schnellen Modus genauso sauber schwarz/weiß, oder bleiben"
+          "\nSchatten vom vorigen Bild bzw. ist Schwarz eher grau?")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pins", action="store_true", help="nur Pins prüfen")
     ap.add_argument("--clear", action="store_true", help="Display weiß machen")
     ap.add_argument("--probe", action="store_true", help="Fehlersuche (am besten mit sudo)")
     ap.add_argument("--loop", action="store_true", help="SPI-Rückschleife Pin 19 -> Pin 21 testen")
+    ap.add_argument("--bench", action="store_true", help="Refresh-Dauer messen")
+    ap.add_argument("--fast-temp", type=lambda x: int(x, 0), default=0x6E, help="Temperaturwert für den schnellen Modus")
     ap.add_argument("--spi", default="/dev/spidev1.0")
     ap.add_argument("--hz", type=int, default=4_000_000)
     ap.add_argument("--rst", default="PB1"); ap.add_argument("--dc", default="PL5")
@@ -252,6 +296,8 @@ def main():
         return probe(a)
     if a.loop:
         return loopback(a)
+    if a.bench:
+        return bench(a)
 
     print("Pins:")
     pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
