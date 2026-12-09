@@ -6,6 +6,7 @@ angesteuert über spidev und libgpiod. Gedacht für den Radxa Cubie A7Z mit Wave
     python3 tools/epd_test.py --pins       # nur prüfen, ob die Pins gefunden werden
     python3 tools/epd_test.py --clear      # Display weiß machen
     sudo python3 tools/epd_test.py --probe # Fehlersuche: Pins im Kernel prüfen, BUSY bei jedem Schritt messen
+    python3 tools/epd_test.py --loop       # SPI-Test: Pin 19 per Kabel mit Pin 21 verbinden (DIN vorher abziehen)
 
 Standard-Pins (gleiche Pin-Nummern wie beim Raspberry Pi):
     RST Pin 11 (PB1) · DC Pin 22 (PL5) · BUSY Pin 18 (PJ25) · PWR Pin 12 (PB5) · CS über /dev/spidev1.0 (Pin 24)
@@ -221,11 +222,27 @@ def probe(a):
         epd.close(); pins.close()
 
 
+def loopback(a):
+    bus, cs = (int(x) for x in a.spi.rsplit("spidev", 1)[1].split("."))
+    spi = spidev.SpiDev(); spi.open(bus, cs); spi.max_speed_hz = 1_000_000; spi.mode = 0
+    sent = [0x55, 0xAA, 0x12, 0x34, 0xF0, 0x0F]
+    got = spi.xfer2(list(sent)); spi.close()
+    print("gesendet:", " ".join(f"{b:02X}" for b in sent))
+    print("zurück:  ", " ".join(f"{b:02X}" for b in got))
+    if got == sent:
+        print("OK: SPI sendet auf Pin 19 und taktet auf Pin 23 – die SPI-Seite des A7Z funktioniert.")
+    elif all(b == 0 for b in got) or all(b == 0xFF for b in got):
+        print("Nichts zurück: Brücke 19↔21 prüfen. Sitzt sie, ist SPI1 nicht auf diesen Pins aktiv (rsetup-Overlay).")
+    else:
+        print("Verfälscht zurück: Wackelkontakt an der Brücke oder zu lange Kabel.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pins", action="store_true", help="nur Pins prüfen")
     ap.add_argument("--clear", action="store_true", help="Display weiß machen")
     ap.add_argument("--probe", action="store_true", help="Fehlersuche (am besten mit sudo)")
+    ap.add_argument("--loop", action="store_true", help="SPI-Rückschleife Pin 19 -> Pin 21 testen")
     ap.add_argument("--spi", default="/dev/spidev1.0")
     ap.add_argument("--hz", type=int, default=4_000_000)
     ap.add_argument("--rst", default="PB1"); ap.add_argument("--dc", default="PL5")
@@ -233,6 +250,8 @@ def main():
     a = ap.parse_args()
     if a.probe:
         return probe(a)
+    if a.loop:
+        return loopback(a)
 
     print("Pins:")
     pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
