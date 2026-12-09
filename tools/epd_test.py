@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Testbild für ein 7,5"-HD-E-Ink-Panel (880 × 528, Controller SSD1677) an einem Nicht-Pi-Board,
+angesteuert über spidev und libgpiod. Gedacht für den Radxa Cubie A7Z mit Waveshare-Treiber-HAT.
+
+    python3 tools/epd_test.py              # Pins anzeigen, Testbild zeichnen, Display schlafen legen
+    python3 tools/epd_test.py --pins       # nur prüfen, ob die Pins gefunden werden
+    python3 tools/epd_test.py --clear      # Display weiß machen
+
+Standard-Pins (gleiche Pin-Nummern wie beim Raspberry Pi):
+    RST Pin 11 (PB1) · DC Pin 22 (PL5) · BUSY Pin 18 (PJ25) · PWR Pin 12 (PB5) · CS über /dev/spidev1.0 (Pin 24)
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from datetime import datetime
+
+W, H = 880, 528
+
+try:
+    import gpiod
+    from gpiod.line import Direction, Value
+except ImportError:
+    sys.exit("python3-libgpiod (Version 2) fehlt: sudo apt-get install python3-libgpiod")
+try:
+    import spidev
+except ImportError:
+    sys.exit("python3-spidev fehlt: sudo apt-get install python3-spidev")
+
+
+def find_line(name: str):
+    """Pin wie "PB1" finden: zuerst über den Namen der Leitung, sonst nach Allwinner-Schema berechnen
+    (A–K auf dem großen Chip, ab L auf dem kleinen R-Chip, je 32 Leitungen pro Buchstabe)."""
+    import glob
+    chips = []
+    for path in sorted(glob.glob("/dev/gpiochip*")):
+        with gpiod.Chip(path) as c:
+            info = c.get_info()
+            try:
+                return path, c.line_offset_from_id(name), "Name"
+            except (OSError, ValueError):
+                pass
+            chips.append((info.num_lines, path, info.label))
+    if not chips:
+        raise SystemExit("Keine /dev/gpiochip* gefunden")
+    letter, num = name[1].upper(), int(name[2:])
+    chips.sort(reverse=True)                 # großer Chip zuerst
+    main, small = chips[0], chips[-1]
+    if letter < "L":
+        return main[1], (ord(letter) - ord("A")) * 32 + num, f"berechnet ({main[2]})"
+    return small[1], (ord(letter) - ord("L")) * 32 + num, f"berechnet ({small[2]})"
+
+
+class Pins:
+    def __init__(self, names: dict[str, str]):
+        self.where = {k: find_line(v) for k, v in names.items()}
+        self.names = names
+        by_chip: dict[str, dict] = {}
+        for role, (path, off, _) in self.where.items():
+            d = Direction.INPUT if role == "busy" else Direction.OUTPUT
+            by_chip.setdefault(path, {})[off] = gpiod.LineSettings(direction=d, output_value=Value.INACTIVE)
+        self.req = {p: gpiod.request_lines(p, consumer="inklang-epd", config=cfg) for p, cfg in by_chip.items()}
+
+    def show(self):
+        for role, (path, off, how) in self.where.items():
+            print(f"  {role.upper():4} {self.names[role]:5} -> {path} Leitung {off} ({how})")
+
+    def set(self, role: str, on: bool):
+        path, off, _ = self.where[role]
+        self.req[path].set_value(off, Value.ACTIVE if on else Value.INACTIVE)
+
+    def get(self, role: str) -> bool:
+        path, off, _ = self.where[role]
+        return self.req[path].get_value(off) == Value.ACTIVE
+
+    def close(self):
+        for r in self.req.values():
+            r.release()
+
+
+class EPD:
+    def __init__(self, pins: Pins, dev: str, hz: int):
+        self.p = pins
+        bus, cs = (int(x) for x in dev.rsplit("spidev", 1)[1].split("."))
+        self.spi = spidev.SpiDev()
+        self.spi.open(bus, cs)
+        self.spi.max_speed_hz = hz
+        self.spi.mode = 0
+
+    def cmd(self, c: int, *data: int):
+        self.p.set("dc", False)
+        self.spi.writebytes([c])
+        if data:
+            self.p.set("dc", True)
+            self.spi.writebytes(list(data))
+
+    def data_bulk(self, buf: bytes):
+        self.p.set("dc", True)
+        for i in range(0, len(buf), 4096):
+            self.spi.writebytes2(buf[i:i + 4096])
+
+    def wait(self, what: str, timeout: float = 40):
+        t = time.monotonic()
+        while self.p.get("busy"):                   # SSD1677: BUSY = high, solange er arbeitet
+            if time.monotonic() - t > timeout:
+                raise TimeoutError(f"BUSY bleibt high ({what}) – Verkabelung von BUSY/RST prüfen, "
+                                   "Schalter Display Config am HAT probieren (B, sonst A)")
+            time.sleep(0.01)
+        return time.monotonic() - t
+
+    def init(self):
+        self.p.set("pwr", True); time.sleep(0.05)
+        for v, s in ((True, .02), (False, .002), (True, .02)):   # Reset
+            self.p.set("rst", v); time.sleep(s)
+        self.cmd(0x12); self.wait("Reset")                          # Software-Reset
+        self.cmd(0x46, 0xF7); self.wait("RAM schwarz")
+        self.cmd(0x47, 0xF7); self.wait("RAM rot")
+        self.cmd(0x0C, 0xAE, 0xC7, 0xC3, 0xC0, 0x40)                 # Soft start
+        self.cmd(0x01, 0xAF, 0x02, 0x01)                             # 528 Zeilen
+        self.cmd(0x11, 0x01)                                         # Datenrichtung
+        self.cmd(0x44, 0x00, 0x00, 0x6F, 0x03)                       # x 0 … 879
+        self.cmd(0x45, 0xAF, 0x02, 0x00, 0x00)                       # y 527 … 0
+        self.cmd(0x3C, 0x01)                                         # Rand
+        self.cmd(0x18, 0x80)                                         # interner Temperatursensor
+        self.cmd(0x22, 0xB1); self.cmd(0x20); self.wait("Temperatur laden")
+        self.cmd(0x4E, 0x00, 0x00); self.cmd(0x4F, 0xAF, 0x02)
+
+    def show(self, black: bytes):
+        self.cmd(0x4F, 0xAF, 0x02)
+        self.cmd(0x24); self.data_bulk(black)                        # Schwarz/Weiß: 1 = weiß
+        self.cmd(0x4F, 0xAF, 0x02)
+        self.cmd(0x26); self.data_bulk(bytes(len(black)))            # Rot: nichts
+        self.cmd(0x22, 0xC7); self.cmd(0x20)
+        return self.wait("Bild zeichnen", 60)
+
+    def sleep(self):
+        self.cmd(0x10, 0x01); time.sleep(0.1)
+        self.p.set("pwr", False)
+
+    def close(self):
+        self.spi.close()
+
+
+def test_image():
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("1", (W, H), 1)
+    d = ImageDraw.Draw(img)
+    def font(size):
+        for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "DejaVuSans-Bold.ttf"):
+            try:
+                return ImageFont.truetype(f, size)
+            except OSError:
+                pass
+        return ImageFont.load_default()
+    d.rectangle((0, 0, W - 1, H - 1), outline=0, width=6)
+    d.text((40, 40), "Inklang auf dem A7Z", font=font(64), fill=0)
+    d.text((40, 130), f"880 × 528 · {datetime.now():%d.%m.%Y %H:%M}", font=font(32), fill=0)
+    for i in range(16):                                           # Graustufen-Ersatz: Streifen
+        x = 40 + i * 50
+        d.rectangle((x, 220, x + 40, 380), fill=0 if i % 2 == 0 else 1, outline=0)
+    d.text((40, 420), "Oben links ist oben links? Dann stimmt die Ausrichtung.", font=font(26), fill=0)
+    d.polygon([(W - 40, H - 40), (W - 140, H - 40), (W - 40, H - 140)], fill=0)
+    return img.tobytes()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--pins", action="store_true", help="nur Pins prüfen")
+    ap.add_argument("--clear", action="store_true", help="Display weiß machen")
+    ap.add_argument("--spi", default="/dev/spidev1.0")
+    ap.add_argument("--hz", type=int, default=4_000_000)
+    ap.add_argument("--rst", default="PB1"); ap.add_argument("--dc", default="PL5")
+    ap.add_argument("--busy", default="PJ25"); ap.add_argument("--pwr", default="PB5")
+    a = ap.parse_args()
+
+    print("Pins:")
+    pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
+    pins.show()
+    print(f"  BUSY liest gerade: {'high' if pins.get('busy') else 'low'}")
+    if a.pins:
+        pins.close(); return
+    epd = EPD(pins, a.spi, a.hz)
+    try:
+        t = time.monotonic(); epd.init(); print(f"Init ok ({time.monotonic() - t:.1f} s)")
+        buf = bytes([0xFF]) * (W * H // 8) if a.clear else test_image()
+        print("Zeichne … (dauert bei diesem Panel etwa 15–25 s, es flackert dabei)")
+        print(f"Fertig nach {epd.show(buf):.1f} s")
+        epd.sleep()
+    finally:
+        epd.close(); pins.close()
+
+
+if __name__ == "__main__":
+    main()
