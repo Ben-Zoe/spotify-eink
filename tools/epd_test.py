@@ -8,6 +8,7 @@ angesteuert über spidev und libgpiod. Gedacht für den Radxa Cubie A7Z mit Wave
     sudo python3 tools/epd_test.py --probe # Fehlersuche: Pins im Kernel prüfen, BUSY bei jedem Schritt messen
     python3 tools/epd_test.py --loop       # SPI-Test: Pin 19 per Kabel mit Pin 21 verbinden (DIN vorher abziehen)
     python3 tools/epd_test.py --bench      # Refresh-Dauer messen: normal und schneller Modus, je 2×
+    python3 tools/epd_test.py --modes      # Anzeigemodi des Controllers vergleichen (Flackern, Rot-Durchgang)
 
 Standard-Pins (gleiche Pin-Nummern wie beim Raspberry Pi):
     RST Pin 11 (PB1) · DC Pin 22 (PL5) · BUSY Pin 18 (PJ25) · PWR Pin 12 (PB5) · CS über /dev/spidev1.0 (Pin 24)
@@ -129,12 +130,14 @@ class EPD:
         self.cmd(0x22, 0xB1); self.cmd(0x20); self.wait("Temperatur laden")
         self.cmd(0x4E, 0x00, 0x00); self.cmd(0x4F, 0xAF, 0x02)
 
-    def show(self, black: bytes):
+    def show(self, black: bytes, update: int = 0xC7, red_bypass: bool = False):
+        if red_bypass:
+            self.cmd(0x21, 0x40, 0x00)                               # Rot-RAM ignorieren (als 0 lesen)
         self.cmd(0x4F, 0xAF, 0x02)
         self.cmd(0x24); self.data_bulk(black)                        # Schwarz/Weiß: 1 = weiß
         self.cmd(0x4F, 0xAF, 0x02)
         self.cmd(0x26); self.data_bulk(bytes(len(black)))            # Rot: nichts
-        self.cmd(0x22, 0xC7); self.cmd(0x20)
+        self.cmd(0x22, update); self.cmd(0x20)
         return self.wait("Bild zeichnen", 60)
 
     def fast_mode(self, temp: int = 0x6E):
@@ -279,6 +282,53 @@ def bench(a):
           "\nSchatten vom vorigen Bild bzw. ist Schwarz eher grau?")
 
 
+MODES = [
+    ("A", "normal (0xC7)", dict(update=0xC7)),
+    ("B", "Modus 2 (0xCF)", dict(update=0xCF)),
+    ("C", "normal, Rot-RAM aus", dict(update=0xC7, red_bypass=True)),
+    ("D", "Modus 2, Rot-RAM aus", dict(update=0xCF, red_bypass=True)),
+]
+
+
+def modes(a):
+    """Jeder Modus zeichnet zweimal (heller und dunkler Hintergrund), mit Buchstaben im Bild."""
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        big = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 200)
+        small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 40)
+    except OSError:
+        big = small = ImageFont.load_default()
+    def frame(letter, name, n):
+        dark = n == 2
+        img = Image.new("1", (W, H), 0 if dark else 1); d = ImageDraw.Draw(img); fg = 1 if dark else 0
+        d.text((60, 80), letter, font=big, fill=fg)
+        d.text((330, 150), name, font=small, fill=fg)
+        d.text((330, 220), f"Bild {n} von 2", font=small, fill=fg)
+        for i in range(8):
+            d.rectangle((60 + i * 95, 400, 60 + i * 95 + 70, 470), fill=fg if i % 2 == 0 else 1 - fg)
+        return img.tobytes()
+    pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
+    epd = EPD(pins, a.spi, a.hz)
+    try:
+        for letter, name, opts in MODES:
+            if a.only and letter not in a.only.upper():
+                continue
+            for n in (1, 2):
+                epd.init()
+                try:
+                    t = epd.show(frame(letter, name, n), **opts)
+                    print(f"  {letter} {name:24} Bild {n}: {t:5.1f} s")
+                except TimeoutError as e:
+                    print(f"  {letter} {name:24} Bild {n}: Zeitüberschreitung ({e})")
+                time.sleep(4)
+        epd.init(); epd.show(bytes([0xFF]) * (W * H // 8))
+        epd.sleep()
+    finally:
+        epd.close(); pins.close()
+    print("\nPro Buchstabe notieren: wie lange sichtbar geflackert, ob invertiert wurde, ob das Bild sauber"
+          "\nschwarz/weiß ist oder Schatten bzw. grau bleibt. Einzelne Modi: --modes --only BD")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pins", action="store_true", help="nur Pins prüfen")
@@ -286,6 +336,8 @@ def main():
     ap.add_argument("--probe", action="store_true", help="Fehlersuche (am besten mit sudo)")
     ap.add_argument("--loop", action="store_true", help="SPI-Rückschleife Pin 19 -> Pin 21 testen")
     ap.add_argument("--bench", action="store_true", help="Refresh-Dauer messen")
+    ap.add_argument("--modes", action="store_true", help="Anzeigemodi vergleichen")
+    ap.add_argument("--only", default="", help="mit --modes: nur diese Buchstaben, z. B. BD")
     ap.add_argument("--fast-temp", type=lambda x: int(x, 0), default=0x6E, help="Temperaturwert für den schnellen Modus")
     ap.add_argument("--spi", default="/dev/spidev1.0")
     ap.add_argument("--hz", type=int, default=4_000_000)
@@ -298,6 +350,8 @@ def main():
         return loopback(a)
     if a.bench:
         return bench(a)
+    if a.modes:
+        return modes(a)
 
     print("Pins:")
     pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
