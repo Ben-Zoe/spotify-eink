@@ -14,6 +14,7 @@ background_per_hour = 20
 # epd4in2_V2  = 4.2" schwarz/weiß, Version 2 (Aufkleber "V2" auf der Rückseite) – kann Teil-Refresh
 # epd4in2     = 4.2" schwarz/weiß, Version 1
 # epd4in2b_V2 = 4.2" schwarz/weiß/rot
+# none        = ohne Display (Webapp, Verlauf und Lautsprecher laufen trotzdem)
 model = "epd4in2_V2"
 rotate = 0                 # 180, falls das Display auf dem Kopf steht
 partial_refresh = true     # Fortschrittsbalken ohne Flackern aktualisieren (nur V2). Bei Bildfehlern: false

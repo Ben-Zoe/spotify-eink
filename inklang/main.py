@@ -311,8 +311,8 @@ def main() -> None:
         from .display import PreviewDisplay
         disp = PreviewDisplay(args.preview)
     else:
-        from .display import EinkDisplay
-        disp = EinkDisplay(cfg)
+        from .display import open_display
+        disp = open_display(cfg)
 
     signal.signal(signal.SIGTERM, _on_signal)
     shared = Shared(cfg)

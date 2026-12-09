@@ -398,6 +398,16 @@ Lieber per SSH? Das geht genauso: `curl -fsSL https://tailscale.com/install.sh |
 
 ---
 
+## Anderes Board statt Raspberry Pi (z. B. Radxa Cubie A7Z)
+
+Inklang läuft auch auf anderen ARM-Boards mit Debian, getestet wird gerade der Radxa Cubie A7Z mit Radxa OS (Debian 13). Unterschiede zum Pi:
+
+- **System:** das Image des Herstellers nehmen (beim A7Z das „A733 Unified System Image“, Variante `cli`, auf microSD mit Balena Etcher). Anmeldung beim ersten Start meist `radxa` / `radxa`, sofort mit `passwd` ändern.
+- **SPI einschalten:** `sudo rsetup` → *Overlays* → *Manage overlays* → spidev auf SPI1 ankreuzen, neu starten. Danach zeigt `ls /dev/spidev*` z. B. `/dev/spidev1.0`.
+- **Hostname ändern:** neben `sudo hostnamectl set-hostname …` auch die Zeile `127.0.1.1` in `/etc/hosts` anpassen, sonst meldet `sudo` „unable to resolve host“.
+- **Installieren:** wie in Abschnitt 5 und 6. `install.sh` erkennt, dass es kein Pi ist, überspringt `raspi-config` und die Pi-Pakete und stellt `display.model = "none"` ein. Inklang läuft dann ohne Display: Webapp, Verlauf, Statistik und Lautsprecher (Abschnitt 9) funktionieren, gezeichnet wird nichts.
+- **Display:** Die Waveshare-Treiber sind für die Pins des Pi gebaut. Ein Treiber mit einstellbaren Pins für andere Boards ist in Arbeit.
+
 ## 14. Updates
 
 **Per Knopf (empfohlen):** Webapp → **System** → **Software**. Der Pi schaut alle 6 Stunden nach einer neuen Version; ist eine da, erscheint ein Punkt am Zahnrad. „Was ist neu?“ zeigt die Änderungen, **Jetzt aktualisieren** installiert sie und startet die App neu (etwa 20 Sekunden). Schlägt etwas fehl, bleibt automatisch die bisherige Version. Mit **Vorherige Version wiederherstellen** geht es jederzeit einen Schritt zurück.

@@ -38,6 +38,38 @@ class PreviewDisplay:
         pass
 
 
+class NoDisplay(PreviewDisplay):
+    """Kein (funktionierendes) Display: Inklang läuft weiter (Webapp, Verlauf, Spotify Connect),
+    nur gezeichnet wird nichts. Für model = "none" oder wenn der Treiber nicht startet."""
+
+    partial_ok = False
+
+    def __init__(self, reason: str = ""):
+        super().__init__("")
+        self.reason = reason
+
+    def show(self, image: Image.Image, force_full: bool = False, quiet: bool = False) -> str | None:
+        data = image.tobytes()
+        if data == self.last and not force_full:
+            return None
+        self.last = data
+        return "full"
+
+
+def open_display(cfg: dict):
+    """Display laut config.toml öffnen; scheitert der Treiber, ohne Display weiterlaufen."""
+    model = str(cfg["display"].get("model", "")).strip()
+    if model in ("", "none"):
+        log.info("Kein Display eingestellt (display.model = \"none\")")
+        return NoDisplay("kein Display eingestellt")
+    try:
+        return EinkDisplay(cfg)
+    except Exception as e:      # noqa: BLE001 – z. B. falsches Board, SPI aus, Treiber fehlt
+        log.error("Display %s lässt sich nicht starten (%s: %s) – Inklang läuft ohne Display weiter",
+                  model, type(e).__name__, e)
+        return NoDisplay(f"{type(e).__name__}: {e}")
+
+
 class DisplayTimeout(RuntimeError):
     pass
 

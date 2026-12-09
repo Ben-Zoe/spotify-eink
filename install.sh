@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Installiert alles auf einem frischen Raspberry Pi OS Lite. Aufruf: ./install.sh
+# Installiert alles auf einem frischen Raspberry Pi OS Lite oder einem anderen Debian-basierten
+# Einplatinenrechner (z. B. Radxa OS). Aufruf: ./install.sh
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 USER_NAME="${SUDO_USER:-$USER}"
 SYSTEM_ONLY=0
 [ "${1:-}" = "--system" ] && SYSTEM_ONLY=1      # von update.sh: nur Dienst, Rechte und DNS-Helfer erneuern
+IS_PI=0
+{ command -v raspi-config >/dev/null || grep -qa "Raspberry Pi" /proc/device-tree/model 2>/dev/null; } && IS_PI=1
 
 install_system() {
   echo "==> Hilfsprogramme für DNS und Tailscale installieren"
@@ -51,6 +54,10 @@ online() {
 dur() { local s=$1; [ "$s" -lt 90 ] && echo "${s} s" || echo "$(( (s + 30) / 60 )) Min"; }
 now=$(date +%s)
 { read -r since step < "$STATE"; } 2>/dev/null || { since=0; step=0; }
+WMOD_FILE=/var/lib/inklang/wlan-module   # Treiber des WLAN-Chips (brcmfmac beim Pi, je nach Board anders)
+m=$(basename "$(readlink -f /sys/class/net/wlan0/device/driver/module 2>/dev/null)" 2>/dev/null)
+[ -n "$m" ] && [ "$m" != "." ] && [ "$m" != "module" ] && [ "$(cat "$WMOD_FILE" 2>/dev/null)" != "$m" ] && echo "$m" > "$WMOD_FILE"
+WMOD=$(cat "$WMOD_FILE" 2>/dev/null); WMOD=${WMOD:-brcmfmac}
 if online; then
   [ "${since:-0}" -gt 0 ] && note ok "Netz wieder da (war etwa $(dur $((now - since))) weg)"
   echo "0 0" > "$STATE"; exit 0
@@ -60,7 +67,7 @@ if [ "${since:-0}" = 0 ]; then
 fi
 gone=$((now - since))
 up=$(cut -d. -f1 /proc/uptime)
-if [ ! -e /sys/class/net/wlan0 ] && [ "$up" -gt 600 ] && [ -e /sys/module/brcmfmac ]; then
+if [ ! -e /sys/class/net/wlan0 ] && [ "$up" -gt 600 ] && [ -e "/sys/module/$WMOD" ]; then
   note reboot "WLAN-Chip verschwunden (Treiber abgestürzt), starte den Pi neu"; echo "0 0" > "$STATE"; systemctl reboot; exit 0
 fi
 # Fahrplan: Sekunden seit dem Ausfall -> Schritt (jeder höchstens einmal), danach alle 5 Min im Wechsel
@@ -78,7 +85,8 @@ echo "$since $step" > "$STATE"
 case "$next" in
   retry)   note retry "WLAN neu verbinden"; nmcli radio wifi off; sleep 3; nmcli radio wifi on ;;
   restart) note restart "Netzwerkdienst neu starten"; systemctl restart NetworkManager ;;
-  driver)  note driver "WLAN-Treiber neu laden"; modprobe -r brcmfmac_wcc 2>/dev/null; modprobe -r brcmfmac; sleep 2; modprobe brcmfmac ;;
+  driver)  note driver "WLAN-Treiber neu laden ($WMOD)"; [ "$WMOD" = brcmfmac ] && modprobe -r brcmfmac_wcc 2>/dev/null
+           modprobe -r "$WMOD"; sleep 2; modprobe "$WMOD" ;;
 esac
 if [ "$gone" -ge 1800 ] && [ "$up" -gt 21600 ] && [ $(( (gone / 30) % 60 )) = 0 ]; then
   con=$(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless" {print $1; exit}')
@@ -95,10 +103,14 @@ NETWATCH
   printf '[Unit]\nDescription=Inklang WLAN-Wächter alle 30 Sekunden\n\n[Timer]\nOnBootSec=2min\nOnUnitActiveSec=30s\nAccuracySec=5s\n\n[Install]\nWantedBy=timers.target\n' \
     | sudo tee /etc/systemd/system/inklang-netwatch.timer >/dev/null
 
-  echo "==> Hardware-Watchdog: startet den Pi neu, falls er komplett hängt"
-  sudo mkdir -p /etc/systemd/system.conf.d
-  printf '[Manager]\nRuntimeWatchdogSec=15\nRebootWatchdogSec=2min\n' \
-    | sudo tee /etc/systemd/system.conf.d/90-inklang-watchdog.conf >/dev/null
+  if [ -e /dev/watchdog ] || [ -e /dev/watchdog0 ]; then
+    echo "==> Hardware-Watchdog: startet den Rechner neu, falls er komplett hängt"
+    sudo mkdir -p /etc/systemd/system.conf.d
+    printf '[Manager]\nRuntimeWatchdogSec=15\nRebootWatchdogSec=2min\n' \
+      | sudo tee /etc/systemd/system.conf.d/90-inklang-watchdog.conf >/dev/null
+  else
+    echo "==> Kein Hardware-Watchdog gefunden, übersprungen"
+  fi
 
   echo "==> Protokoll dauerhaft speichern (max. 50 MB), damit sich Abstürze nachvollziehen lassen"
   sudo mkdir -p /etc/systemd/journald.conf.d /var/log/journal
@@ -128,15 +140,26 @@ fi
 
 echo "==> Pakete installieren"
 sudo apt-get update
-sudo apt-get install -y git python3-venv python3-pil python3-spidev python3-gpiozero python3-lgpio python3-flask python3-qrcode python3-cryptography \
-  wireless-tools fonts-dejavu-core dnsmasq python3-numpy
+sudo apt-get install -y git python3-venv python3-pil python3-flask python3-qrcode python3-cryptography \
+  wireless-tools iw fonts-dejavu-core dnsmasq python3-numpy
+# Display-Ansteuerung: beim Pi gpiozero/lgpio, sonst libgpiod; was es nicht gibt, wird übersprungen
+if [ "$IS_PI" = 1 ]; then DISPLAY_PKGS="python3-spidev python3-gpiozero python3-lgpio"; else DISPLAY_PKGS="python3-spidev python3-libgpiod"; fi
+for pkg in $DISPLAY_PKGS; do
+  sudo apt-get install -y -qq "$pkg" >/dev/null 2>&1 || echo "    $pkg nicht verfügbar, übersprungen"
+done
 # dnsmasq erst starten, wenn der DNS-Server in der Webapp eingeschaltet wird
 if [ ! -f /etc/dnsmasq.d/spotify-eink.conf ]; then
   sudo systemctl disable --now dnsmasq 2>/dev/null || true
 fi
 
 echo "==> SPI aktivieren"
-sudo raspi-config nonint do_spi 0
+if command -v raspi-config >/dev/null; then
+  sudo raspi-config nonint do_spi 0
+elif ls /dev/spidev* >/dev/null 2>&1; then
+  echo "    SPI ist an ($(ls /dev/spidev* | tr '\n' ' '))"
+else
+  echo "    SPI ist aus. Bei Radxa-Boards: sudo rsetup -> Overlays -> Manage overlays -> spidev auf SPI1 ankreuzen, neu starten"
+fi
 
 echo "==> Waveshare-Treiber holen"
 if [ ! -d "$APP_DIR/lib/waveshare_epd" ]; then
@@ -152,7 +175,11 @@ echo "==> Python-Umgebung"
 python3 -m venv --system-site-packages "$APP_DIR/.venv"
 "$APP_DIR/.venv/bin/pip" install --upgrade -r "$APP_DIR/requirements.txt"
 
-[ -f "$APP_DIR/config.toml" ] || cp "$APP_DIR/config.example.toml" "$APP_DIR/config.toml"
+if [ ! -f "$APP_DIR/config.toml" ]; then
+  cp "$APP_DIR/config.example.toml" "$APP_DIR/config.toml"
+  # Die Waveshare-Treiber sind für den Pi gebaut: anderswo erst ohne Display starten
+  [ "$IS_PI" = 1 ] || sed -i 's/^model = .*/model = "none"            # anderes Board: Display-Treiber folgt, bis dahin ohne/' "$APP_DIR/config.toml"
+fi
 
 install_system
 
