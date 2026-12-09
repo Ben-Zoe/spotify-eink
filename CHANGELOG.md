@@ -1,5 +1,10 @@
 # Änderungen
 
+## Unveröffentlicht
+
+### Neu
+- **Andere Boards (z. B. Radxa Cubie A7Z):** `install.sh` erkennt Nicht-Pi-Systeme, überspringt `raspi-config` und Pi-Pakete, nutzt libgpiod und richtet den Hardware-Watchdog nur ein, wenn es einen gibt. Der WLAN-Wächter erkennt den WLAN-Treiber selbst statt fest `brcmfmac`. Mit `display.model = "none"` oder wenn der Display-Treiber nicht startet, läuft Inklang ohne Display weiter statt abzustürzen. Auf dem Pi nach dem Update einmal `./update.sh` ausführen
+
 ## 1.0.0-beta.3 – 8. Dezember 2026
 
 Update per Knopf unter System → Software. Für den Fernzugriff über Tailscale und den schnelleren WLAN-Wächter einmal `./update.sh` per SSH.
