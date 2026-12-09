@@ -5,6 +5,7 @@ angesteuert über spidev und libgpiod. Gedacht für den Radxa Cubie A7Z mit Wave
     python3 tools/epd_test.py              # Pins anzeigen, Testbild zeichnen, Display schlafen legen
     python3 tools/epd_test.py --pins       # nur prüfen, ob die Pins gefunden werden
     python3 tools/epd_test.py --clear      # Display weiß machen
+    sudo python3 tools/epd_test.py --probe # Fehlersuche: Pins im Kernel prüfen, BUSY bei jedem Schritt messen
 
 Standard-Pins (gleiche Pin-Nummern wie beim Raspberry Pi):
     RST Pin 11 (PB1) · DC Pin 22 (PL5) · BUSY Pin 18 (PJ25) · PWR Pin 12 (PB5) · CS über /dev/spidev1.0 (Pin 24)
@@ -164,15 +165,74 @@ def test_image():
     return img.tobytes()
 
 
+def pinmux(names):
+    """Aus debugfs: welche Pins Linux unter diesen Namen kennt und wer sie gerade benutzt (braucht sudo)."""
+    import glob
+    out = []
+    for f in glob.glob("/sys/kernel/debug/pinctrl/*/pinmux-pins"):
+        try:
+            for line in open(f):
+                for n in names:
+                    if f"({n})" in line or f" {n} " in line or line.rstrip().endswith(f"({n})"):
+                        out.append(f"  {f.split('/')[-2]}: {line.strip()}")
+        except OSError:
+            pass
+    return out
+
+
+def probe(a):
+    names = dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr)
+    pins = Pins(names)
+    print("Pins:"); pins.show()
+    spi_pins = ["PD10", "PD11", "PD12", "PD13"]
+    rows = pinmux(list(names.values()) + spi_pins)
+    print("\nIm Kernel (pinmux, unsere Pins sollten 'inklang-epd' bzw. SPI zeigen):")
+    print("\n".join(rows) if rows else "  nichts gefunden – mit sudo starten")
+
+    def sample(label, secs):
+        t0, seen, last = time.monotonic(), [], None
+        while time.monotonic() - t0 < secs:
+            v = pins.get("busy")
+            if v != last:
+                seen.append(f"{time.monotonic() - t0:5.3f}s {'high' if v else 'low'}"); last = v
+            time.sleep(0.002)
+        print(f"  {label:34} BUSY: " + " -> ".join(seen))
+
+    epd = EPD(pins, a.spi, a.hz)
+    try:
+        print("\nBUSY-Verlauf:")
+        sample("PWR aus", 0.2)
+        pins.set("pwr", True); sample("PWR an", 0.3)
+        pins.set("rst", True); time.sleep(0.02); pins.set("rst", False); sample("RST low (Reset gehalten)", 0.1)
+        pins.set("rst", True); sample("RST high (nach Reset)", 0.3)
+        epd.cmd(0x12); sample("SSD1677: 0x12 Software-Reset", 0.5)
+        epd.cmd(0x22, 0xB1); epd.cmd(0x20); sample("SSD1677: Temperatur laden", 1.0)
+        pins.set("rst", False); time.sleep(0.01); pins.set("rst", True); time.sleep(0.02)
+        epd.cmd(0x01, 0x07, 0x07, 0x3F, 0x3F); epd.cmd(0x04); sample("UC8179: 0x04 Power on", 1.0)
+        epd.cmd(0x71); sample("UC8179: 0x71 Status", 0.2)
+        epd.cmd(0x02); sample("UC8179: 0x02 Power off", 0.5)
+        print("\nSo liest man das: SSD1677 geht nach 0x12 kurz auf high, UC8179 geht bei 0x04 kurz auf low."
+              "\nÄndert sich BUSY nie, kommen die Befehle nicht an (Kabel, CS/DIN/CLK, Schalter, Flachbandkabel).")
+    finally:
+        try:
+            pins.set("pwr", False)
+        except Exception:
+            pass
+        epd.close(); pins.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pins", action="store_true", help="nur Pins prüfen")
     ap.add_argument("--clear", action="store_true", help="Display weiß machen")
+    ap.add_argument("--probe", action="store_true", help="Fehlersuche (am besten mit sudo)")
     ap.add_argument("--spi", default="/dev/spidev1.0")
     ap.add_argument("--hz", type=int, default=4_000_000)
     ap.add_argument("--rst", default="PB1"); ap.add_argument("--dc", default="PL5")
     ap.add_argument("--busy", default="PJ25"); ap.add_argument("--pwr", default="PB5")
     a = ap.parse_args()
+    if a.probe:
+        return probe(a)
 
     print("Pins:")
     pins = Pins(dict(rst=a.rst, dc=a.dc, busy=a.busy, pwr=a.pwr))
