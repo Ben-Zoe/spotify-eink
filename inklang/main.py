@@ -26,6 +26,7 @@ from .model import NowPlaying, QueueItem  # noqa: E402
 from . import layouts  # noqa: E402
 from . import picture  # noqa: E402
 from . import render  # noqa: E402
+from . import render_hd  # noqa: E402
 from .core import RING, Shared, count_refresh, is_night, is_weekly_time, load_config, present, webapp_url  # noqa: E402
 from .stats import weekly_recap  # noqa: E402
 
@@ -134,6 +135,9 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
     recap_cache: tuple[float, dict | None] = (0.0, None)
     queue_for, queue_at = None, 0.0
     wait = 30.0
+    pending_key, pending_since = None, 0.0     # Songwechsel abwarten (Durchskippen)
+    hd = getattr(disp, "size", (400, 300))[0] >= 800
+    RR = render_hd if hd else render           # große Panels: eigene Ansichten
 
     while True:
         if shared.health:
@@ -148,6 +152,11 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
             redraw, shared.force_redraw = shared.force_redraw, False
             t = time.monotonic()
             now = clock()
+            # Wann neu zeichnen: "minute" = auch für Fortschritt/Uhr, "track" = nur bei Songwechsel und Pause.
+            # "auto": Panels ohne Teil-Refresh (jeder Wechsel flackert lange) nur bei Songwechsel.
+            mode_cfg = cfg["display"].get("redraw", "auto")
+            track_only = mode_cfg == "track" or (mode_cfg == "auto" and not getattr(disp, "partial_ok", True))
+            settle = float(cfg["display"].get("redraw_delay", 3))
 
             try:
                 # Läuft die Musik über den Pi (Soloist), kommt der Status kostenlos von dort
@@ -163,7 +172,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                     shared.error, shared.limited_until = str(e), until
                     if (shared.mode != "limit" or redraw) and cfg["display"].get("enabled", True) \
                             and shared.mode != "picture":
-                        present(shared, disp, render.render_message(
+                        present(shared, disp, RR.render_message(
                             "Spotify-Pause", "Zu viele Anfragen an Spotify. Weiter um "
                             + time.strftime("%H:%M", time.localtime(until)) + " Uhr."), force_full=True)
                         disp.sleep()
@@ -175,7 +184,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 shared.error = str(e)
                 log.warning("Spotify-Abfrage fehlgeschlagen (%d): %s", errors, e)
                 if errors == 10 and shared.mode not in ("sleep", "night", "weekly", "off", "picture"):
-                    present(shared, disp, render.render_message(
+                    present(shared, disp, RR.render_message(
                         "Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …"))
                     disp.sleep()
                     shared.mode = "error"
@@ -202,15 +211,16 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 last_active, last_active_wall = t, time.time()
                 last_title = pb.title
             idle = (t - last_active) >= sleep_after and (pb is None or not pb.is_playing)
-            # Uhr-Bildschirme: jede Minute neu (Teil-Refresh); ohne Teil-Refresh nur alle 10 Min
+            # Uhr-Bildschirme: jede Minute neu (Teil-Refresh); ohne Teil-Refresh nur alle 10 Min.
+            # Große Panels zeigen keine laufende Uhr: dann nur einmal am Tag (bzw. beim Moduswechsel)
             step = 60 if getattr(disp, "partial_ok", True) else 600
-            tick = int(now.timestamp() // step)
+            tick = now.date().isoformat() if hd and track_only else int(now.timestamp() // step)
 
             if not cfg["display"].get("enabled", True):
                 # Display aus (Jetzt-Seite): einmal weiß, dann schlafen; Verlauf läuft weiter
                 if shared.mode != "off" or redraw:
                     log.info("Display ausgeschaltet")
-                    present(shared, disp, render.render_blank(), force_full=True, quiet=True)
+                    present(shared, disp, RR.render_blank(), force_full=True, quiet=True)
                     disp.sleep()
                     shared.mode, idle_key, last_key = "off", None, None
             elif cfg["display"].get("picture") and picture.exists():
@@ -230,7 +240,9 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 if key != idle_key or redraw:
                     if shared.mode != "night":
                         log.info("Nachtmodus")
-                    present(shared, disp, render.render_night(now, music),
+                    night_img = (render_hd.render_night(now, music, cfg["night"].get("end")) if hd
+                                 else render.render_night(now, music))
+                    present(shared, disp, night_img,
                             force_full=redraw or shared.mode != "night", quiet=True)
                     idle_key, shared.mode = key, "night"
             elif idle:
@@ -242,7 +254,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                     if kind == "weekly":
                         if time.time() - recap_cache[0] > 600 or redraw or shared.mode != "weekly":
                             recap_cache = (time.time(), weekly_recap(shared.stats))
-                        img = render.render_weekly(recap_cache[1], now)
+                        img = RR.render_weekly(recap_cache[1], now)
                     else:
                         qr = webapp_url(cfg) if b.get("show_qr") and cfg["web"]["enabled"] else None
                         news = None
@@ -251,14 +263,36 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                                 news = shared.releases.unseen()
                             except Exception:
                                 news = None
-                        img = render.render_sleep(last_title, last_active_wall,
-                                                  shared.history.today_ms() if shared.history else None, qr, now, news)
+                        today = shared.history.today_ms() if shared.history else None
+                        if hd:
+                            week = None
+                            if shared.stats:
+                                if time.time() - recap_cache[0] > 600 or recap_cache[1] is None:
+                                    try:
+                                        recap_cache = (time.time(), weekly_recap(shared.stats))
+                                    except Exception:
+                                        log.exception("Wochenwerte für den Leerlauf")
+                                week = recap_cache[1]
+                            img = render_hd.render_sleep(last_title, last_active_wall, today, qr, now, news, week)
+                        else:
+                            img = render.render_sleep(last_title, last_active_wall, today, qr, now, news)
                     present(shared, disp, img, force_full=redraw or shared.mode != kind)
                     idle_key, shared.mode = key, kind
             elif pb is not None:
                 key = (pb.item_id, pb.is_playing, pb.device)
                 changed = key != last_key or shared.mode != "playing"
-                if changed or redraw or (t - last_render) >= refresh:
+                due = changed or redraw or (not track_only and (t - last_render) >= refresh)
+                # Songwechsel/Pause erst zeichnen, wenn er ein paar Sekunden steht: wer durchskippt,
+                # bekommt nicht für jeden übersprungenen Song einen langen Refresh
+                if not changed:
+                    pending_key = None                   # Wechsel wieder zurückgenommen
+                elif not redraw and settle > 0 and shared.mode == "playing":
+                    if key != pending_key:
+                        pending_key, pending_since = key, t
+                    if t - pending_since < settle:
+                        due = False
+                if due:
+                    pending_key = None
                     # Warteschlange nur bei Songwechsel neu holen (spart Anfragen), bei offener Webapp jede Minute
                     if local:
                         shared.queue = solo.queue(b["queue_length"])
@@ -266,8 +300,11 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                         shared.queue = sp.queue(b["queue_length"])
                         queue_for, queue_at = pb.item_id, t
                     pb.queue = shared.queue
-                    img = layouts.render(cfg["display"].get("layout", layouts.CLASSIC), shared.layouts, pb,
-                                         layouts.extras(shared, pb), b["show_cover"])
+                    if hd:
+                        img = render_hd.render_now_playing(pb, layouts.extras(shared, pb), b["show_cover"])
+                    else:
+                        img = layouts.render(cfg["display"].get("layout", layouts.CLASSIC), shared.layouts, pb,
+                                             layouts.extras(shared, pb), b["show_cover"])
                     new_item = pb.item_id != (last_key or (None,))[0]
                     present(shared, disp, img, force_full=new_item or redraw or shared.mode != "playing")
                     log.info("%s: %s – %s (%s/%s)", "▶" if pb.is_playing else "❚❚", pb.title, pb.subtitle,
@@ -275,6 +312,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                     last_key, last_render, shared.mode, idle_key = key, t, "playing", None
             # pb is None, aber noch in der Frist: Bild stehen lassen
             wait = 5 if local else next_wait(pb, shared, b)      # lokal kostet nichts, Ereignisse wecken sofort
+            if pending_key is not None:                          # gleich nachsehen, ob der Wechsel steht
+                wait = min(wait, max(0.5, settle - (t - pending_since) + 0.2))
 
         except Exception:
             # Ein unerwarteter Fehler darf die Schleife nie beenden – sonst friert alles ein
@@ -291,6 +330,7 @@ def main() -> None:
     ap.add_argument("--preview", metavar="PNG", help="PNG schreiben statt Display ansteuern")
     ap.add_argument("--fake", action="store_true", help="Simuliertes Spotify (zum Ausprobieren ohne Konto)")
     ap.add_argument("--no-web", action="store_true", help="Webapp nicht starten")
+    ap.add_argument("--hd", action="store_true", help="mit --preview: großes Panel (880×528) nachbilden")
     ap.add_argument("--demo", choices=["music", "podcast", "paused", "sleep", "night", "weekly", "error"],
                     help="Ein Demo-Bild anzeigen und beenden (ohne Spotify)")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -309,7 +349,7 @@ def main() -> None:
 
     if args.preview:
         from .display import PreviewDisplay
-        disp = PreviewDisplay(args.preview)
+        disp = PreviewDisplay(args.preview, (880, 528) if args.hd else (400, 300))
     else:
         from .display import open_display
         disp = open_display(cfg)

@@ -416,11 +416,12 @@ def extras(shared, np: NowPlaying | None) -> dict:
         cache = getattr(shared, "_facts_cache", None)
         if not cache or cache[0] != np.item_id or time.time() - cache[2] > 600:
             try:
-                cache = (np.item_id, shared.stats.track_facts(np.item_id)["plays"], time.time())
+                cache = (np.item_id, shared.stats.track_facts(np.item_id), time.time())
             except Exception:
-                cache = (np.item_id, None, time.time())
+                cache = (np.item_id, {}, time.time())
             shared._facts_cache = cache
-        ex["plays"] = cache[1]
+        ex["facts"] = cache[1] or {}
+        ex["plays"] = ex["facts"].get("plays")
     return ex
 
 

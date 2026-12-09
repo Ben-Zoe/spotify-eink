@@ -18,9 +18,12 @@ class PreviewDisplay:
 
     partial_ok = True   # Vorschau verhält sich wie ein Display mit Teil-Refresh
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, size: tuple[int, int] = (400, 300)):
         self.path = path
+        self.size = size
         self.last: bytes | None = None
+        if size != (400, 300):
+            self.partial_ok = False          # wie ein großes Panel ohne Teil-Refresh
 
     def show(self, image: Image.Image, force_full: bool = False, quiet: bool = False) -> str | None:
         data = image.tobytes()
@@ -239,6 +242,10 @@ class AsyncDisplay:
     @property
     def partial_ok(self) -> bool:
         return getattr(self.disp, "partial_ok", True)
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return getattr(self.disp, "size", (400, 300))
 
     def apply(self, cfg: dict) -> None:
         if hasattr(self.disp, "apply"):

@@ -100,6 +100,17 @@ Läuft automatisch mit, Seiten **Verlauf** und **Statistik** in der Webapp.
 | Spotify sperrt kurz | **Spotify-Pause** mit der Uhrzeit, ab der es weitergeht |
 
 Alle Zeiten, Tage und Schalter lassen sich in der Webapp unter **System → Einstellungen** ändern.
+
+**Großes Panel (7,5" HD, 880 × 528):** Es hat keinen Teil-Refresh, jeder Bildwechsel dauert gut 20 Sekunden und flackert. Inklang zeichnet es deshalb nur bei Songwechsel, Pause und beim Wechsel des Modus neu, und erst wenn ein Song 3 Sekunden steht (Durchskippen löst nur einen Refresh aus). Die Ansichten zeigen darum nichts, was schnell veraltet:
+
+| Situation | Bildschirm |
+|---|---|
+| Musik oder Podcast läuft | großes Cover, Titel, Interpret, Album · Länge, Kacheln „× gehört“, Platz im Monat, erstes Mal gehört, heute gehört, die nächsten drei Songs; oben „seit HH:MM“ |
+| Leerlauf | Datum, heute gehört, diese Woche als Säulen, QR-Code, Neues und zuletzt gespielt; oben „Stand HH:MM“ |
+| Nachtruhe | Mond, „Gute Nacht“, bis wann das Display ruht |
+| Deine Woche | Hörzeit, Säulen, Tops und Kennzahlen im großen Format |
+
+Steuern lässt sich das in `config.toml` unter `[display]`: `redraw = "auto" | "track" | "minute"` und `redraw_delay` (Sekunden). Der Layout-Baukasten gilt vorerst nur für 400 × 300.
 Der QR-Code enthält `http://<IP-Adresse>:8080`, mit HTTPS die https-Adresse. Hat der Pi im Router eine feste IP, bleibt er gültig; sonst `public_url` in `config.toml` setzen.
 
 ## Layout: Vorlagen und Baukasten fürs Display

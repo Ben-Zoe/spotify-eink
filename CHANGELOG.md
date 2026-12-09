@@ -3,6 +3,8 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Eigene Ansichten für 7,5" HD (880 × 528):** großes Cover, Titel, Interpret, Album und Länge, Kacheln mit „× gehört“, Platz im Monat, erstes Mal gehört, heute gehört, dazu die nächsten drei Songs. Leerlauf mit Datum, Hörzeit heute, der Woche als Säulen und QR-Code; Nachtruhe mit Mond statt Uhr; eigener Wochen-Rückblick. Ohne Fortschrittsbalken und laufende Uhr, weil das Bild nur bei Songwechsel neu gezeichnet wird
+- **Neu zeichnen nur bei Songwechsel:** Neue Einstellung `display.redraw` (`auto`, `track`, `minute`). Bei `auto` zeichnen Panels ohne Teil-Refresh nur noch bei Songwechsel, Pause und Moduswechsel statt jede Minute. Ein neuer Song muss 3 Sekunden stehen (`redraw_delay`), wer durchskippt, löst nur einen Refresh aus
 - **7,5"-HD-Display an anderen Boards:** Neuer Treiber `hd7in5b_gpiod` für 880 × 528-Panels mit SSD1677 (z. B. HINK-E075A07) über spidev und libgpiod, Pins einstellbar in `[display.pins]` (Standard: Radxa Cubie A7Z mit Waveshare-HAT). Bis es eigene Ansichten gibt, werden die bisherigen gleichmäßig vergrößert. Dazu `tools/epd_test.py` mit Testbild, Pin-Prüfung, Fehlersuche (`--probe`), SPI-Test (`--loop`) und Zeitmessung (`--bench`)
 - **Andere Boards (z. B. Radxa Cubie A7Z):** `install.sh` erkennt Nicht-Pi-Systeme, überspringt `raspi-config` und Pi-Pakete, nutzt libgpiod und richtet den Hardware-Watchdog nur ein, wenn es einen gibt. Der WLAN-Wächter erkennt den WLAN-Treiber selbst statt fest `brcmfmac`. Mit `display.model = "none"` oder wenn der Display-Treiber nicht startet, läuft Inklang ohne Display weiter statt abzustürzen. Auf dem Pi nach dem Update einmal `./update.sh` ausführen
 

@@ -20,6 +20,9 @@ model = "epd4in2_V2"
 rotate = 0                 # 180, falls das Display auf dem Kopf steht
 partial_refresh = true     # Fortschrittsbalken ohne Flackern aktualisieren (nur V2). Bei Bildfehlern: false
 full_refresh_every = 10    # nach so vielen Teil-Updates einmal komplett neu (gegen Geisterbilder)
+# redraw = "auto"          # "minute": auch Fortschritt/Uhr jede Minute · "track": nur bei Songwechsel und Pause
+#                          # "auto": Panels ohne Teil-Refresh (z. B. 7,5" HD) nur bei Songwechsel, sonst jede Minute
+# redraw_delay = 3         # Sekunden, die ein neuer Song stehen muss, bevor gezeichnet wird (Durchskippen)
 
 # Nur für hd7in5b_gpiod: Pins als Allwinner-Namen (PB1) oder "gpiochip0:33". Standard = Radxa Cubie A7Z
 # mit Waveshare-HAT an den gleichen Pin-Nummern wie beim Pi (RST 11, DC 22, BUSY 18, PWR 12, SPI1).
