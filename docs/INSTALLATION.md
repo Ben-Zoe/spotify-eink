@@ -425,6 +425,10 @@ cd ~/spotify-eink
 
 `update.sh` holt die neueste Version, aktualisiert Python-Pakete, Dienst und DNS-Hilfsprogramm und startet Inklang neu.
 
+**Betriebssystem (Pakete):** Ebenfalls unter **System → Software**, Abschnitt *Betriebssystem*. **System-Pakete prüfen** holt die Paketlisten und zeigt, was aktualisiert werden kann. **System aktualisieren und neu starten** macht dasselbe wie per SSH `sudo apt update && sudo apt full-upgrade && sudo apt autoremove` und startet danach neu. Selbst geänderte Konfigurationsdateien bleiben erhalten. Das dauert einige Minuten; Musik und Display sind solange weg, die Seite zeigt den Fortschritt und lädt nach dem Neustart von selbst neu. Schlägt ein Schritt fehl, wird nicht neu gestartet und das Protokoll steht auf der Seite. Der Knopf erscheint nach dem ersten `./update.sh` (er braucht einen kleinen root-Helfer).
+
+**SD-Karte schonen:** `install.sh` bzw. `update.sh` richtet ein, dass weniger auf die Karte geschrieben wird: Auslagerung komprimiert im RAM (zram) statt auf der Karte, `noatime` für das Dateisystem, und das Systemprotokoll schreibt nur noch alle 15 Minuten (Fehler sofort) und höchstens 30 MB. Das Protokoll bleibt über Neustarts erhalten, damit sich Abstürze nachvollziehen lassen. Einzeln ausführen: `sudo tools/sd-schonen.sh`. Vorher gesicherte `/etc/fstab` liegt als `/etc/fstab.inklang-bak` daneben.
+
 **Soloist** aktualisiert sich unabhängig davon wöchentlich selbst (Abschnitt 9).
 
 **Eine bestimmte Version** statt der neuesten:

@@ -11,12 +11,13 @@ IS_PI=0
 { command -v raspi-config >/dev/null || grep -qa "Raspberry Pi" /proc/device-tree/model 2>/dev/null; } && IS_PI=1
 
 install_system() {
-  echo "==> Hilfsprogramme für DNS und Tailscale installieren"
+  echo "==> Hilfsprogramme für DNS, Tailscale und System-Updates installieren"
   sudo install -D -m 755 -o root -g root "$APP_DIR/inklang/dnsctl.py" /usr/local/lib/spotify-eink/dnsctl.py
   sudo install -D -m 755 -o root -g root "$APP_DIR/inklang/tsctl.py" /usr/local/lib/spotify-eink/tsctl.py
+  sudo install -D -m 755 -o root -g root "$APP_DIR/inklang/osctl.py" /usr/local/lib/spotify-eink/osctl.py
 
-  echo "==> Rechte für Neustart, Herunterfahren, DNS und Tailscale-Einrichtung"
-  RULE="$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/python3 /usr/local/lib/spotify-eink/dnsctl.py *, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py install, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py setup, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py status"
+  echo "==> Rechte für Neustart, Herunterfahren, DNS, Tailscale-Einrichtung und System-Updates"
+  RULE="$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/python3 /usr/local/lib/spotify-eink/dnsctl.py *, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py install, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py setup, /usr/bin/python3 /usr/local/lib/spotify-eink/tsctl.py status, /usr/bin/python3 /usr/local/lib/spotify-eink/osctl.py check, /usr/bin/python3 /usr/local/lib/spotify-eink/osctl.py upgrade"
   echo "$RULE" | sudo tee /etc/sudoers.d/spotify-eink >/dev/null
   sudo chmod 440 /etc/sudoers.d/spotify-eink
   sudo visudo -cf /etc/sudoers.d/spotify-eink >/dev/null || { echo "sudoers-Regel ungültig, entferne sie"; sudo rm -f /etc/sudoers.d/spotify-eink; }
@@ -112,10 +113,8 @@ NETWATCH
     echo "==> Kein Hardware-Watchdog gefunden, übersprungen"
   fi
 
-  echo "==> Protokoll dauerhaft speichern (max. 50 MB), damit sich Abstürze nachvollziehen lassen"
-  sudo mkdir -p /etc/systemd/journald.conf.d /var/log/journal
-  printf '[Journal]\nStorage=persistent\nSystemMaxUse=50M\n' | sudo tee /etc/systemd/journald.conf.d/90-inklang.conf >/dev/null
-  sudo systemctl restart systemd-journald || true
+  echo "==> SD-Karte schonen: Auslagerung im RAM (zram), noatime, Protokoll dauerhaft aber sparsam"
+  sudo bash "$APP_DIR/tools/sd-schonen.sh" || echo "    SD-Karte schonen: nicht alles geklappt (siehe oben)"
   sudo usermod -aG systemd-journal "$USER_NAME" 2>/dev/null || true     # Inklang darf das Protokoll lesen
 
   echo "==> Autostart einrichten"
@@ -129,7 +128,8 @@ NETWATCH
 
   # Fingerabdruck der root-Teile: daran erkennt die Webapp, ob nach einem Update
   # per Knopf noch einmal ./update.sh nötig ist (Berechnung identisch in updater.py)
-  cat "$APP_DIR/inklang/dnsctl.py" "$APP_DIR/inklang/tsctl.py" "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
+  cat "$APP_DIR/inklang/dnsctl.py" "$APP_DIR/inklang/tsctl.py" "$APP_DIR/inklang/osctl.py" "$APP_DIR/tools/sd-schonen.sh" \
+      "$APP_DIR/spotify-eink.service" <(sed -n '/^install_system()/,/^}/p' "$APP_DIR/install.sh") \
     | sha256sum | cut -d' ' -f1 | sudo tee /usr/local/lib/spotify-eink/system.stamp >/dev/null
 }
 

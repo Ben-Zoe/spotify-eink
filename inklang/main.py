@@ -241,7 +241,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                 if key != idle_key or redraw:
                     if shared.mode != "night":
                         log.info("Nachtmodus")
-                    night_img = (render_hd.render_night(now, music, cfg["night"].get("end")) if hd
+                    night_img = (render_hd.render_night(now, music, cfg["night"].get("end"),
+                                                        shared.weather.get() if shared.weather else None) if hd
                                  else render.render_night(now, music))
                     present(shared, disp, night_img,
                             force_full=redraw or shared.mode != "night", quiet=True)
@@ -324,6 +325,14 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
         shared.wake.clear()
 
 
+def demo_week() -> dict:
+    return dict(week=datetime.now().isocalendar()[1], ms=67_200_000, plays=312, unique=141, skip_rate=0.11,
+                delta=0.12, days=list(zip(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+                                          [9e6, 12e6, 7e6, 11e6, 8e6, 13e6, 7.2e6])),
+                top_track="Feuer über uns – Nordlicht Kollektiv (14×)", top_artist="Nordlicht Kollektiv (3,2 Std)",
+                top_genre="Indie & Alternative (26 %)", discoveries="9 Songs zum ersten Mal gehört")
+
+
 _YEARS: dict[str, str] = {}
 
 
@@ -375,7 +384,7 @@ def main() -> None:
     try:
         if args.demo:
             hd_demo = getattr(disp, "size", (400, 300))[0] >= 800
-            if hd_demo and args.demo in ("sleep", "night", "music", "podcast", "paused"):
+            if hd_demo and args.demo in ("sleep", "night", "music", "podcast", "paused", "weekly"):
                 from .weather import DemoWeather
                 wx = DemoWeather(cfg).get(wait=True)
                 if args.demo == "sleep":
@@ -383,7 +392,9 @@ def main() -> None:
                                                  webapp_url(cfg) if cfg["behaviour"]["show_qr"] else None,
                                                  news=(3, 2), wx=wx)
                 elif args.demo == "night":
-                    img = render_hd.render_night(until=cfg["night"].get("end"))
+                    img = render_hd.render_night(until=cfg["night"].get("end"), wx=wx)
+                elif args.demo == "weekly":
+                    img = render_hd.render_weekly(demo_week())
                 else:
                     np_ = demo_state(args.demo)
                     np_.year = "2019"
@@ -395,14 +406,7 @@ def main() -> None:
             elif args.demo == "night":
                 img = render.render_night()
             elif args.demo == "weekly":
-                img = render.render_weekly(dict(week=datetime.now().isocalendar()[1], ms=67_200_000, plays=312,
-                                                unique=141, skip_rate=0.11, delta=0.12,
-                                                days=list(zip(["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
-                                                              [9e6, 12e6, 7e6, 11e6, 8e6, 13e6, 7.2e6])),
-                                                top_track="Feuer über uns – Nordlicht Kollektiv (14×)",
-                                                top_artist="Nordlicht Kollektiv (3,2 Std)",
-                                                top_genre="Indie & Alternative (26 %)",
-                                                discoveries="9 Songs zum ersten Mal gehört"))
+                img = render.render_weekly(demo_week())
             elif args.demo == "error":
                 img = render.render_message("Keine Verbindung", "Spotify ist gerade nicht erreichbar. Neuer Versuch läuft …")
             else:

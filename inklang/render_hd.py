@@ -32,6 +32,36 @@ COVER = 432
 f = R.font
 
 
+def _canvas_rgb():
+    """RGB-Leinwand ohne Kantenglättung: genau Schwarz, Weiß und Rot, wie das Panel sie zeigt."""
+    img = Image.new("RGB", (W, H), Wt)
+    d = ImageDraw.Draw(img)
+    d.fontmode = "1"
+    return img, d
+
+
+def _header_rgb(d, left: str, right: str = ""):
+    d.rectangle((0, 0, W, HEAD), fill=K)
+    d.text((M, HEAD // 2), left, font=f(20, True), fill=Wt, anchor="lm")
+    if right:
+        right = R.ellipsize(d, right, f(18), W - 3 * M - R.text_w(d, left, f(20, True)))
+        d.text((W - M, HEAD // 2), right, font=f(18), fill=Wt, anchor="rm")
+
+
+def _sun_times(d, x, y, day: dict, size: int = 22, right: bool = False) -> int:
+    """☀ 7:42 – 16:03 (kleine rote Sonne). Gibt die Breite zurück; right=True: x ist die rechte Kante."""
+    from .weather import hm
+    if not day or not day.get("sunrise"):
+        return 0
+    txt = f"{hm(day['sunrise'])} – {hm(day['sunset'])}"
+    w = 30 + R.text_w(d, txt, f(size))
+    if right:
+        x -= w
+    _sun(d, x + 12, y + size * .6, 26)
+    d.text((x + 30, y), txt, font=f(size), fill=K)
+    return w
+
+
 def _canvas():
     img = Image.new("1", (W, H), WHITE)
     return img, ImageDraw.Draw(img)
@@ -320,8 +350,8 @@ def _weather(d, x, y, w, wx: dict):
 
 
 # ------------------------------------------------------------------ Leerlauf
-def _week_bars(d, x, y, w, h, days, today_idx):
-    """Säulen Mo–So mit Beschriftung."""
+def _week_bars(d, x, y, w, h, days, today_idx, ink=BLACK, paper=WHITE, best=None):
+    """Säulen Mo–So mit Beschriftung. best: Farbe für die höchste Säule (z. B. Rot)."""
     mx = max([v for _, v in days] + [1])
     n = len(days)
     bw = (w - (n - 1) * 14) // n
@@ -330,14 +360,14 @@ def _week_bars(d, x, y, w, h, days, today_idx):
         bx = x + i * (bw + 14)
         hh = int((h - 34) * v / mx)
         if v:
-            d.rectangle((bx, base - max(3, hh), bx + bw, base), fill=BLACK)
+            d.rectangle((bx, base - max(3, hh), bx + bw, base), fill=best if (best is not None and v == mx) else ink)
         else:
-            d.line((bx, base, bx + bw, base), fill=BLACK, width=2)
-        if i == today_idx:      # heute: weiß auf schwarz statt nur fetter
+            d.line((bx, base, bx + bw, base), fill=ink, width=2)
+        if i == today_idx:      # heute: hell auf dunkel statt nur fetter
             tw_ = R.text_w(d, lbl, f(17, True))
             d.rounded_rectangle((bx + bw // 2 - tw_ // 2 - 6, base + 3, bx + bw // 2 + tw_ // 2 + 6, base + 25),
-                                radius=5, fill=BLACK)
-        d.text((bx + bw // 2, base + 6), lbl, font=f(17, True), fill=WHITE if i == today_idx else BLACK, anchor="ma")
+                                radius=5, fill=ink)
+        d.text((bx + bw // 2, base + 6), lbl, font=f(17, True), fill=paper if i == today_idx else ink, anchor="ma")
 
 
 def render_sleep(last_title: str | None = None, since: float | None = None, today_ms: int | None = None,
@@ -365,7 +395,8 @@ def render_sleep(last_title: str | None = None, since: float | None = None, toda
 
     # Uhr groß, Datum darunter
     d.text((m - 6, 6), now.strftime("%H:%M"), font=f(150, True), fill=K)
-    d.text((m, 182), R.ellipsize(d, R.date_de(now), f(30), right - m), font=f(30), fill=K)
+    sw = _sun_times(d, right, 188, (wx or {}).get("days", [None])[0], 22, right=True) if wx else 0
+    d.text((m, 182), R.ellipsize(d, R.date_de(now), f(30), right - m - sw - 20), font=f(30), fill=K)
 
     # heute gehört · Warte auf Musik
     d.line((m, 236, right, 236), fill=K, width=3)
@@ -421,56 +452,93 @@ def render_sleep(last_title: str | None = None, since: float | None = None, toda
 
 
 def render_night(now: datetime | None = None, music: tuple[str, str] | None = None,
-                 until: str | None = None) -> Image.Image:
-    """Nachtruhe: ruhiges Bild ohne Uhr (die würde ohne Teil-Refresh nicht stimmen)."""
+                 until: str | None = None, wx: dict | None = None) -> Image.Image:
+    """Nachtruhe: ruhiges Bild ohne Uhr (die würde ohne Teil-Refresh nicht stimmen), dazu das Wetter
+    für morgen – nach Mitternacht für heute – mit Sonnenaufgang."""
+    from .weather import describe, hm
     now = now or datetime.now()
-    img, d = _canvas()
-    cx, cy = W // 2, H // 2 - 50
-    R.draw_moon(d, cx, cy - 20, 70)
-    d.text((cx, cy + 90), "Gute Nacht", font=f(48, True), fill=BLACK, anchor="mm")
+    img, d = _canvas_rgb()
+    cx = W // 2
+    cy = H // 2 - (95 if wx else 50)
+    _moon(d, cx, cy - 20, 150)
+    d.text((cx, cy + 90), "Gute Nacht", font=f(48, True), fill=K, anchor="mm")
     sub = R.date_de(now) + (f" · Display ruht bis {until} Uhr" if until else "")
-    d.text((cx, cy + 145), sub, font=f(21), fill=BLACK, anchor="mm")
+    d.text((cx, cy + 145), sub, font=f(21), fill=K, anchor="mm")
+    if wx and wx.get("days"):
+        after_midnight = now.hour < 12
+        day = wx["days"][0] if after_midnight or len(wx["days"]) < 2 else wx["days"][1]
+        label = "Heute" if after_midnight else "Morgen"
+        y = cy + 190
+        d.line((M * 4, y, W - M * 4, y), fill=K, width=2)
+        # Symbol | Morgen: Regen | 7° / 2° | Sonne auf 7:42
+        parts_w = []
+        t1 = f"{label}: {describe(day.get('code'))}"
+        hi, lo = _deg(day.get("max")), _deg(day.get("min"))
+        t3 = f"Sonnenaufgang {hm(day.get('sunrise'))}" if day.get("sunrise") else ""
+        parts_w = [R.text_w(d, t1, f(24, True)), R.text_w(d, hi, f(24, True)) + R.text_w(d, " / " + lo, f(24)),
+                   R.text_w(d, t3, f(21)) if t3 else 0]
+        gap = 34
+        total = 64 + sum(parts_w) + gap * (2 if t3 else 1)
+        x = cx - total // 2
+        ty = y + 26
+        weather_icon(d, day.get("code"), x + 26, ty + 16, 52)
+        x += 64
+        d.text((x, ty), t1, font=f(24, True), fill=K)
+        x += parts_w[0] + gap
+        d.text((x, ty), hi, font=f(24, True), fill=RED)
+        d.text((x + R.text_w(d, hi, f(24, True)), ty), " / " + lo, font=f(24), fill=K)
+        x += parts_w[1] + gap
+        if t3:
+            d.text((x, ty + 3), t3, font=f(21), fill=K)
     if music:
         title, artist = music
         line = f"♪ {title}" + (f" – {artist}" if artist else "")
-        d.text((cx, H - 40), R.ellipsize(d, line, f(20), W - 2 * M), font=f(20), fill=BLACK, anchor="mm")
+        d.text((cx, H - 30), R.ellipsize(d, line, f(20), W - 2 * M), font=f(20), fill=K, anchor="mm")
     return img
 
 
 def render_weekly(r: dict, now: datetime | None = None) -> Image.Image:
-    """Wochen-Rückblick: Hörzeit, Säulen, Tops, Kennzahlen."""
+    """Wochen-Rückblick: Hörzeit, Säulen (bester Tag rot), Tops, Kennzahlen."""
     now = now or datetime.now()
-    img, d = _canvas()
-    _header(d, "DEINE WOCHE", f"KW {r['week']}")
+    img, d = _canvas_rgb()
+    _header_rgb(d, "DEINE WOCHE", f"KW {r['week']}")
     if not r.get("ms"):
-        d.text((W // 2, H // 2 - 20), "Diese Woche", font=f(40, True), fill=BLACK, anchor="mm")
-        d.text((W // 2, H // 2 + 30), "noch nichts gehört", font=f(28), fill=BLACK, anchor="mm")
+        d.text((W // 2, H // 2 - 20), "Diese Woche", font=f(40, True), fill=K, anchor="mm")
+        d.text((W // 2, H // 2 + 30), "noch nichts gehört", font=f(28), fill=K, anchor="mm")
         return img
 
     big, size = R.fmt_duration(r["ms"]), 56
     while size > 30 and R.text_w(d, big, f(size, True)) > 420:
         size -= 2
-    d.text((M, HEAD + 20 + (56 - size) // 2), big, font=f(size, True), fill=BLACK)
-    sub = "gehört"
+    d.text((M, HEAD + 20 + (56 - size) // 2), big, font=f(size, True), fill=K)
+    d.text((M, HEAD + 92), "gehört", font=f(21), fill=K)
     if r.get("delta") is not None and abs(r["delta"]) >= 0.01:
-        sub += f", {abs(round(r['delta'] * 100))} % {'mehr' if r['delta'] > 0 else 'weniger'} als letzte Woche"
-    _lines(d, M, HEAD + 92, sub, f(19), 400, 2)
-    _week_bars(d, 470, HEAD + 20, W - M - 470, 150, r["days"], now.weekday())
+        up = r["delta"] > 0
+        txt = f"{abs(round(r['delta'] * 100))} % {'mehr' if up else 'weniger'} als letzte Woche"
+        d.text((M, HEAD + 122), R.ellipsize(d, txt, f(21, True), 420), font=f(21, True), fill=RED if up else K)
+    _week_bars(d, 470, HEAD + 20, W - M - 470, 150, r["days"], now.weekday(), ink=K, paper=Wt, best=RED)
 
     y = HEAD + 196
-    d.line((M, y, W - M, y), fill=BLACK, width=2)
+    d.line((M, y, W - M, y), fill=K, width=2)
     rows = [("Top-Song", r.get("top_track")), ("Top-Künstler", r.get("top_artist")),
             ("Top-Genre", r.get("top_genre")), ("Neu entdeckt", r.get("discoveries"))]
     y += 16
     for label, val in rows:
         if not val:
             continue
-        d.text((M, y + 3), label, font=f(17, True), fill=BLACK)
-        d.text((200, y), R.ellipsize(d, val, f(22), W - M - 200), font=f(22), fill=BLACK)
+        d.text((M, y + 3), label, font=f(17, True), fill=K)
+        d.text((200, y), R.ellipsize(d, val, f(22), W - M - 200), font=f(22), fill=K)
         y += 42
-    foot = f"{r['plays']} Songs · {r['unique']} verschiedene · {round(r['skip_rate'] * 100)} % übersprungen"
-    d.line((M, H - 54, W - M, H - 54), fill=BLACK, width=2)
-    d.text((W // 2, H - 28), R.ellipsize(d, foot, f(19), W - 2 * M), font=f(19), fill=BLACK, anchor="mm")
+    d.line((M, H - 54, W - M, H - 54), fill=K, width=2)
+    stats = [(str(r["plays"]), " Songs · "), (str(r["unique"]), " verschiedene · "),
+             (f"{round(r['skip_rate'] * 100)} %", " übersprungen")]
+    total = sum(R.text_w(d, a, f(19, True)) + R.text_w(d, b, f(19)) for a, b in stats)
+    x = W // 2 - total // 2
+    for a, b in stats:                      # Zahlen rot, Text schwarz
+        d.text((x, H - 39), a, font=f(19, True), fill=RED)
+        x += R.text_w(d, a, f(19, True))
+        d.text((x, H - 39), b, font=f(19), fill=K)
+        x += R.text_w(d, b, f(19))
     return img
 
 

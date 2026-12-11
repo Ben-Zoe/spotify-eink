@@ -24,14 +24,18 @@ log = logging.getLogger(__name__)
 
 CHECK_EVERY = 6 * 3600
 STAMP = Path("/usr/local/lib/spotify-eink/system.stamp")
-SYSTEM_FILES = ("inklang/dnsctl.py", "dnsctl.py", "inklang/tsctl.py", "spotify-eink.service", "install.sh")
+SYSTEM_FILES = ("inklang/dnsctl.py", "dnsctl.py", "inklang/tsctl.py", "inklang/osctl.py", "tools/sd-schonen.sh",
+                "spotify-eink.service", "install.sh")
 
 
 def system_fingerprint(app_dir: Path) -> str:
-    """Muss exakt zu install.sh passen: dnsctl.py + tsctl.py + Dienst-Datei + Funktion install_system()."""
+    """Muss exakt zu install.sh passen: dnsctl.py + tsctl.py + osctl.py + sd-schonen.sh + Dienst-Datei
+    + Funktion install_system()."""
     h = hashlib.sha256()
     h.update((app_dir / "inklang" / "dnsctl.py").read_bytes())
     h.update((app_dir / "inklang" / "tsctl.py").read_bytes())
+    h.update((app_dir / "inklang" / "osctl.py").read_bytes())
+    h.update((app_dir / "tools" / "sd-schonen.sh").read_bytes())
     h.update((app_dir / "spotify-eink.service").read_bytes())
     lines, inside = [], False
     for line in (app_dir / "install.sh").read_text().splitlines():

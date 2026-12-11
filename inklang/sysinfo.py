@@ -17,9 +17,30 @@ def _read(path: str) -> str | None:
         return None
 
 
+_CPU_ZONES: list[str] | None = None
+
+
+def _cpu_zones() -> list[str]:
+    """Temperaturfühler der CPU. Pi: einer („cpu-thermal“). Allwinner A733 (Radxa Cubie A7Z):
+    cpul_ (kleine Kerne) und cpub_ (große Kerne) – dort zählt der wärmere. Ohne Treffer: thermal_zone0."""
+    global _CPU_ZONES
+    if _CPU_ZONES is None:
+        zones = []
+        for z in sorted(Path("/sys/class/thermal").glob("thermal_zone*")):
+            t = (_read(str(z / "type")) or "").lower()
+            if "cpu" in t and "idle" not in t:
+                zones.append(str(z / "temp"))
+        _CPU_ZONES = zones or ["/sys/class/thermal/thermal_zone0/temp"]
+    return _CPU_ZONES
+
+
 def cpu_temp() -> float | None:
-    v = _read("/sys/class/thermal/thermal_zone0/temp")
-    return round(int(v) / 1000, 1) if v and v.isdigit() else None
+    vals = []
+    for path in _cpu_zones():
+        v = _read(path)
+        if v and v.lstrip("-").isdigit():
+            vals.append(int(v))
+    return round(max(vals) / 1000, 1) if vals else None
 
 
 def _meminfo() -> dict:

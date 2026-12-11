@@ -35,7 +35,7 @@ GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/kont
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all", "/api/auth/look"}
 ADMIN = {"/system", "/layout", "/dns", "/https", "/fernzugriff", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
-ADMIN_PREFIX = ("/api/weather", "/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
+ADMIN_PREFIX = ("/api/os", "/api/weather", "/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 # Farbe der Browserleiste am Handy je Stil und Helligkeit
@@ -390,9 +390,11 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
     @app.get("/api/busy")
     def busy():
         """Sperrbildschirm: alle Seiten fragen hier nach, ob gerade ein Update oder Neustart läuft."""
+        from . import osupdate
         u = shared.updater
-        b = (u.busy() if u else None) or shared.busy
-        return jsonify(busy=b, version=running_version, error=(u.state.get("error") or "") if u else "")
+        b = (u.busy() if u else None) or osupdate.busy() or shared.busy
+        err = ((u.state.get("error") or "") if u else "") or osupdate.error()
+        return jsonify(busy=b, version=running_version, error=err)
 
     @app.get("/healthz")
     def healthz():      # für den eigenen Wachhund (health.py): antwortet die Webapp?
@@ -903,6 +905,32 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         if g.user["role"] != "admin":
             new = {k: v for k, v in new.items() if k in MEMBER_SETTINGS or k == "errors"}
         return jsonify(new)
+
+    # ------------------------------------------------ System-Updates (apt)
+    @app.get("/api/os")
+    def os_status():
+        from . import osupdate
+        return jsonify(osupdate.status())
+
+    @app.post("/api/os/check")
+    def os_check():
+        from . import osupdate
+        try:
+            data = osupdate.call("check", timeout=600)
+        except RuntimeError as e:
+            return jsonify(error=str(e)), 502
+        log.info("System-Pakete geprüft: %s ausstehend", data.get("count"))
+        return jsonify(osupdate.status())
+
+    @app.post("/api/os/upgrade")
+    def os_upgrade():
+        from . import osupdate
+        try:
+            osupdate.call("upgrade", timeout=30)
+        except RuntimeError as e:
+            return jsonify(error=str(e)), 502
+        log.info("System-Update gestartet von %s, danach Neustart", g.user["name"])
+        return jsonify(ok=True)
 
     # ------------------------------------------------ Wetter (großes Display)
     @app.get("/api/weather")

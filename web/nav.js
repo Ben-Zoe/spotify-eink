@@ -124,10 +124,11 @@
     rollback: ["Vorherige Version wird wiederhergestellt", "Bitte nichts antippen, die Seite lädt danach von selbst neu."],
     restart: ["Inklang startet neu", "Einen Moment, die Seite lädt gleich von selbst neu."],
     reboot: ["Der Pi startet neu", "Das dauert etwa eine Minute. Die Seite lädt danach von selbst neu."],
+    osupgrade: ["System wird aktualisiert", "Pakete werden installiert, danach startet der Rechner neu. Das kann einige Minuten dauern – bitte nicht den Strom trennen. Die Seite lädt danach von selbst neu."],
     poweroff: ["Der Pi fährt herunter", "Nach etwa 20 Sekunden kannst du den Strom trennen."],
     offline: ["Keine Verbindung zum Pi", "Ist er eingeschaltet und im WLAN? Die Seite versucht es weiter und macht von selbst weiter, sobald er antwortet."],
   };
-  const DONE = {update: "Update installiert", rollback: "Vorherige Version wiederhergestellt", restart: "Inklang läuft wieder", reboot: "Der Pi ist wieder da"};
+  const DONE = {osupgrade: "System aktualisiert und neu gestartet", update: "Update installiert", rollback: "Vorherige Version wiederhergestellt", restart: "Inklang läuft wieder", reboot: "Der Pi ist wieder da"};
   const B = {kind: null, down: false, since: 0, version: "", fails: 0, timer: null, box: null};
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   function overlay() {
@@ -169,8 +170,9 @@
         B.down = true;
         if (B.kind === "poweroff") show("poweroff", {title: "Der Pi ist aus", text: "Du kannst jetzt den Strom trennen. Zum Einschalten den Stecker wieder einstecken, die Seite macht dann von selbst weiter.", stopped: true});
         else show(B.kind, {log: B.kind === "update" || B.kind === "rollback"
-                              ? [...(B.log || []).filter((l) => !/startet neu/.test(l)), "Inklang startet neu"] : [],
-                            hint: mins > 4 ? "Dauert ungewöhnlich lange. Per SSH nachsehen: journalctl -u spotify-eink -n 50" : ""});
+                              ? [...(B.log || []).filter((l) => !/startet neu/.test(l)), "Inklang startet neu"]
+                              : B.kind === "osupgrade" ? [...(B.log || []).filter((l) => !/Neustart/.test(l)), "Rechner startet neu"] : [],
+                            hint: mins > (B.kind === "osupgrade" ? 20 : 4) ? "Dauert ungewöhnlich lange. Per SSH nachsehen: journalctl -u spotify-eink -n 50" : ""});
       } else if (B.fails >= 3) {
         if (!B.kind) { B.kind = "offline"; B.since = Date.now(); }
         show("offline", {button: "Ausblenden", onButton: () => { hide(); B.fails = -20; }});   // ~2 Min Ruhe

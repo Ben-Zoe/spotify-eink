@@ -49,6 +49,8 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
 .upd-line b { font-weight: 800; }
 .commits { margin: 8px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
 .commits b { color: var(--ink); font-weight: 600; }
+.os-h { margin: 22px 0 0; font-size: 17px; font-weight: 700; }
+.oslog { max-height: 260px; overflow: auto; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; margin: 8px 0 0; padding: 10px; border: 1px solid var(--line, currentColor); border-radius: 6px; }
 .updlog { margin: 10px 0 0; padding-left: 22px; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 #updList summary { cursor: pointer; margin-top: 8px; font-weight: 700; }
 .msg { margin-top: 10px; font-weight: 700; }
@@ -128,6 +130,16 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
       <button class="btn secondary" type="button" id="uBack" hidden>Vorherige Version wiederherstellen</button>
     </div>
     <p class="msg" id="updMsg" role="status"></p>
+
+    <h3 class="os-h">Betriebssystem</h3>
+    <p class="upd-line" id="osLine">Noch nicht geprüft.</p>
+    <details id="osList" hidden><summary id="osSum"></summary><ul class="commits" id="osPkgs"></ul></details>
+    <details id="osLogBox" hidden><summary>Protokoll des letzten System-Updates</summary><pre class="oslog" id="osLog"></pre></details>
+    <div class="actions">
+      <button class="btn" type="button" id="osRun" hidden>System aktualisieren und neu starten</button>
+      <button class="btn secondary" type="button" id="osCheck">System-Pakete prüfen</button>
+    </div>
+    <p class="msg" id="osMsg" role="status"></p>
     <p class="hint" style="margin-top:16px">Display aus- und einschalten, App und Pi neu starten oder herunterfahren: auf der Seite <a href="/#settingsHint">Jetzt</a>.</p>
   </section>
 
@@ -707,6 +719,45 @@ function renderUpdate(u) {
   if (u.error) { m.className = "msg err"; m.textContent = "Update fehlgeschlagen: " + u.error; }
   else if (u.last_result) { m.className = "msg"; m.textContent = u.last_result; }
 }
+/* ---------- Betriebssystem (apt) ---------- */
+const osWhen = (ts) => { const d = new Date(ts * 1000), today = new Date().toDateString() === d.toDateString();
+  return (today ? "heute " : `am ${d.toLocaleDateString("de-DE", {day: "numeric", month: "long"})} `) + d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}); };
+function renderOs(o) {
+  const line = $("osLine"), c = o.check, r = o.run || {};
+  $("osRun").hidden = true;
+  if (!o.installed) { line.textContent = "System-Updates per Knopf: einmal per SSH ./update.sh ausführen, dann geht es hier."; $("osCheck").hidden = true; return; }
+  $("osCheck").hidden = false;
+  if (r.state === "failed") line.replaceChildren(el("b", null, "Letztes System-Update fehlgeschlagen"), document.createTextNode(` beim Schritt „${r.step}“. Das Protokoll steht unten.`));
+  else if (!c) line.textContent = "Noch nicht geprüft.";
+  else if (!c.count) line.replaceChildren(el("b", null, "Das System ist aktuell."), document.createTextNode(` Geprüft ${osWhen(c.time)}.`));
+  else line.replaceChildren(el("b", null, `${c.count} ${c.count === 1 ? "Paket kann" : "Pakete können"} aktualisiert werden.`), document.createTextNode(` Geprüft ${osWhen(c.time)}.`));
+  if (r.state === "done" && r.finished && (!c || !c.count)) line.append(document.createTextNode(` Zuletzt aktualisiert ${osWhen(r.finished)}.`));
+  const pk = (c && c.packages) || [];
+  $("osList").hidden = !pk.length;
+  if (pk.length) {
+    $("osSum").textContent = "Welche Pakete?";
+    $("osPkgs").replaceChildren(...pk.slice(0, 300).map(p => { const li = el("li"); li.append(el("b", null, p.name), document.createTextNode(` ${p.old ? p.old + " → " : ""}${p.new}`)); return li; }));
+  }
+  $("osRun").hidden = !(c && c.count);
+  $("osLogBox").hidden = !(o.log && o.log.length);
+  $("osLog").textContent = (o.log || []).join("\n");
+  if (r.state === "failed") $("osLogBox").open = true;
+}
+async function loadOs() { try { renderOs(await api("/api/os")); } catch (e) { $("osLine").textContent = e.message; } }
+function osMsg(t, err) { $("osMsg").className = "msg" + (err ? " err" : ""); $("osMsg").textContent = t; }
+$("osCheck").onclick = async () => {
+  $("osCheck").disabled = $("osRun").disabled = true; osMsg("");
+  $("osLine").textContent = "Hole die Paketlisten … (kann eine Minute dauern)";
+  try { renderOs(await api("/api/os/check", {})); } catch (e) { osMsg(e.message, true); loadOs(); }
+  $("osCheck").disabled = $("osRun").disabled = false;
+};
+$("osRun").onclick = async () => {
+  if (!confirm("System-Pakete jetzt aktualisieren? Danach startet der Rechner neu. Musik und Display sind dabei einige Minuten weg.")) return;
+  $("osRun").disabled = true; osMsg("");
+  try { await api("/api/os/upgrade", {}); window.INKBUSY.start("osupgrade"); }
+  catch (e) { osMsg(e.message, true); $("osRun").disabled = false; }
+};
+
 async function loadUpdate() {
   try { const u = await api("/api/update"); renderUpdate(u);
     if (u.available && !u.checked_at && !u.running && !u.pinned) renderUpdate(await api("/api/update/check", {}));   // direkt nach dem Start noch nie geprüft
@@ -849,6 +900,7 @@ $("onlyWarn").onchange = loadLog;
 loadSystem(); loadSettings(); loadLog(); loadEq();
 setInterval(loadSystem, 10000); setInterval(loadLog, 10000);
 loadUpdate(); setInterval(() => { if (!updPoll) loadUpdate(); }, 60000);
+loadOs(); addEventListener("inkbusy-done", loadOs);
 addEventListener("inkbusy-done", loadUpdate);     // Update ohne Neustart beendet (z. B. Fehler): Stand neu zeigen
 if (["#einstellungen", "#equalizer"].includes(location.hash)) setTimeout(() => $(location.hash.slice(1)).scrollIntoView(), 300);
 </script>

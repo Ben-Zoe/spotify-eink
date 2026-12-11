@@ -35,6 +35,11 @@ TEXT = {0: "Klar", 1: "Heiter", 2: "Leicht bewölkt", 3: "Bedeckt", 45: "Nebel",
         95: "Gewitter", 96: "Gewitter mit Hagel", 99: "Gewitter mit Hagel"}
 
 
+def hm(s: str | None) -> str:
+    """"07:42" -> "7:42" (wie man es spricht)."""
+    return s[1:] if s and s.startswith("0") else (s or "")
+
+
 def describe(code: int | None) -> str:
     return TEXT.get(int(code), "") if code is not None else ""
 
@@ -48,10 +53,13 @@ def parse(data: dict, today: date | None = None) -> dict:
         dt = date.fromisoformat(d)
         if today and dt < today:
             continue
-        rain = (dl.get("precipitation_probability_max") or [None] * (i + 1))[i]
-        days.append({"date": d, "day": DAYS_DE[dt.weekday()], "code": (dl.get("weather_code") or [])[i],
-                     "max": (dl.get("temperature_2m_max") or [])[i], "min": (dl.get("temperature_2m_min") or [])[i],
-                     "rain": rain})
+        def col(name):
+            v = dl.get(name) or []
+            return v[i] if i < len(v) else None
+        days.append({"date": d, "day": DAYS_DE[dt.weekday()], "code": col("weather_code"),
+                     "max": col("temperature_2m_max"), "min": col("temperature_2m_min"),
+                     "rain": col("precipitation_probability_max"),
+                     "sunrise": (col("sunrise") or "")[11:16], "sunset": (col("sunset") or "")[11:16]})
     now = {"temp": cur.get("temperature_2m"), "code": cur.get("weather_code"), "is_day": bool(cur.get("is_day", 1))}
     if now["temp"] is None or not days:
         raise ValueError("Wetterdaten unvollständig")
@@ -62,7 +70,8 @@ def fetch(lat: float, lon: float, timeout: float = 10) -> dict:
     r = requests.get(FORECAST_URL, timeout=timeout, params={
         "latitude": f"{lat:.4f}", "longitude": f"{lon:.4f}", "timezone": "auto", "forecast_days": 5,
         "current": "temperature_2m,weather_code,is_day",
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"})
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,"
+                 "sunrise,sunset"})
     r.raise_for_status()
     return parse(r.json(), date.today())
 
@@ -154,7 +163,8 @@ class DemoWeather(Weather):
             today = date.today()
             codes = [(3, 1, 6, 40), (61, 3, 7, 80), (2, -1, 5, 10), (71, -3, 1, 60), (0, -4, 2, 0)]
             days = [{"date": (today.fromordinal(today.toordinal() + i)).isoformat(),
-                     "day": DAYS_DE[(today.weekday() + i) % 7], "code": c, "min": lo, "max": hi, "rain": p}
+                     "day": DAYS_DE[(today.weekday() + i) % 7], "code": c, "min": lo, "max": hi, "rain": p,
+                     "sunrise": f"07:{40 + i:02d}", "sunset": f"16:{3 + i:02d}"}
                     for i, (c, lo, hi, p) in enumerate(codes)]
             return {"now": {"temp": 4.2, "code": 3, "is_day": True}, "days": days}
         super().__init__(cfg, fetcher=_demo, on_first=on_first)
