@@ -50,6 +50,7 @@
   box-shadow: inset 0 0 0 1px var(--bezel-edge);
   position: relative;
 }
+.device.wide, .device.wide + .device-meta { max-width: 760px; }   /* großes Panel (7,5", 5:3) */
 .device::after { /* das kleine Waveshare-Kabel unten */
   content: "";
   position: absolute; left: 50%; bottom: 10px;

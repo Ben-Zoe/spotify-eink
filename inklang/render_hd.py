@@ -155,7 +155,10 @@ def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool 
     for ln in R.wrap(d, np.subtitle, f(25), tw, 1):
         d.text((tx, y + 4), ln, font=f(25), fill=K)
         y += 33
-    meta = [np.album if np.kind == "track" else "", np.year if np.kind == "track" else "",
+    album = np.album if np.kind == "track" else ""
+    if album and album.casefold() == np.title.casefold():
+        album = "Single"                  # Single: Album heißt wie der Song, nicht doppelt zeigen
+    meta = [album, np.year if np.kind == "track" else "",
             R.fmt_ms(np.duration_ms) if np.duration_ms else ""]
     meta = [p for p in meta if p]
     if meta:
