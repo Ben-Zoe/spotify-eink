@@ -22,7 +22,7 @@ log = logging.getLogger("spotify-eink")
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 REFRESH = 3600          # s: so oft neu abrufen
-RETRY = 600             # s: nach einem Fehler
+RETRY = 600             # s: nach einem Fehler höchstens so lange warten (vorher 1, 2, 4, 8 Min)
 MAX_AGE = 6 * 3600      # s: so lange alte Werte noch zeigen
 DAYS_DE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
@@ -103,6 +103,7 @@ class Weather:
         self._ok_at = 0.0                   # letzter erfolgreicher Abruf
         self._try_at = 0.0                  # letzter Versuch
         self._busy = False
+        self._fails = 0                     # Fehlversuche in Folge (für kürzere Wartezeit gleich nach dem Start)
         self.error = ""
 
     def _where(self) -> tuple[float, float] | None:
@@ -120,7 +121,7 @@ class Weather:
         with self._lock:
             if self._key != where:                       # Ort geändert: alte Werte gelten nicht mehr
                 self._data, self._ok_at, self._try_at, self._key = None, 0.0, 0.0, where
-            due = (now - self._ok_at >= REFRESH) and (now - self._try_at >= (RETRY if self.error else 0))
+            due = (now - self._ok_at >= REFRESH) and (now - self._try_at >= self._retry_after())
             start = due and not self._busy
             if start:
                 self._busy, self._try_at = True, now
@@ -137,19 +138,37 @@ class Weather:
         out["time"] = self._ok_at
         return out
 
+    def _retry_after(self) -> float:
+        return 0 if not self._fails else min(RETRY, 60 * 2 ** (self._fails - 1))
+
+    @staticmethod
+    def _friendly(e: Exception) -> str:
+        t = str(e)
+        if "NameResolution" in t or "Name or service not known" in t or "Temporary failure in name resolution" in t:
+            return "Open-Meteo gerade nicht erreichbar (Name nicht auflösbar – Netz oder DNS weg?)"
+        if isinstance(e, requests.Timeout):
+            return "Open-Meteo antwortet nicht (Zeitüberschreitung)"
+        if isinstance(e, requests.ConnectionError):
+            return "Keine Verbindung zu Open-Meteo"
+        if isinstance(e, requests.HTTPError) and e.response is not None:
+            return f"Open-Meteo meldet einen Fehler ({e.response.status_code})"
+        return t[:200]
+
     def _run(self, where: tuple[float, float]) -> None:
         try:
             data = self._fetch(*where)
             with self._lock:
                 first = self._data is None
                 if self._key == where:
-                    self._data, self._ok_at, self.error = data, time.time(), ""
+                    self._data, self._ok_at, self.error, self._fails = data, time.time(), "", 0
             log.info("Wetter aktualisiert: %s°, %s", data["now"]["temp"], describe(data["now"]["code"]))
             if first and self.on_first:
                 self.on_first()                 # z. B. Display gleich neu zeichnen statt erst beim nächsten Song
         except Exception as e:  # Netz weg, Dienst gestört …
-            self.error = str(e)
-            log.warning("Wetter nicht abrufbar: %s", e)
+            self._fails += 1
+            wait = round(self._retry_after() / 60)
+            self.error = f"{self._friendly(e)}. Neuer Versuch in {wait} Min."
+            log.warning("Wetter nicht abrufbar (Versuch %s): %s", self._fails, e)
         finally:
             with self._lock:
                 self._busy = False
