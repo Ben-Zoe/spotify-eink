@@ -246,6 +246,19 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
     <p class="msg" id="eqMsg" role="status"></p>
   </section>
 
+  <section aria-labelledby="hMig" id="umzug">
+    <h2 id="hMig">Umzug von einem anderen Inklang</h2>
+    <p class="hint">Holt den kompletten Stand eines anderen Geräts (z. B. des alten Pi) hierher: Verlauf, Einstellungen, Benutzer, Layouts, Spotify-Anmeldung und HTTPS. Was zum Display gehört (Modell, Pins, Drehung, Layout) und das Wetter bleiben wie hier eingestellt. Der bisherige Stand hier wird vorher als ZIP gesichert. Danach startet Inklang neu, anmelden dann mit den Zugangsdaten des alten Geräts.</p>
+    <form id="migForm" autocomplete="off">
+      <div class="row"><label for="m_url">Adresse des alten Geräts<small>z. B. inklang.local:8080 oder 192.168.0.50:8080</small></label><input id="m_url" type="text" placeholder="inklang.local:8080" required></div>
+      <div class="row"><label for="m_user">Admin dort</label><input id="m_user" type="text" autocomplete="off" required></div>
+      <div class="row"><label for="m_pw">Passwort dort<small>wird nicht gespeichert</small></label><input id="m_pw" type="password" autocomplete="new-password" required></div>
+      <div class="row"><label for="m_off">Altes Gerät danach herunterfahren<small>sonst zählen beide weiter und fragen Spotify doppelt</small></label><input class="switch" id="m_off" type="checkbox"></div>
+      <div class="actions"><button class="btn" type="submit" id="m_go">Stand übernehmen</button></div>
+      <p class="msg" id="migMsg" role="status"></p>
+    </form>
+  </section>
+
   <section aria-labelledby="hBackup">
     <h2 id="hBackup">Backup</h2>
     <p class="hint">Sichert Verlauf, Einstellungen und Spotify-Anmeldung als ZIP auf dein NAS.</p>
@@ -719,6 +732,31 @@ function renderUpdate(u) {
   if (u.error) { m.className = "msg err"; m.textContent = "Update fehlgeschlagen: " + u.error; }
   else if (u.last_result) { m.className = "msg"; m.textContent = u.last_result; }
 }
+/* ---------- Umzug ---------- */
+let migTimer = null;
+function migMsg(t, err) { $("migMsg").className = "msg" + (err ? " err" : ""); $("migMsg").textContent = t; }
+function renderMig(m) {
+  $("m_go").disabled = !!m.running;
+  if (m.running) {
+    const mb = (b) => (b / 1048576).toLocaleString("de-DE", {maximumFractionDigits: 1});
+    migMsg(m.step + (m.got ? ` – ${mb(m.got)}${m.size ? " von " + mb(m.size) : ""} MB` : ""));
+    clearTimeout(migTimer); migTimer = setTimeout(loadMig, 800); return;
+  }
+  if (m.error) { migMsg(m.error, true); return; }
+  if (m.done) { window.INKBUSY.start("restart"); return; }
+  const l = m.last;
+  if (l) migMsg(`Zuletzt übernommen ${osWhen(l.applied)} von ${l.host || l.source}: ${Number(l.plays).toLocaleString("de-DE")} Einträge im Verlauf. Der vorherige Stand liegt in ${l.backup}.`);
+}
+async function loadMig() { try { renderMig(await api("/api/migrate")); } catch (e) { migMsg(e.message, true); } }
+$("migForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!confirm("Den Stand des anderen Geräts übernehmen? Verlauf, Einstellungen und Benutzer hier werden ersetzt (vorher gesichert), danach startet Inklang neu.")) return;
+  $("m_go").disabled = true; migMsg("Verbinde …");
+  try { const r = await api("/api/migrate/import", {url: $("m_url").value, name: $("m_user").value, password: $("m_pw").value, poweroff: $("m_off").checked});
+        $("m_pw").value = ""; renderMig(r); }
+  catch (err) { migMsg(err.message, true); $("m_go").disabled = false; }
+};
+
 /* ---------- Betriebssystem (apt) ---------- */
 const osWhen = (ts) => { const d = new Date(ts * 1000), today = new Date().toDateString() === d.toDateString();
   return (today ? "heute " : `am ${d.toLocaleDateString("de-DE", {day: "numeric", month: "long"})} `) + d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"}); };
@@ -900,7 +938,7 @@ $("onlyWarn").onchange = loadLog;
 loadSystem(); loadSettings(); loadLog(); loadEq();
 setInterval(loadSystem, 10000); setInterval(loadLog, 10000);
 loadUpdate(); setInterval(() => { if (!updPoll) loadUpdate(); }, 60000);
-loadOs(); addEventListener("inkbusy-done", loadOs);
+loadOs(); addEventListener("inkbusy-done", loadOs); loadMig();
 addEventListener("inkbusy-done", loadUpdate);     // Update ohne Neustart beendet (z. B. Fehler): Stand neu zeigen
 if (["#einstellungen", "#equalizer"].includes(location.hash)) setTimeout(() => $(location.hash.slice(1)).scrollIntoView(), 300);
 </script>

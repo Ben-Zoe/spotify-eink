@@ -370,6 +370,12 @@ def main() -> None:
     logging.getLogger().addHandler(RING)
     from .core import version
     log.info("Inklang %s startet", version())
+    if not args.demo:
+        from .migrate import apply_pending
+        try:
+            apply_pending(APP_DIR)          # Umzug von einem anderen Gerät: Dateien einsetzen, bevor etwas sie öffnet
+        except Exception:
+            log.exception("Umzug konnte nicht übernommen werden")
     cfg = load_config(Path(args.config))
 
     if args.preview:

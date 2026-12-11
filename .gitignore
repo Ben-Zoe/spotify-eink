@@ -12,6 +12,7 @@ history-demo.db*
 .venv/
 lib/
 cache/
+.import/
 
 # Python
 __pycache__/

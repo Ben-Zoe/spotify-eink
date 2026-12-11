@@ -35,7 +35,7 @@ GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/kont
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all", "/api/auth/look"}
 ADMIN = {"/system", "/layout", "/dns", "/https", "/fernzugriff", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
-ADMIN_PREFIX = ("/api/os", "/api/weather", "/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
+ADMIN_PREFIX = ("/api/migrate", "/api/os", "/api/weather", "/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 # Farbe der Browserleiste am Handy je Stil und Helligkeit
@@ -905,6 +905,47 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         if g.user["role"] != "admin":
             new = {k: v for k, v in new.items() if k in MEMBER_SETTINGS or k == "errors"}
         return jsonify(new)
+
+    # ------------------------------------------------ Umzug von einem anderen Inklang
+    from . import migrate as _mig
+
+    def _restart_for_import():
+        shared.busy = dict(kind="restart", since=time.time())
+        if shared.health:
+            shared.health.stop_clean()
+        threading.Timer(1.5, lambda: __import__("os")._exit(3)).start()   # systemd startet neu
+
+    migrator = _mig.Migrator(shared, core.APP_DIR, restart=_restart_for_import)
+
+    @app.get("/api/migrate/export")
+    def migrate_export():
+        """Kompletter Stand dieses Geräts als ZIP – holt sich das neue Gerät beim Umzug."""
+        import shutil
+        from .backup import Backup
+        bk = shared.backup or Backup(shared.cfg, shared.history, core.APP_DIR)
+        try:
+            path = _mig.export(bk, core.APP_DIR, running_version)
+        except Exception as e:
+            log.exception("Export für den Umzug fehlgeschlagen")
+            return jsonify(error=f"Export fehlgeschlagen: {e}"), 500
+        log.info("Export für den Umzug an %s (%s)", request.remote_addr, g.user["name"])
+        resp = send_file(path, mimetype="application/zip", as_attachment=True, download_name=path.name)
+        resp.call_on_close(lambda: shutil.rmtree(path.parent, ignore_errors=True))
+        return resp
+
+    @app.get("/api/migrate")
+    def migrate_status():
+        return jsonify(migrator.status())
+
+    @app.post("/api/migrate/import")
+    def migrate_import():
+        b = request.get_json(silent=True) or {}
+        try:
+            migrator.start(b.get("url", ""), b.get("name", ""), b.get("password", ""), bool(b.get("poweroff")))
+        except _mig.MigrateError as e:
+            return jsonify(error=str(e)), 400
+        log.info("Umzug gestartet von %s: Quelle %s", g.user["name"], b.get("url"))
+        return jsonify(migrator.status())
 
     # ------------------------------------------------ System-Updates (apt)
     @app.get("/api/os")

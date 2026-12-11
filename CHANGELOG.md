@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Umzug per Knopf:** Unter System → *Umzug von einem anderen Inklang* holt ein neues Gerät den kompletten Stand eines alten (Verlauf, Einstellungen, Benutzer, Layouts, Spotify-Anmeldung, HTTPS, eigenes Bild). Display-Einstellungen und Wetter bleiben vom neuen Gerät, der bisherige Stand wird vorher gesichert, auf Wunsch fährt das alte Gerät danach herunter. Das alte Gerät braucht dafür diese Version (`/api/migrate/export`)
 - **System-Update per Knopf:** Unter System → Software → *Betriebssystem* zeigt die Webapp, welche Pakete aktualisiert werden können, und installiert sie auf Wunsch (wie `apt update` + `full-upgrade` + `autoremove`), danach Neustart. Fortschritt im Sperrbildschirm, bei Fehlern kein Neustart und das Protokoll auf der Seite. Braucht einmal `./update.sh`
 - **SD-Karte schonen:** `install.sh`/`update.sh` richten zram statt Swap auf der Karte, `noatime` und ein sparsameres Systemprotokoll ein (`tools/sd-schonen.sh`)
 - **Mehr auf dem 7,5"-Panel:** Nachtruhe mit dem Wetter für morgen und Sonnenaufgang, Leerlauf mit Sonnenauf- und -untergang, Wochen-Rückblick mit Rot (bester Tag, Zahlen)
