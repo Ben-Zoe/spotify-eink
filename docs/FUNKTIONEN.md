@@ -106,7 +106,7 @@ Alle Zeiten, Tage und Schalter lassen sich in der Webapp unter **System → Eins
 | Situation | Bildschirm |
 |---|---|
 | Musik oder Podcast läuft | Cover, darunter das Wetter (heute und die nächsten drei Tage); Titel, Interpret, Album · Erscheinungsjahr · Länge, bis zu drei Kacheln („× gehört“, Platz im Monat, heute gehört …), die nächsten drei Songs; oben „seit HH:MM“. Rot als Akzent: Zahlen in den Kacheln, „Neu“, Nummern der Warteschlange, Höchstwerte, Sonne. Ohne eingestellten Ort bleibt das Cover groß wie bisher |
-| Leerlauf | Datum, heute gehört, diese Woche als Säulen, QR-Code, Neues und zuletzt gespielt; oben „Stand HH:MM“ |
+| Leerlauf | wie am 4,2"-Display: große Uhr, Datum, heute gehört, „Warte auf Musik …“, QR-Code, Neues und zuletzt gespielt – dazu das Wetter für heute und die nächsten vier Tage. Die Uhr wird alle 5 Minuten weitergestellt (`display.idle_redraw_minutes`), jedes Mal mit einem vollen Bildwechsel |
 | Nachtruhe | Mond, „Gute Nacht“, bis wann das Display ruht |
 | Deine Woche | Hörzeit, Säulen, Tops und Kennzahlen im großen Format |
 

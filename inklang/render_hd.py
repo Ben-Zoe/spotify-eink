@@ -162,7 +162,10 @@ def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool 
             R.fmt_ms(np.duration_ms) if np.duration_ms else ""]
     meta = [p for p in meta if p]
     if meta:
-        d.text((tx, y + 6), R.ellipsize(d, " · ".join(meta), f(20), tw), font=f(20), fill=K)
+        # lieber den Albumtitel kürzen als Jahr und Länge
+        tail = "".join(" · " + p for p in meta[1:])
+        head = R.ellipsize(d, meta[0], f(20), max(60, tw - R.text_w(d, tail, f(20))))
+        d.text((tx, y + 6), R.ellipsize(d, head + tail, f(20), tw), font=f(20), fill=K)
         y += 34
 
     # Kacheln: wie oft gehört, Platz im Monat, heute …
@@ -339,46 +342,81 @@ def _week_bars(d, x, y, w, h, days, today_idx):
 
 def render_sleep(last_title: str | None = None, since: float | None = None, today_ms: int | None = None,
                  qr_url: str | None = None, now: datetime | None = None, news: tuple[int, int] | None = None,
-                 week: dict | None = None) -> Image.Image:
-    """Leerlauf ohne laufende Uhr: Datum, heute gehört, die Woche als Säulen, QR-Code zur Webapp."""
+                 wx: dict | None = None) -> Image.Image:
+    """Leerlauf wie am 4,2"-Display: große Uhr, Datum, heute gehört, „Warte auf Musik …“, QR-Code und
+    „Zuletzt“ – dazu das Wetter (heute und vier Tage). Ohne Teil-Refresh zeichnet main.py das nur alle
+    paar Minuten neu (display.idle_redraw_minutes), die Uhr zeigt die Zeit des letzten Bildwechsels."""
     now = now or datetime.now()
-    img, d = _canvas()
-    _header(d, "INKLANG", f"Stand {now.strftime('%H:%M')}")
-
+    img = Image.new("RGB", (W, H), Wt)
+    d = ImageDraw.Draw(img)
+    d.fontmode = "1"
+    m = 28
     qr = 0
     if qr_url:
-        qr = R.draw_qr(img, qr_url, W - M - 170, HEAD + 26, 170)
-        cx = W - M - 170 + 85
-        d.text((cx, HEAD + 26 + qr + 10), "Webapp öffnen", font=f(17, True), fill=BLACK, anchor="ma")
+        q = Image.new("1", (160, 160), WHITE)
+        qr = R.draw_qr(q, qr_url, 0, 0, 160)
+        img.paste(q.convert("RGB"), (W - m - 160, 30))
+        cx = W - m - 80
+        d.text((cx, 30 + 160 + 10), "Webapp öffnen", font=f(18, True), fill=K, anchor="ma")
         host = qr_url.split("://", 1)[-1].rstrip("/")
-        d.text((cx, HEAD + 26 + qr + 34), R.ellipsize(d, host, f(17), 200), font=f(17), fill=BLACK, anchor="ma")
-    right = W - M - (200 if qr else 0)
+        d.text((cx, 30 + 160 + 34), R.ellipsize(d, host, f(17), 200), font=f(17), fill=K, anchor="ma")
+        qr = 160
+    right = W - m - (qr + 30 if qr else 0)
 
-    d.text((M, HEAD + 22), R.date_de(now), font=f(40, True), fill=BLACK)
-    d.text((M, HEAD + 84), "Heute gehört", font=f(19), fill=BLACK)
-    d.text((M, HEAD + 108), R.fmt_duration(today_ms) if today_ms else "noch nichts", font=f(52, True), fill=BLACK)
+    # Uhr groß, Datum darunter
+    d.text((m - 6, 6), now.strftime("%H:%M"), font=f(150, True), fill=K)
+    d.text((m, 182), R.ellipsize(d, R.date_de(now), f(30), right - m), font=f(30), fill=K)
 
-    if week and week.get("days"):
-        wy = HEAD + 190
-        d.text((M, wy), "Diese Woche" + (f" · {R.fmt_duration(week['ms'])}" if week.get("ms") else ""),
-               font=f(19, True), fill=BLACK)
-        _week_bars(d, M, wy + 30, right - M - 20, 150, week["days"], now.weekday())
+    # heute gehört · Warte auf Musik
+    d.line((m, 236, right, 236), fill=K, width=3)
+    d.text((m, 248), "Heute gehört", font=f(19), fill=K)
+    d.text((m, 272), R.fmt_duration(today_ms) if today_ms else "noch nichts", font=f(40, True), fill=K)
+    wt = "Warte auf Musik …"
+    x2 = right - R.text_w(d, wt, f(26))
+    _moon(d, x2 - 24, 296, 40)
+    d.text((x2, 296), wt, font=f(26), fill=K, anchor="lm")
 
+    # Wetter: heute groß, dann vier Tage
+    y = 338
+    d.line((m, y, W - m, y), fill=K, width=3)
+    if wx:
+        from .weather import describe
+        cur, today = wx["now"], wx["days"][0]
+        weather_icon(d, cur.get("code"), m + 40, y + 52, 72, cur.get("is_day", True))
+        t = _deg(cur.get("temp"))
+        d.text((m + 92, y + 14), t, font=f(58, True), fill=K)
+        tx = m + 92 + R.text_w(d, t, f(58, True)) + 16
+        x0 = 420
+        d.text((tx, y + 18), R.ellipsize(d, describe(cur.get("code")), f(21, True), x0 - tx - 10), font=f(21, True), fill=K)
+        lo = f"{_deg(today.get('min'))} / "
+        d.text((tx, y + 46), lo, font=f(21), fill=K)
+        d.text((tx + R.text_w(d, lo, f(21)), y + 46), _deg(today.get("max")), font=f(21, True), fill=RED)
+        if today.get("rain"):
+            d.text((tx, y + 74), f"{today['rain']} % Regen", font=f(19), fill=K)
+        cw = (W - m - x0) // 4
+        for i, dd in enumerate(wx["days"][1:5]):
+            cx = x0 + i * cw + cw // 2
+            d.text((cx, y + 12), dd.get("day", ""), font=f(19, True), fill=K, anchor="ma")
+            weather_icon(d, dd.get("code"), cx, y + 62, 46)
+            hi, lo2 = _deg(dd.get("max")), " " + _deg(dd.get("min"))
+            sx = cx - (R.text_w(d, hi, f(19, True)) + R.text_w(d, lo2, f(19))) // 2
+            d.text((sx, y + 92), hi, font=f(19, True), fill=RED)
+            d.text((sx + R.text_w(d, hi, f(19, True)), y + 92), lo2, font=f(19), fill=K)
+
+    # unten: Neues und zuletzt gespielt
     lines = []
     if news and (news[0] or news[1]):
         parts = [f"{news[0]} {'neuer Release' if news[0] == 1 else 'neue Releases'}" if news[0] else None,
                  f"{news[1]} {'neue Folge' if news[1] == 1 else 'neue Folgen'}" if news[1] else None]
         lines.append(("Neu für dich: " + ", ".join(p for p in parts if p), True))
     if last_title:
-        last = f"Zuletzt: {last_title}"
-        if since:
-            last += ", " + time.strftime("%H:%M", time.localtime(since))
+        last = f"Zuletzt: {last_title}" + (", " + time.strftime("%H:%M", time.localtime(since)) if since else "")
         lines.append((last, False))
     if lines:
-        top = H - 16 - 28 * len(lines)
-        d.line((M, top - 10, W - M, top - 10), fill=BLACK, width=2)
+        top = H - 14 - 26 * len(lines)
+        d.line((m, top - 8, W - m, top - 8), fill=K, width=2)
         for i, (txt, bold) in enumerate(lines):
-            d.text((M, top + i * 28), R.ellipsize(d, txt, f(19, bold), W - 2 * M), font=f(19, bold), fill=BLACK)
+            d.text((m, top + i * 26), R.ellipsize(d, txt, f(19, bold), W - 2 * m), font=f(19, bold), fill=K)
     return img
 
 

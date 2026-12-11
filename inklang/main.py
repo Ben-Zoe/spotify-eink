@@ -157,6 +157,7 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
             mode_cfg = cfg["display"].get("redraw", "auto")
             track_only = mode_cfg == "track" or (mode_cfg == "auto" and not getattr(disp, "partial_ok", True))
             settle = float(cfg["display"].get("redraw_delay", 3))
+            idle_every = max(1, int(cfg["display"].get("idle_redraw_minutes", 5)))   # Leerlauf-Uhr, große Panels
 
             try:
                 # Läuft die Musik über den Pi (Soloist), kommt der Status kostenlos von dort
@@ -248,6 +249,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
             elif idle:
                 kind = "weekly" if is_weekly_time(cfg, now) and shared.stats else "sleep"
                 key = (kind, tick)
+                if hd and track_only and kind == "sleep":     # große Uhr: alle paar Minuten weiterstellen
+                    key = (kind, int(now.timestamp() // (60 * idle_every)))
                 if key != idle_key or redraw:
                     if kind != shared.mode:
                         log.info("Leerlauf: %s", "Wochen-Rückblick" if kind == "weekly" else "Sleep")
@@ -265,15 +268,8 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                                 news = None
                         today = shared.history.today_ms() if shared.history else None
                         if hd:
-                            week = None
-                            if shared.stats:
-                                if time.time() - recap_cache[0] > 600 or recap_cache[1] is None:
-                                    try:
-                                        recap_cache = (time.time(), weekly_recap(shared.stats))
-                                    except Exception:
-                                        log.exception("Wochenwerte für den Leerlauf")
-                                week = recap_cache[1]
-                            img = render_hd.render_sleep(last_title, last_active_wall, today, qr, now, news, week)
+                            wx = shared.weather.get() if shared.weather is not None else None
+                            img = render_hd.render_sleep(last_title, last_active_wall, today, qr, now, news, wx)
                         else:
                             img = render.render_sleep(last_title, last_active_wall, today, qr, now, news)
                     present(shared, disp, img, force_full=redraw or shared.mode != kind)
@@ -378,7 +374,22 @@ def main() -> None:
     shared = Shared(cfg)
     try:
         if args.demo:
-            if args.demo == "sleep":
+            hd_demo = getattr(disp, "size", (400, 300))[0] >= 800
+            if hd_demo and args.demo in ("sleep", "night", "music", "podcast", "paused"):
+                from .weather import DemoWeather
+                wx = DemoWeather(cfg).get(wait=True)
+                if args.demo == "sleep":
+                    img = render_hd.render_sleep("Das Beste was es gibt", time.time() - 300, 8_040_000,
+                                                 webapp_url(cfg) if cfg["behaviour"]["show_qr"] else None,
+                                                 news=(3, 2), wx=wx)
+                elif args.demo == "night":
+                    img = render_hd.render_night(until=cfg["night"].get("end"))
+                else:
+                    np_ = demo_state(args.demo)
+                    np_.year = "2019"
+                    img = render_hd.render_now_playing(np_, {"weather": wx, "facts": {"plays": 12, "rank": 3,
+                                                       "month": "Dezember"}}, cfg["behaviour"]["show_cover"])
+            elif args.demo == "sleep":
                 img = render.render_sleep("Das Beste was es gibt", time.time() - 300, 8_040_000,
                                           webapp_url(cfg) if cfg["behaviour"]["show_qr"] else None, news=(3, 2))
             elif args.demo == "night":
