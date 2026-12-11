@@ -252,6 +252,27 @@ class Mixes:
                 res = self.capture(kind)
                 self.h.set(f"mix_last_{kind}", dict(res, time=time.time()))
 
+    def status(self, now: datetime | None = None) -> list[tuple[str, bool]]:
+        """Ergebnis des letzten Abrufs für den Leerlauf-Bildschirm – sichtbar ab dem Abruf bis zum
+        nächsten Tag 12 Uhr mittags. [(Text, geklappt), …], neuester zuerst."""
+        now = now or datetime.now()
+        out = []
+        for kind, k in KINDS.items():
+            res = self.h.get(f"mix_last_{kind}")
+            if not isinstance(res, dict) or not res.get("time"):
+                continue
+            at = datetime.fromtimestamp(res["time"])
+            if now >= datetime.combine(at.date() + timedelta(days=1), datetime.min.time()).replace(hour=12):
+                continue
+            if res.get("ok"):
+                text = f"✓ {k['name']} gesichert" + (f" ({res['count']} Songs)" if res.get("count") else "")
+            elif res.get("reason") == "no_link":
+                text = f"✗ {k['name']}: Link fehlt"
+            else:
+                text = f"✗ {k['name']} nicht gesichert"
+            out.append((res["time"], text, bool(res.get("ok"))))
+        return [(t, ok) for _, t, ok in sorted(out, reverse=True)]
+
     # ------------------------------------------------------------ anzeigen & sichern
     def weeks(self, kind: str) -> list[dict]:
         return [dict(week=r["week"], label=week_label(kind, r["week"]), count=r["n"], complete=bool(r["complete"]),

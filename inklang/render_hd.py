@@ -372,7 +372,7 @@ def _week_bars(d, x, y, w, h, days, today_idx, ink=BLACK, paper=WHITE, best=None
 
 def render_sleep(last_title: str | None = None, since: float | None = None, today_ms: int | None = None,
                  qr_url: str | None = None, now: datetime | None = None, news: tuple[int, int] | None = None,
-                 wx: dict | None = None) -> Image.Image:
+                 wx: dict | None = None, mixes: list[tuple[str, bool]] | None = None) -> Image.Image:
     """Leerlauf wie am 4,2"-Display: große Uhr, Datum, heute gehört, „Warte auf Musik …“, QR-Code und
     „Zuletzt“ – dazu das Wetter (heute und vier Tage). Ohne Teil-Refresh zeichnet main.py das nur alle
     paar Minuten neu (display.idle_redraw_minutes), die Uhr zeigt die Zeit des letzten Bildwechsels."""
@@ -443,11 +443,26 @@ def render_sleep(last_title: str | None = None, since: float | None = None, toda
     if last_title:
         last = f"Zuletzt: {last_title}" + (", " + time.strftime("%H:%M", time.localtime(since)) if since else "")
         lines.append((last, False))
+    # rechts daneben: ob Release Radar / Discover Weekly gesichert wurde (bis zum nächsten Mittag)
+    mix = mixes[0] if mixes else None
+    if mix and not lines:
+        lines.append(("", False))
     if lines:
         top = H - 14 - 26 * len(lines)
         d.line((m, top - 8, W - m, top - 8), fill=K, width=2)
+        rw = 0
+        if mix:
+            text, ok = mix
+            first, fb = lines[0]
+            need_left = R.text_w(d, first, f(19, fb)) + 24 if first else 0
+            if " (" in text and R.text_w(d, text, f(19, True)) > W - 2 * m - need_left:
+                text = text.split(" (")[0]          # wird es eng, die Song-Zahl weglassen
+            text = R.ellipsize(d, text, f(19, True), max((W - 2 * m) // 2, W - 2 * m - need_left))
+            rw = R.text_w(d, text, f(19, True)) + 24
+            d.text((W - m, top), text, font=f(19, True), fill=K if ok else RED, anchor="ra")
         for i, (txt, bold) in enumerate(lines):
-            d.text((m, top + i * 26), R.ellipsize(d, txt, f(19, bold), W - 2 * m), font=f(19, bold), fill=K)
+            avail = W - 2 * m - (rw if i == 0 else 0)
+            d.text((m, top + i * 26), R.ellipsize(d, txt, f(19, bold), avail), font=f(19, bold), fill=K)
     return img
 
 

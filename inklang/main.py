@@ -270,7 +270,13 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                         today = shared.history.today_ms() if shared.history else None
                         if hd:
                             wx = shared.weather.get() if shared.weather is not None else None
-                            img = render_hd.render_sleep(last_title, last_active_wall, today, qr, now, news, wx)
+                            mx = None
+                            if shared.mixes:
+                                try:
+                                    mx = shared.mixes.status(now)
+                                except Exception:
+                                    log.exception("Status der Mix-Sicherung")
+                            img = render_hd.render_sleep(last_title, last_active_wall, today, qr, now, news, wx, mx)
                         else:
                             img = render.render_sleep(last_title, last_active_wall, today, qr, now, news)
                     present(shared, disp, img, force_full=redraw or shared.mode != kind)
@@ -396,7 +402,7 @@ def main() -> None:
                 if args.demo == "sleep":
                     img = render_hd.render_sleep("Das Beste was es gibt", time.time() - 300, 8_040_000,
                                                  webapp_url(cfg) if cfg["behaviour"]["show_qr"] else None,
-                                                 news=(3, 2), wx=wx)
+                                                 news=(3, 2), wx=wx, mixes=[("✓ Release Radar gesichert (30 Songs)", True)])
                 elif args.demo == "night":
                     img = render_hd.render_night(until=cfg["night"].get("end"), wx=wx)
                 elif args.demo == "weekly":

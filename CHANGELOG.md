@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 ### Neu
+- **Mix-Sicherung auf dem Display:** Der Leerlauf-Bildschirm (7,5") zeigt unten rechts, ob Release Radar bzw. Discover Weekly gesichert wurde („✓ Release Radar gesichert (30 Songs)“, bei Fehlern rot „✗ … nicht gesichert“) – vom Abruf bis zum nächsten Tag 12 Uhr
 - **Wetter:** nach einem Fehler schon nach 1, 2, 4, 8 Minuten neuer Versuch statt erst nach 10 (z. B. wenn das Netz beim Start noch nicht da ist), verständliche Fehlermeldung statt der rohen Python-Meldung
 - **Umzug per Knopf:** Unter System → *Umzug von einem anderen Inklang* holt ein neues Gerät den kompletten Stand eines alten (Verlauf, Einstellungen, Benutzer, Layouts, Spotify-Anmeldung, HTTPS, eigenes Bild). Display-Einstellungen und Wetter bleiben vom neuen Gerät, der bisherige Stand wird vorher gesichert, auf Wunsch fährt das alte Gerät danach herunter. Das alte Gerät braucht dafür diese Version (`/api/migrate/export`)
 - **System-Update per Knopf:** Unter System → Software → *Betriebssystem* zeigt die Webapp, welche Pakete aktualisiert werden können, und installiert sie auf Wunsch (wie `apt update` + `full-upgrade` + `autoremove`), danach Neustart. Fortschritt im Sperrbildschirm, bei Fehlern kein Neustart und das Protokoll auf der Seite. Braucht einmal `./update.sh`
