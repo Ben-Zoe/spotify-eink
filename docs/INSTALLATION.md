@@ -477,7 +477,7 @@ Spotify gibt eigenen Apps nur ein **Tageskontingent** an Anfragen und nennt kein
 | Backup: „NAS ist nicht aufgewacht“ | Wake on LAN am NAS einschalten, MAC prüfen, NAS per Kabel anschließen |
 | Pi hängt nachts oder zeigt morgens „Keine Verbindung“ | System → **Stabilität** zeigt Neustarts und WLAN-Aussetzer samt letztem Stand (Strom, Speicher, WLAN). Steht dort „Schutz: fehlt …“, einmal `./update.sh` ausführen. Fängt das WLAN-Problem immer nachts an und endet morgens: WLAN-Zeitschaltung am Router abschalten. Hängt er weiter: Netzteil (5 V, mind. 2,5 A, kurzes Kabel) tauschen. Protokoll der letzten Nacht: `journalctl -b -1 -p warning` |
 | Pi startet neu | Netzteil prüfen, System-Seite zeigt Unterspannung und den letzten Stand vor dem Ausfall |
-| Admin-Passwort vergessen | `.venv/bin/python users.py passwd NAME` |
+| Admin-Passwort vergessen | `cd ~/spotify-eink && .venv/bin/python users.py passwd NAME` (Namen zeigt `users.py list`) |
 | Nach DNS-Umstellung kein Internet | Im Router zurück auf automatische DNS-Server stellen, dann auf der DNS-Seite die Prüfungen ansehen |
 
 Weitere Hilfe: Protokoll mit `journalctl -u spotify-eink -n 100` ansehen oder in der Webapp unter **System → Protokoll**.

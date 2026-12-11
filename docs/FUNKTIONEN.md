@@ -244,7 +244,7 @@ Die ausführliche Tabelle steht in der [Installationsanleitung, Abschnitt 16](IN
 | Pi fällt aus dem WLAN | `install.sh` erneut ausführen (WLAN-Stromsparmodus aus); Netzteil prüfen |
 | QR-Code führt ins Leere | Pi hat eine neue IP bekommen: im Router feste IP vergeben oder `public_url` setzen |
 | Backup: „NAS ist nicht aufgewacht“ | Wake on LAN am NAS einschalten, MAC prüfen, NAS per Kabel anschließen |
-| Admin-Passwort vergessen | `.venv/bin/python users.py passwd NAME` per SSH |
+| Admin-Passwort vergessen | per SSH `cd ~/spotify-eink && .venv/bin/python users.py passwd NAME` |
 | DNS: „Startet nicht“ | `journalctl -u dnsmasq -n 30`; läuft schon ein anderer DNS-Dienst (z. B. Pi-hole) auf Port 53? |
 
 ## Dateien
