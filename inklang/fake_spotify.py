@@ -128,7 +128,7 @@ ARTIST_GENRES = {f"a{i:02d}": g for i, (_, g, _) in enumerate(ARTISTS)}
 def _np_track(t: dict, pos: int, playing: bool, dev: Device) -> NowPlaying:
     return NowPlaying("track", t["id"], t["title"], t["artist"], t["album"], pos, t["duration"], playing,
                       dev.name, cover_url(f"{t['artist']}|{t['album']}"), volume=dev.volume, device_id=dev.id, uri=t["uri"],
-                      artists=[(t["artist_id"], t["artist"])])
+                      artists=[(t["artist_id"], t["artist"])], year=str(1970 + sum(map(ord, t["id"])) % 55))
 
 
 def _np_episode(e: dict, pos: int, playing: bool, dev: Device) -> NowPlaying:
@@ -190,6 +190,9 @@ class FakeSpotify:
 
     def artist_genres(self, artist_id: str) -> list[str]:
         return list(ARTIST_GENRES.get(artist_id, []))
+
+    def track_year(self, track_id: str) -> str:
+        return str(1970 + sum(map(ord, track_id)) % 55)
 
     def track_artists(self, track_id: str):
         t = next((t for t in TRACKS if t["id"] == track_id), None)

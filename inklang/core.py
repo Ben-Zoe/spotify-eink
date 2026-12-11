@@ -52,9 +52,10 @@ DEFAULTS = {
             "theme": "papier", "scheme": "auto"},   # Standard-Stil für neue Benutzer und die Anmeldeseite
     "history": {"enabled": True, "file": "history.db"},
     "eq": {"enabled": False, "gains": [0.0] * 10},    # Equalizer für den Pi-Lautsprecher (eq.py)
+    "weather": {"enabled": False, "place": "", "lat": None, "lon": None},   # Wetter auf großen Panels (weather.py)
 }
 # Was die Webapp ändern darf: Abschnitt -> Schlüssel -> (Typ, Min, Max)
-# Typen: int, bool, str, "time" (HH:MM), "secret" (wird nie ausgeliefert), "list", ("choice", ...)
+# Typen: int, float, bool, str, "time" (HH:MM), "secret" (wird nie ausgeliefert), "list", ("choice", ...)
 EDITABLE = {
     "behaviour": {"refresh_seconds": (int, 30, 600), "poll_seconds": (int, 5, 120), "idle_poll_seconds": (int, 30, 600),
                   "sleep_after_minutes": (int, 1, 240), "queue_length": (int, 0, 3),
@@ -81,6 +82,8 @@ EDITABLE = {
     "web": {"idle_logout_minutes": (int, 0, 1440),
             "theme": (("choice", "papier", "modern"), None, None), "scheme": (("choice", "auto", "light", "dark"), None, None)},
     "eq": {"enabled": (bool, None, None), "gains": ("raw", None, None)},   # gains vorher eq.clean_gains
+    "weather": {"enabled": (bool, None, None), "place": (str, None, 120), "lat": (float, -90, 90),
+                "lon": (float, -180, 180)},
     "https": {"enabled": (bool, None, None), "provider": (("choice", "desec", "dynv6", "ipv64", "duckdns", "cloudflare"), None, None),
               "domain": (str, None, 253), "token": ("secret", None, 300), "point_dns": (bool, None, None)},
     "backup": {"enabled": (bool, None, None), "target": (("choice", "smb", "folder"), None, None),
@@ -131,6 +134,15 @@ def apply_settings(cfg: dict, new: dict) -> dict:
             val = new[section][key]
             if typ is bool:
                 val = bool(val)
+            elif typ is float:
+                if val in (None, ""):
+                    val = None
+                else:
+                    try:
+                        val = max(lo, min(hi, round(float(val), 4)))
+                    except (TypeError, ValueError):
+                        errors.append(f"{section}.{key}: Zahl erwartet")
+                        continue
             elif typ is int:
                 val = max(lo, min(hi, int(val)))
                 if key == "rotate":
@@ -286,6 +298,7 @@ class Shared:
         self.eq = None                  # Equalizer für den Pi-Lautsprecher (eq.py)
         self.health = None              # Wachhund + Blackbox (health.py)
         self.viz = None                 # Live-Klangdaten für die Bühne (viz.py)
+        self.weather = None             # Wetter für große Panels (weather.py)
         self.layouts = None             # Display-Layouts (layouts.py)
         self.busy = None                # Webapp-Sperrbildschirm: {"kind": "restart"|"reboot"|"poweroff", ...}
         self.sp = None
@@ -305,5 +318,5 @@ def present(shared: Shared, disp, img, force_full: bool = False, quiet: bool = F
     kind = disp.show(img, force_full=force_full, quiet=quiet)
     count_refresh(shared, kind)
     buf = io.BytesIO()
-    img.convert("L").save(buf, "PNG")
+    (img if img.mode == "RGB" else img.convert("L")).save(buf, "PNG")   # Rot auch in der Webapp zeigen
     shared.png, shared.image_time = buf.getvalue(), time.time()

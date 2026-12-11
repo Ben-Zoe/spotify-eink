@@ -3,10 +3,16 @@
 Diese Panels haben keinen Teil-Refresh: ein Bildwechsel dauert über 20 s und flackert. Inklang
 zeichnet sie deshalb nur bei Songwechsel, Pause und beim Wechsel in einen anderen Modus. Darum steht
 hier nichts, was nach einer Minute veraltet wäre (kein Fortschrittsbalken, keine laufende Uhr) –
-dafür mehr über den Song: großes Cover, Album, Länge, wie oft gehört, Platz im Monat, Warteschlange.
+dafür mehr über den Song: Cover, Album mit Erscheinungsjahr, Länge, wie oft gehört, Platz im Monat,
+Warteschlange und – wenn ein Ort eingestellt ist – das Wetter für heute und die nächsten drei Tage.
+
+„Jetzt läuft“ nutzt das Rot der Dreifarb-Panels als Akzent (Zahlen, Nummern, Höchstwerte, Sonne).
+Das Bild ist dann RGB mit genau drei Farben; display.planes() teilt es in Schwarz- und Rot-Ebene.
+Auf reinen Schwarzweiß-Panels wird Rot zu Schwarz.
 """
 from __future__ import annotations
 
+import math
 import time
 from datetime import datetime
 
@@ -17,6 +23,9 @@ from .model import NowPlaying
 
 W, H = 880, 528
 BLACK, WHITE = 0, 255
+# Farben für die Jetzt-läuft-Ansicht (RGB); RED muss zu display.planes() passen
+K, Wt, RED = (0, 0, 0), (255, 255, 255), (190, 30, 30)
+COVER_SMALL = 300          # Cover neben dem Wetter
 M = 24                     # Rand
 HEAD = 44                  # Kopfzeile
 COVER = 432
@@ -60,9 +69,9 @@ def _date_short(ts: float) -> str:
 
 
 def _placeholder(d, x, y, size, kind):
-    d.rectangle((x, y, x + size - 1, y + size - 1), outline=BLACK, width=3)
+    d.rectangle((x, y, x + size - 1, y + size - 1), outline=K, width=3)
     d.text((x + size // 2, y + size // 2), "Podcast" if kind == "episode" else "♪",
-           font=f(56 if kind == "episode" else 160, True), fill=BLACK, anchor="mm")
+           font=f(round(size * .13) if kind == "episode" else round(size * .37), True), fill=K, anchor="mm")
 
 
 def _despeckle(img: Image.Image) -> Image.Image:
@@ -107,80 +116,201 @@ def cover_hd(src: Image.Image, size: int = COVER) -> Image.Image:
 # ------------------------------------------------------------------ Jetzt läuft
 def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool = True) -> Image.Image:
     ex = ex or {}
-    img, d = _canvas()
+    wx = ex.get("weather")
+    img = Image.new("RGB", (W, H), Wt)
+    d = ImageDraw.Draw(img)
+    d.fontmode = "1"            # ohne Kantenglättung: genau drei Farben, wie das Panel sie zeigt
     label = {"episode": "PODCAST", "ad": "WERBUNG"}.get(np.kind, "JETZT LÄUFT")
     if not np.is_playing:
         label = "❚❚ PAUSIERT"
     started = (ex.get("now") or datetime.now()).strftime("%H:%M")
-    _header(d, label, " · ".join(p for p in (np.device, f"seit {started}") if p))
+    # Kopfzeile wie _header, aber in RGB (dort hieße fill=255 Rot statt Weiß)
+    d.rectangle((0, 0, W, HEAD), fill=K)
+    d.text((M, HEAD // 2), label, font=f(20, True), fill=Wt, anchor="lm")
+    right = " · ".join(p for p in (np.device, f"seit {started}") if p)
+    right = R.ellipsize(d, right, f(18), W - 3 * M - R.text_w(d, label, f(20, True)))
+    d.text((W - M, HEAD // 2), right, font=f(18), fill=Wt, anchor="rm")
 
-    top = HEAD + 22
-    tx = M
+    top = HEAD + 18
+    size = COVER_SMALL if wx else COVER
+    left_w = size if (show_cover or wx) else 0
     if show_cover:
-        cover = ex.get("demo_cover_hd") or (_cover(np.cover_url, COVER) if np.cover_url else None)
+        cover = ex.get("demo_cover_hd") or (_cover(np.cover_url, size) if np.cover_url else None)
         if cover is not None:
-            img.paste(cover, (M, top))
-            d.rectangle((M, top, M + COVER - 1, top + COVER - 1), outline=BLACK, width=3)
+            img.paste(cover.convert("RGB"), (M, top))
+            d.rectangle((M, top, M + size - 1, top + size - 1), outline=K, width=3)
         else:
-            _placeholder(d, M, top, COVER, np.kind)
-        tx = M + COVER + 28
+            _placeholder(d, M, top, size, np.kind)
+    if wx:
+        wy = top + size + 14 if show_cover else top
+        _weather(d, M, wy, size, wx)
+    tx = M + left_w + 28 if left_w else M
     tw = W - tx - M
 
-    # Titel, Interpret, Album
-    y = _lines(d, tx, top - 4, np.title, f(38, True), tw, 3 if show_cover else 2, gap=6)
-    y = _lines(d, tx, y + 6, np.subtitle, f(25), tw, 2, gap=4)
-    meta = [p for p in (np.album if np.kind == "track" else "", R.fmt_ms(np.duration_ms) if np.duration_ms else "") if p]
+    # Titel, Interpret, Album · Jahr · Länge
+    y = top - 4
+    for ln in R.wrap(d, np.title, f(38, True), tw, 2):
+        d.text((tx, y), ln, font=f(38, True), fill=K)
+        y += 44
+    for ln in R.wrap(d, np.subtitle, f(25), tw, 1):
+        d.text((tx, y + 4), ln, font=f(25), fill=K)
+        y += 33
+    meta = [np.album if np.kind == "track" else "", np.year if np.kind == "track" else "",
+            R.fmt_ms(np.duration_ms) if np.duration_ms else ""]
+    meta = [p for p in meta if p]
     if meta:
-        d.text((tx, y + 6), R.ellipsize(d, " · ".join(meta), f(20), tw), font=f(20), fill=BLACK)
-        y += 6 + 20 + 4
+        d.text((tx, y + 6), R.ellipsize(d, " · ".join(meta), f(20), tw), font=f(20), fill=K)
+        y += 34
 
-    # Kacheln: wie oft gehört, Platz im Monat, seit wann / heute
+    # Kacheln: wie oft gehört, Platz im Monat, heute …
     facts = ex.get("facts") or {}
-    tiles = []
+    tiles: list[tuple] = []
     if np.kind == "track":
         n = facts.get("plays")
         if n == 0:
-            tiles.append(("Neu", "zum ersten Mal"))
+            tiles.append(("Neu", "zum ersten Mal", True))
         elif n:
             tiles.append((f"{n}×", "von dir gehört"))
         if facts.get("rank"):
             tiles.append((f"#{facts['rank']}", f"im {facts.get('month') or 'Monat'}"))
-        if facts.get("first") and n:
-            tiles.append((_date_short(facts["first"]), "erstes Mal gehört"))
         if facts.get("today"):
             tiles.append((f"{facts['today']}× heute", "schon gehört"))
-    if (ex.get("today_ms") or 0) >= 60_000 and len(tiles) < 4:
+        if facts.get("first") and n:
+            tiles.append((_date_short(facts["first"]), "erstes Mal gehört"))
+    if (ex.get("today_ms") or 0) >= 60_000:
         tiles.append((R.fmt_duration(ex["today_ms"]), "heute gehört"))
-    tiles = tiles[:4]
+    per_row = 3 if tw >= 480 else 2
+    tiles = tiles[:per_row]
 
-    QROW = 50                  # Titel fett, darunter Interpret – nichts wird mitten abgeschnitten
+    QROW = 50
     nq = min(3, len(np.queue)) or 1
-    queue_top = top + COVER - (nq * QROW + 34) if show_cover else 300
+    queue_top = H - 12 - (nq * QROW + 34)
     if tiles:
-        ty, th, gap = y + 16, 70, 10
-        rows = min((len(tiles) + 1) // 2, max(0, (queue_top - 12 - ty + gap) // (th + gap)))
-        tiles = tiles[:rows * 2]
-        cw = (tw - gap) // 2
-        for i, (v, l) in enumerate(tiles):
-            _fact(d, tx + (i % 2) * (cw + gap), ty + (i // 2) * (th + gap), cw, th, v, l)
+        th, gap = 78, 10
+        n = len(tiles)
+        cw = (tw - gap * (per_row - 1)) // per_row if n == per_row else (tw - gap) // 2
+        free = queue_top - 12 - y
+        if free >= th + 12:
+            ty = y + max(12, (free - th) // 2)
+            for i, t in enumerate(tiles):
+                _fact_rgb(d, tx + i * (cw + gap), ty, cw, th, *t)
 
     # Als Nächstes
-    qy = queue_top
-    d.line((tx, qy, W - M, qy), fill=BLACK, width=3)
-    d.text((tx, qy + 10), "ALS NÄCHSTES", font=f(17, True), fill=BLACK)
-    ry = qy + 38
+    d.line((tx, queue_top, W - M, queue_top), fill=K, width=3)
+    d.text((tx, queue_top + 10), "ALS NÄCHSTES", font=f(17, True), fill=K)
+    ry = queue_top + 38
     if not np.queue:
-        d.text((tx, ry), "Warteschlange leer", font=f(20), fill=BLACK)
+        d.text((tx, ry), "Warteschlange leer", font=f(20), fill=K)
     for i, q in enumerate(np.queue[:3]):
         yy = ry + i * QROW
-        d.rounded_rectangle((tx, yy + 2, tx + 28, yy + 30), radius=6, fill=BLACK)
-        d.text((tx + 14, yy + 16), str(i + 1), font=f(18, True), fill=WHITE, anchor="mm")
+        d.rounded_rectangle((tx, yy + 2, tx + 28, yy + 30), radius=6, fill=RED)
+        d.text((tx + 14, yy + 16), str(i + 1), font=f(18, True), fill=Wt, anchor="mm")
         x = tx + 40
         avail = W - M - x
-        d.text((x, yy - 1), R.ellipsize(d, q.title, f(20, True), avail), font=f(20, True), fill=BLACK)
+        d.text((x, yy - 1), R.ellipsize(d, q.title, f(20, True), avail), font=f(20, True), fill=K)
         if q.subtitle:
-            d.text((x, yy + 23), R.ellipsize(d, q.subtitle, f(18), avail), font=f(18), fill=BLACK)
+            d.text((x, yy + 23), R.ellipsize(d, q.subtitle, f(18), avail), font=f(18), fill=K)
     return img
+
+
+def _fact_rgb(d, x, y, w, h, value: str, label: str, hot: bool = False):
+    """Kachel: große rote Zahl, darunter fette schwarze Beschriftung; „hot“ = ganz rot gefüllt."""
+    d.rounded_rectangle((x, y, x + w, y + h), radius=10, outline=K, width=3, fill=RED if hot else None)
+    size = 34
+    while size > 20 and R.text_w(d, value, f(size, True)) > w - 24:
+        size -= 1
+    d.text((x + 12, y + 8), value, font=f(size, True), fill=Wt if hot else RED)
+    d.text((x + 12, y + h - 11), R.ellipsize(d, label, f(17, True), w - 24), font=f(17, True),
+           fill=Wt if hot else K, anchor="ls")
+
+
+# ------------------------------------------------------------------ Wetter
+def _cloud(d, cx, cy, s, w=3):
+    parts = [(cx - s * .22, cy + s * .02, s * .22), (cx + s * .02, cy - s * .08, s * .30), (cx + s * .26, cy + s * .04, s * .20)]
+    base = (cx - s * .42, cy + s * .02, cx + s * .46, cy + s * .24)
+    for x, y, r in parts:                      # Umriss: erst größer schwarz, dann innen weiß
+        d.ellipse((x - r - w, y - r - w, x + r + w, y + r + w), fill=K)
+    d.rounded_rectangle((base[0] - w, base[1] - w, base[2] + w, base[3] + w), radius=s * .11 + w, fill=K)
+    for x, y, r in parts:
+        d.ellipse((x - r, y - r, x + r, y + r), fill=Wt)
+    d.rounded_rectangle(base, radius=s * .11, fill=Wt)
+
+
+def _sun(d, cx, cy, s):
+    r = s * .2
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=RED)
+    for k in range(8):
+        a = k * math.pi / 4
+        d.line((cx + math.cos(a) * r * 1.45, cy + math.sin(a) * r * 1.45,
+                cx + math.cos(a) * r * 2.15, cy + math.sin(a) * r * 2.15), fill=RED, width=max(2, int(s * .06)))
+
+
+def _moon(d, cx, cy, s):
+    r = s * .3
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=K)
+    d.ellipse((cx - r * .45, cy - r * 1.05, cx + r * 1.45, cy + r * .75), fill=Wt)
+
+
+def weather_icon(d, code, cx, cy, s, day: bool = True):
+    """WMO-Wettercode -> einfaches Symbol (Sonne und Blitz rot, Rest schwarz)."""
+    code = int(code if code is not None else 3)
+    w = max(2, int(s * .05))
+    if code == 0:
+        (_sun if day else _moon)(d, cx, cy, s)
+    elif code in (1, 2):
+        (_sun if day else _moon)(d, cx - s * .16, cy - s * .14, s * .8)
+        _cloud(d, cx + s * .06, cy + s * .08, s * .8, w=w)
+    elif code == 3:
+        _cloud(d, cx, cy - s * .04, s, w=w)
+    elif code in (45, 48):
+        for i in range(4):
+            yy = cy - s * .24 + i * s * .16
+            d.line((cx - s * .38 + (i % 2) * s * .08, yy, cx + s * .38 - (i % 2) * s * .08, yy), fill=K, width=w)
+    elif code in (71, 73, 75, 77, 85, 86):
+        _cloud(d, cx, cy - s * .14, s * .9, w=w)
+        for i, dx in enumerate((-.22, 0, .22)):
+            x, yy, r = cx + dx * s, cy + s * .3 + (i % 2) * s * .08, s * .05
+            d.ellipse((x - r, yy - r, x + r, yy + r), fill=K)
+    elif code in (95, 96, 99):
+        _cloud(d, cx, cy - s * .14, s * .9, w=w)
+        d.line([(cx + s * .04, cy + s * .08), (cx - s * .1, cy + s * .3), (cx + s * .02, cy + s * .3),
+                (cx - s * .08, cy + s * .48)], fill=RED, width=w + 1)
+    else:                                       # Niesel, Regen, Schauer
+        _cloud(d, cx, cy - s * .14, s * .9, w=w)
+        for dx in (-.2, 0, .2):
+            x = cx + dx * s
+            d.line((x, cy + s * .22, x - s * .06, cy + s * .42), fill=K, width=w)
+
+
+def _deg(v) -> str:
+    return f"{round(v)}°" if v is not None else "–"
+
+
+def _weather(d, x, y, w, wx: dict):
+    """Heute groß (Symbol, Temperatur, Wetterlage, Tiefst/Höchst, Regen), darunter drei Tage."""
+    from .weather import describe
+    d.line((x, y, x + w, y), fill=K, width=3)
+    now, today = wx["now"], wx["days"][0]
+    weather_icon(d, now.get("code"), x + 34, y + 44, 60, now.get("is_day", True))
+    t = _deg(now.get("temp"))
+    d.text((x + 74, y + 14), t, font=f(44, True), fill=K)
+    tx = x + 74 + R.text_w(d, t, f(44, True)) + 14
+    tw = x + w - tx
+    d.text((tx, y + 16), R.ellipsize(d, describe(now.get("code")), f(18, True), tw), font=f(18, True), fill=K)
+    lo = f"{_deg(today.get('min'))} / "
+    d.text((tx, y + 40), lo, font=f(18), fill=K)
+    d.text((tx + R.text_w(d, lo, f(18)), y + 40), _deg(today.get("max")), font=f(18, True), fill=RED)
+    if today.get("rain"):
+        d.text((tx, y + 62), f"{today['rain']} % Regen", font=f(17), fill=K)
+    cw = w // 3
+    yy = y + 96
+    for i, dd in enumerate(wx["days"][1:4]):
+        cx = x + i * cw
+        weather_icon(d, dd.get("code"), cx + 21, yy + 24, 40)
+        d.text((cx + 46, yy), dd.get("day", ""), font=f(17, True), fill=K)
+        hi = _deg(dd.get("max"))
+        d.text((cx + 46, yy + 22), hi, font=f(17, True), fill=RED)
+        d.text((cx + 46 + R.text_w(d, hi, f(17, True)), yy + 22), f" {_deg(dd.get('min'))}", font=f(17), fill=K)
 
 
 # ------------------------------------------------------------------ Leerlauf

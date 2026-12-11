@@ -236,6 +236,7 @@ def parse_playback(data: dict | None) -> NowPlaying | None:
         cover_url=_pick_image(album.get("images")),
         uri=item.get("uri", ""),
         artists=_artist_list(item),
+        year=(album.get("release_date") or "")[:4],
         **common,
     )
 
@@ -372,6 +373,10 @@ class SpotifyClient:
 
     def track_artists(self, track_id: str) -> list[tuple[str, str]]:
         return _artist_list(self._call(self.sp.track, track_id) or {})
+
+    def track_year(self, track_id: str) -> str:
+        """Erscheinungsjahr des Albums (für Songs über den Pi-Lautsprecher, dort fehlt es)."""
+        return ((self._call(self.sp.track, track_id) or {}).get("album") or {}).get("release_date", "")[:4]
 
     # ---- steuern (Spotify Premium nötig)
     def start(self, uri: str, position_ms: int = 0, device_id: str | None = None):

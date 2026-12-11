@@ -35,7 +35,7 @@ GUEST = {"/", "/buehne", "/api/viz/stream", "/api/viz/palette", "/musik", "/kont
          "/api/search", "/api/play", "/api/my-playlists", "/api/refresh", "/api/auth/me", "/api/auth/ping", "/api/auth/logout",
          "/api/auth/password", "/api/auth/logout-all", "/api/auth/look"}
 ADMIN = {"/system", "/layout", "/dns", "/https", "/fernzugriff", "/benutzer", "/api/system", "/api/logs", "/api/system/action", "/api/system/incidents/seen"}
-ADMIN_PREFIX = ("/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
+ADMIN_PREFIX = ("/api/weather", "/api/backup/", "/api/dns", "/api/users", "/api/update", "/api/https", "/api/tailscale", "/api/eq", "/api/picture", "/api/layouts")
 # Einstellungen, die auch Mitglieder ändern dürfen (Musik- und Neu-Seite)
 MEMBER_SETTINGS = ("playlists", "releases", "mixes")
 # Farbe der Browserleiste am Handy je Stil und Helligkeit
@@ -903,6 +903,22 @@ def create_app(shared: core.Shared, sp, users: Users | None = None) -> Flask:
         if g.user["role"] != "admin":
             new = {k: v for k, v in new.items() if k in MEMBER_SETTINGS or k == "errors"}
         return jsonify(new)
+
+    # ------------------------------------------------ Wetter (großes Display)
+    @app.get("/api/weather")
+    def weather_now():
+        w = getattr(shared, "weather", None)
+        data = w.get(wait=True) if w is not None else None
+        return jsonify(data=data, error=getattr(w, "error", "") if w is not None else "")
+
+    @app.get("/api/weather/geocode")
+    def weather_geocode():
+        from . import weather as _w
+        try:
+            return jsonify(results=_w.geocode(request.args.get("q", "")))
+        except Exception as e:
+            log.warning("Ortssuche fehlgeschlagen: %s", e)
+            return jsonify(error="Ortssuche gerade nicht möglich – keine Verbindung zu Open-Meteo?"), 502
 
     # ------------------------------------------------ Verlauf & Statistik
     @app.get("/api/history")

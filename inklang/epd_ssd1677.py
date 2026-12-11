@@ -48,6 +48,9 @@ def find_line(name: str) -> tuple[str, int]:
     return chips[-1][1], (ord(letter) - ord("L")) * 32 + num
 
 
+_INVERT = bytes(255 - i for i in range(256))
+
+
 class EPD:
     width, height = WIDTH, HEIGHT
 
@@ -126,11 +129,12 @@ class EPD:
             raise ValueError(f"Bild hat {img.size}, Panel braucht {self.width}×{self.height}")
         return img.tobytes()                                     # 1 = weiß, MSB zuerst
 
-    def display(self, black: bytes):
+    def display(self, black: bytes, red: bytes | None = None):
+        """black/red im getbuffer-Format (0 = Farbe). Das RAM für Rot erwartet 1 = rot, also invertieren."""
         self._cmd(0x4F, 0xAF, 0x02)
         self._cmd(0x24); self._bulk(black)
         self._cmd(0x4F, 0xAF, 0x02)
-        self._cmd(0x26); self._bulk(bytes(len(black)))           # Rot-Ebene leer
+        self._cmd(0x26); self._bulk(red.translate(_INVERT) if red else bytes(len(black)))
         self._cmd(0x22, 0xC7); self._cmd(0x20)
         self.ReadBusy()
 

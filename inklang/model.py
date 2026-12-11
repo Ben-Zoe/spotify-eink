@@ -33,6 +33,7 @@ class NowPlaying:
     uri: str = ""
     artists: list[tuple[str, str]] = field(default_factory=list)   # (spotify_id, name)
     context_uri: str = ""      # z. B. spotify:playlist:… (Discover Weekly erkennen)
+    year: str = ""             # Erscheinungsjahr des Albums (großes Display)
 
 
 @dataclass

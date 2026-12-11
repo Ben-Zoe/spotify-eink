@@ -193,6 +193,14 @@ legend { font-size: 18px; font-weight: 800; padding: 0; margin-bottom: 4px; }
             <div class="row"><label for="w_start">Ab</label><input id="w_start" type="time"></div>
             <div class="row"><label for="w_end">Bis</label><input id="w_end" type="time"></div>
           </fieldset>
+          <fieldset><legend>Wetter</legend>
+            <div class="row"><label for="x_on">Wetter auf dem Display<small>nur große Panels (7,5"): heute und die nächsten drei Tage, von Open-Meteo</small></label><input class="switch" id="x_on" type="checkbox"></div>
+            <div class="row"><label for="x_q">Ort<small id="x_cur">noch kein Ort gewählt</small></label>
+              <span class="num"><input id="x_q" type="search" placeholder="z. B. Linz" autocomplete="off" style="width:11em"> <button class="btn" id="x_find" type="button">Suchen</button></span></div>
+            <div class="row" id="x_pick" hidden><label for="x_res">Treffer</label><select id="x_res"></select></div>
+            <input id="x_place" type="hidden"><input id="x_lat" type="hidden"><input id="x_lon" type="hidden">
+            <p class="hint" id="x_now" role="status"></p>
+          </fieldset>
           <fieldset><legend>Webapp</legend>
             <div class="row"><label for="u_idle">Automatisch abmelden<small>nach so vielen Minuten ohne Bedienung, 0 = nie</small></label><span class="num">nach <input id="u_idle" type="number" min="0" max="1440"> Min</span></div>
             <div class="row"><label for="u_theme">Standard-Stil<small>für die Anmeldung und alle, die unter Konto nichts Eigenes gewählt haben</small></label>
@@ -544,6 +552,7 @@ const F = {
   night: {enabled: ["n_on", "c"], start: ["n_start", "v"], end: ["n_end", "v"], show_music: ["n_music", "c"]},
   weekly: {enabled: ["w_on", "c"], weekday: ["w_day", "n"], start: ["w_start", "v"], end: ["w_end", "v"]},
   web: {idle_logout_minutes: ["u_idle", "n"], theme: ["u_theme", "v"], scheme: ["u_scheme", "v"]},
+  weather: {enabled: ["x_on", "c"], place: ["x_place", "v"], lat: ["x_lat", "v"], lon: ["x_lon", "v"]},
   backup: {host: ["k_host", "v"], share: ["k_share", "v"], path: ["k_path", "v"], user: ["k_user", "v"], folder: ["k_folder", "v"],
            enabled: ["k_on", "c"], day: ["k_day", "n"], time: ["k_time", "v"], keep: ["k_keep", "n"],
            wol: ["k_wol", "c"], wol_mac: ["k_mac", "v"], wol_wait: ["k_wolwait", "n"]},
@@ -564,14 +573,45 @@ function collect(sections) {
       out[sec][k] = t === "c" ? e.checked : t === "rot" ? (e.checked ? 180 : 0) : t === "n" ? +e.value : e.value; } }
   return out;
 }
-async function loadSettings() { S = await api("/api/settings"); fill(["behaviour", "display", "night", "weekly", "web", "backup"]); }
+async function loadSettings() { S = await api("/api/settings"); fill(["behaviour", "display", "night", "weekly", "web", "backup", "weather"]); wxShow(); }
 $("settings").onsubmit = async (e) => {
   e.preventDefault();
-  try { const r = await api("/api/settings", collect(["behaviour", "display", "night", "weekly", "web"]));
+  try { const r = await api("/api/settings", collect(["behaviour", "display", "night", "weekly", "web", "weather"]));
     $("setMsg").className = "msg" + (r.errors ? " err" : ""); $("setMsg").textContent = r.errors ? r.errors.join(", ") : "Gespeichert. Das Display zeichnet gleich neu.";
-    S = {...S, ...r}; }
+    S = {...S, ...r}; wxShow(); }
   catch (err) { $("setMsg").className = "msg err"; $("setMsg").textContent = err.message; }
 };
+
+/* ---------- Wetter ---------- */
+let wxHits = [];
+function wxLabel(h) { return [h.name, h.district && h.district !== h.name ? h.district : "", h.region, h.country].filter(Boolean).join(", "); }
+async function wxShow() {
+  const place = $("x_place").value;
+  $("x_cur").textContent = place ? place : "noch kein Ort gewählt";
+  $("x_now").textContent = "";
+  if (!S.weather.enabled || S.weather.lat == null) return;
+  try { const r = await api("/api/weather"); const d = r.data;
+    $("x_now").textContent = d ? `Jetzt ${Math.round(d.now.temp)} °C · heute ${Math.round(d.days[0].min)}° bis ${Math.round(d.days[0].max)}° · Stand ${new Date(d.time * 1000).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})} Uhr`
+                                  : (r.error ? `Wetter nicht abrufbar: ${r.error}` : "Wird abgerufen …"); }
+  catch (err) { $("x_now").textContent = err.message; }
+}
+function wxPick(i) {
+  const h = wxHits[i]; if (!h) return;
+  $("x_place").value = h.name; $("x_lat").value = h.lat; $("x_lon").value = h.lon;
+  $("x_cur").textContent = `${wxLabel(h)} – speichern nicht vergessen`;
+  $("x_on").checked = true;
+}
+$("x_find").onclick = async () => {
+  const q = $("x_q").value.trim(); if (q.length < 2) return;
+  $("x_cur").textContent = "Suche …";
+  try { const r = await api("/api/weather/geocode?q=" + encodeURIComponent(q)); wxHits = r.results || [];
+    $("x_res").replaceChildren(...wxHits.map((h, i) => new Option(wxLabel(h), i)));
+    $("x_pick").hidden = !wxHits.length;
+    if (wxHits.length) wxPick(0); else $("x_cur").textContent = "Kein Ort gefunden";
+  } catch (err) { $("x_cur").textContent = err.message; }
+};
+$("x_q").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("x_find").click(); } };
+$("x_res").onchange = () => wxPick(+$("x_res").value);
 
 /* ---------- Backup ---------- */
 let target = "smb";

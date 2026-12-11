@@ -105,12 +105,16 @@ Alle Zeiten, Tage und Schalter lassen sich in der Webapp unter **System → Eins
 
 | Situation | Bildschirm |
 |---|---|
-| Musik oder Podcast läuft | großes Cover, Titel, Interpret, Album · Länge, Kacheln „× gehört“, Platz im Monat, erstes Mal gehört, heute gehört, die nächsten drei Songs; oben „seit HH:MM“ |
+| Musik oder Podcast läuft | Cover, darunter das Wetter (heute und die nächsten drei Tage); Titel, Interpret, Album · Erscheinungsjahr · Länge, bis zu drei Kacheln („× gehört“, Platz im Monat, heute gehört …), die nächsten drei Songs; oben „seit HH:MM“. Rot als Akzent: Zahlen in den Kacheln, „Neu“, Nummern der Warteschlange, Höchstwerte, Sonne. Ohne eingestellten Ort bleibt das Cover groß wie bisher |
 | Leerlauf | Datum, heute gehört, diese Woche als Säulen, QR-Code, Neues und zuletzt gespielt; oben „Stand HH:MM“ |
 | Nachtruhe | Mond, „Gute Nacht“, bis wann das Display ruht |
 | Deine Woche | Hörzeit, Säulen, Tops und Kennzahlen im großen Format |
 
 Steuern lässt sich das in `config.toml` unter `[display]`: `redraw = "auto" | "track" | "minute"` und `redraw_delay` (Sekunden). Der Layout-Baukasten gilt vorerst nur für 400 × 300.
+
+**Wetter:** Unter **System → Einstellungen → Wetter** einschalten, Ort eingeben, *Suchen*, den richtigen Treffer wählen und speichern. Die Daten kommen von [Open-Meteo](https://open-meteo.com) (kostenlos, ohne Konto). Inklang fragt höchstens einmal pro Stunde nach; neue Werte erscheinen mit dem nächsten Songwechsel, weil das große Panel nur dann neu zeichnet. Ohne Netz bleiben die letzten Werte bis zu 6 Stunden stehen.
+
+**Rot:** Das 7,5"-Panel ist ein Dreifarb-Panel. „Jetzt läuft“ nutzt Rot sparsam für Zahlen und Symbole, kleine Schrift bleibt schwarz. Ein Bildwechsel dauert dadurch nicht länger, den roten Durchgang macht das Panel ohnehin.
 Der QR-Code enthält `http://<IP-Adresse>:8080`, mit HTTPS die https-Adresse. Hat der Pi im Router eine feste IP, bleibt er gültig; sonst `public_url` in `config.toml` setzen.
 
 ## Layout: Vorlagen und Baukasten fürs Display

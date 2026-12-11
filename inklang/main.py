@@ -301,7 +301,11 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
                         queue_for, queue_at = pb.item_id, t
                     pb.queue = shared.queue
                     if hd:
-                        img = render_hd.render_now_playing(pb, layouts.extras(shared, pb), b["show_cover"])
+                        if pb.kind == "track" and not pb.year and pb.item_id:
+                            pb.year = track_year(sp, pb.item_id)
+                        ex = layouts.extras(shared, pb)
+                        ex["weather"] = shared.weather.get() if shared.weather is not None else None
+                        img = render_hd.render_now_playing(pb, ex, b["show_cover"])
                     else:
                         img = layouts.render(cfg["display"].get("layout", layouts.CLASSIC), shared.layouts, pb,
                                              layouts.extras(shared, pb), b["show_cover"])
@@ -322,6 +326,22 @@ def run(shared: Shared, sp, disp, clock=datetime.now) -> None:
 
         shared.wake.wait(wait)
         shared.wake.clear()
+
+
+_YEARS: dict[str, str] = {}
+
+
+def track_year(sp, track_id: str) -> str:
+    """Erscheinungsjahr nachschlagen, wenn die Wiedergabe es nicht mitliefert (Pi-Lautsprecher)."""
+    if track_id not in _YEARS:
+        try:
+            _YEARS[track_id] = sp.track_year(track_id) if hasattr(sp, "track_year") else ""
+        except Exception as e:
+            log.debug("Erscheinungsjahr nicht abrufbar: %s", e)
+            return ""
+        if len(_YEARS) > 500:
+            _YEARS.clear()
+    return _YEARS[track_id]
 
 
 def main() -> None:
@@ -459,6 +479,10 @@ def main() -> None:
         shared.viz = Visualizer(shared)
         from .tls import Tls
         shared.tls = Tls(cfg, APP_DIR)
+        from . import weather
+        shared.weather = (weather.DemoWeather if args.fake else weather.Weather)(
+            cfg, on_first=lambda: shared.poke(redraw=True))
+        shared.weather.get()                      # erster Abruf im Hintergrund
         from . import tailscale
         shared.tailscale = (tailscale.DemoTailscale if args.fake else tailscale.Tailscale)(int(cfg["web"]["port"]))
         from .updater import Updater

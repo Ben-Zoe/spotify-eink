@@ -33,6 +33,13 @@ full_refresh_every = 10    # nach so vielen Teil-Updates einmal komplett neu (ge
 # pwr = "PB5"
 # spi = "/dev/spidev1.0"
 
+# Wetter auf großen Panels (7,5"). Einfacher in der Webapp: System → Einstellungen → Wetter → Ort suchen.
+# [weather]
+# enabled = true
+# place = "Linz"           # nur zur Anzeige
+# lat = 48.3069
+# lon = 14.2858
+
 [behaviour]
 refresh_seconds = 60       # Fortschrittsbalken jede Minute neu zeichnen
 poll_seconds = 30          # beim Abspielen so oft Spotify fragen (zum Songende wird zusätzlich gefragt)

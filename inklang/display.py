@@ -8,7 +8,7 @@ import re
 import threading
 import time
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 log = logging.getLogger(__name__)
 
@@ -128,6 +128,34 @@ def fit_image(image: Image.Image, size: tuple[int, int]) -> Image.Image:
     return out
 
 
+def _bw(mask: Image.Image) -> Image.Image:
+    """Maske (L, 255 = Farbe) -> 1-Bit-Ebene im Treiberformat (0 = Farbe, 1 = weiß), ohne Rasterung."""
+    return mask.point(lambda v: 0 if v >= 128 else 255).convert("1", dither=Image.Dither.NONE)
+
+
+def planes(image: Image.Image) -> tuple[Image.Image, Image.Image | None]:
+    """Bild -> (Schwarz-Ebene, Rot-Ebene oder None).
+
+    1-Bit-Bilder bleiben, wie sie sind. Farbbilder (render_hd: genau Schwarz, Weiß, Rot) werden
+    ohne Rasterung geteilt: rot = R hell und G/B dunkel, schwarz = dunkel und nicht rot."""
+    if image.mode == "1":
+        return image, None
+    rgb = image.convert("RGB")
+    r, g, b = rgb.split()
+    red = ImageChops.multiply(ImageChops.multiply(r.point(lambda v: 255 if v > 128 else 0),
+                                                  g.point(lambda v: 255 if v < 110 else 0)),
+                              b.point(lambda v: 255 if v < 110 else 0))
+    dark = rgb.convert("L").point(lambda v: 255 if v < 128 else 0)
+    black = ImageChops.subtract(dark, red)
+    return _bw(black), (_bw(red) if red.getbbox() else None)
+
+
+def mono(image: Image.Image) -> Image.Image:
+    """Für Panels ohne Rot: Rot wird Schwarz."""
+    black, red = planes(image)
+    return black if red is None else ImageChops.logical_and(black, red)
+
+
 class EinkDisplay:
     def __init__(self, cfg: dict):
         d = cfg["display"]
@@ -162,10 +190,10 @@ class EinkDisplay:
     def _full(self, image: Image.Image) -> None:
         self.epd.init()
         if self.two_planes:
-            red = Image.new("1", image.size, 255)
-            self.epd.display(self.epd.getbuffer(image), self.epd.getbuffer(red))
+            black, red = planes(image)
+            self.epd.display(self.epd.getbuffer(black), self.epd.getbuffer(red or Image.new("1", image.size, 255)))
         else:
-            self.epd.display(self.epd.getbuffer(image))
+            self.epd.display(self.epd.getbuffer(mono(image)))
         self.awake = True
         self.partial_count = 0
 
@@ -185,7 +213,7 @@ class EinkDisplay:
                    and self.partial_count < limit)
         if partial:
             try:
-                self.epd.display_Partial(self.epd.getbuffer(image))
+                self.epd.display_Partial(self.epd.getbuffer(mono(image)))
                 self.partial_count += 1
             except Exception:
                 log.exception("Teil-Refresh fehlgeschlagen, mache Voll-Refresh")
