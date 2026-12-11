@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from . import render as R
 from .model import NowPlaying
@@ -45,12 +45,13 @@ def _lines(d, x, y, text, fnt, width, max_lines, gap=4):
 
 def _fact(d, x, y, w, h, value: str, label: str):
     """Kachel mit großer Zahl und kleiner Beschriftung (wie die Kacheln auf der Bühne)."""
-    d.rounded_rectangle((x, y, x + w, y + h), radius=10, outline=BLACK, width=2)
-    size = 27
-    while size > 18 and R.text_w(d, value, f(size, True)) > w - 24:
+    d.rounded_rectangle((x, y, x + w, y + h), radius=10, outline=BLACK, width=3)
+    size = 30
+    while size > 20 and R.text_w(d, value, f(size, True)) > w - 28:
         size -= 1
-    d.text((x + 14, y + 8), value, font=f(size, True), fill=BLACK)
-    d.text((x + 14, y + h - 12), R.ellipsize(d, label, f(16), w - 28), font=f(16), fill=BLACK, anchor="ls")
+    d.text((x + 14, y + 7), value, font=f(size, True), fill=BLACK)
+    d.text((x + 14, y + h - 11), R.ellipsize(d, label, f(17, True), w - 28), font=f(17, True), fill=BLACK,
+           anchor="ls")
 
 
 def _date_short(ts: float) -> str:
@@ -62,6 +63,45 @@ def _placeholder(d, x, y, size, kind):
     d.rectangle((x, y, x + size - 1, y + size - 1), outline=BLACK, width=3)
     d.text((x + size // 2, y + size // 2), "Podcast" if kind == "episode" else "♪",
            font=f(56 if kind == "episode" else 160, True), fill=BLACK, anchor="mm")
+
+
+def _despeckle(img: Image.Image) -> Image.Image:
+    """Einzelne lose Punkte entfernen: ein schwarzer Pixel ganz ohne schwarze Nachbarn (und umgekehrt)
+    schaltet auf E-Ink nicht sauber durch und wirkt als grauer Schleier."""
+    g = img.convert("L")
+    nb = g.filter(ImageFilter.Kernel((3, 3), [1, 1, 1, 1, 0, 1, 1, 1, 1], scale=8))   # Mittel der 8 Nachbarn
+    gb, nbb = g.tobytes(), nb.tobytes()
+    out = bytes(255 if (v == 0 and n == 255) else 0 if (v == 255 and n == 0) else v for v, n in zip(gb, nbb))
+    return Image.frombytes("L", g.size, out).convert("1")
+
+
+_cover_hd: dict[tuple, Image.Image] = {}
+
+
+def _cover(url: str, size: int) -> Image.Image | None:
+    """Cover fürs große Panel: mehr Kontrast, gleiche Rasterung wie sonst, lose Punkte entfernt."""
+    key = (url, size, R.COVER_STYLE["style"])
+    if key in _cover_hd:
+        return _cover_hd[key]
+    try:
+        import io
+        src = Image.open(io.BytesIO(R._download(url)))
+    except Exception as e:  # Netz weg o. ä. – dann eben Platzhalter
+        R.log.warning("Cover konnte nicht geladen werden: %s", e)
+        return None
+    out = cover_hd(src, size)
+    if len(_cover_hd) > 10:
+        _cover_hd.clear()
+    _cover_hd[key] = out
+    return out
+
+
+def cover_hd(src: Image.Image, size: int = COVER) -> Image.Image:
+    g = ImageOps.fit(src.convert("L"), (size, size), Image.Resampling.LANCZOS)
+    g = ImageEnhance.Contrast(R._prepare(g)).enhance(1.25)
+    if R.COVER_STYLE["style"] != "atkinson":
+        return g.convert("1")
+    return _despeckle(R.atkinson(g))
 
 
 # ------------------------------------------------------------------ Jetzt läuft
@@ -77,10 +117,10 @@ def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool 
     top = HEAD + 22
     tx = M
     if show_cover:
-        cover = R.load_cover(np.cover_url, COVER) if np.cover_url else None
+        cover = ex.get("demo_cover_hd") or (_cover(np.cover_url, COVER) if np.cover_url else None)
         if cover is not None:
             img.paste(cover, (M, top))
-            d.rectangle((M, top, M + COVER - 1, top + COVER - 1), outline=BLACK, width=2)
+            d.rectangle((M, top, M + COVER - 1, top + COVER - 1), outline=BLACK, width=3)
         else:
             _placeholder(d, M, top, COVER, np.kind)
         tx = M + COVER + 28
@@ -91,8 +131,8 @@ def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool 
     y = _lines(d, tx, y + 6, np.subtitle, f(25), tw, 2, gap=4)
     meta = [p for p in (np.album if np.kind == "track" else "", R.fmt_ms(np.duration_ms) if np.duration_ms else "") if p]
     if meta:
-        d.text((tx, y + 6), R.ellipsize(d, " · ".join(meta), f(19), tw), font=f(19), fill=BLACK)
-        y += 6 + 19 + 4
+        d.text((tx, y + 6), R.ellipsize(d, " · ".join(meta), f(20), tw), font=f(20), fill=BLACK)
+        y += 6 + 20 + 4
 
     # Kacheln: wie oft gehört, Platz im Monat, seit wann / heute
     facts = ex.get("facts") or {}
@@ -113,11 +153,12 @@ def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool 
         tiles.append((R.fmt_duration(ex["today_ms"]), "heute gehört"))
     tiles = tiles[:4]
 
-    QROW = 30
-    queue_top = top + COVER - (3 * QROW + 32) if show_cover else 330
+    QROW = 50                  # Titel fett, darunter Interpret – nichts wird mitten abgeschnitten
+    nq = min(3, len(np.queue)) or 1
+    queue_top = top + COVER - (nq * QROW + 34) if show_cover else 300
     if tiles:
-        ty, th, gap = y + 18, 62, 10
-        rows = min((len(tiles) + 1) // 2, max(0, (queue_top - 14 - ty + gap) // (th + gap)))
+        ty, th, gap = y + 16, 70, 10
+        rows = min((len(tiles) + 1) // 2, max(0, (queue_top - 12 - ty + gap) // (th + gap)))
         tiles = tiles[:rows * 2]
         cw = (tw - gap) // 2
         for i, (v, l) in enumerate(tiles):
@@ -125,22 +166,20 @@ def render_now_playing(np: NowPlaying, ex: dict | None = None, show_cover: bool 
 
     # Als Nächstes
     qy = queue_top
-    d.line((tx, qy, W - M, qy), fill=BLACK, width=2)
-    d.text((tx, qy + 10), "ALS NÄCHSTES", font=f(16, True), fill=BLACK)
-    ry = qy + 36
+    d.line((tx, qy, W - M, qy), fill=BLACK, width=3)
+    d.text((tx, qy + 10), "ALS NÄCHSTES", font=f(17, True), fill=BLACK)
+    ry = qy + 38
     if not np.queue:
-        d.text((tx, ry), "Warteschlange leer", font=f(19), fill=BLACK)
+        d.text((tx, ry), "Warteschlange leer", font=f(20), fill=BLACK)
     for i, q in enumerate(np.queue[:3]):
         yy = ry + i * QROW
-        d.rounded_rectangle((tx, yy, tx + 24, yy + 24), radius=5, fill=BLACK)
-        d.text((tx + 12, yy + 12), str(i + 1), font=f(15, True), fill=WHITE, anchor="mm")
-        x = tx + 34
+        d.rounded_rectangle((tx, yy + 2, tx + 28, yy + 30), radius=6, fill=BLACK)
+        d.text((tx + 14, yy + 16), str(i + 1), font=f(18, True), fill=WHITE, anchor="mm")
+        x = tx + 40
         avail = W - M - x
-        title = R.ellipsize(d, q.title, f(19, True), int(avail * 0.62) if q.subtitle else avail)
-        d.text((x, yy + 1), title, font=f(19, True), fill=BLACK)
-        x += R.text_w(d, title, f(19, True))
-        if q.subtitle and W - M - x > 40:
-            d.text((x, yy + 1), R.ellipsize(d, " · " + q.subtitle, f(19), W - M - x), font=f(19), fill=BLACK)
+        d.text((x, yy - 1), R.ellipsize(d, q.title, f(20, True), avail), font=f(20, True), fill=BLACK)
+        if q.subtitle:
+            d.text((x, yy + 23), R.ellipsize(d, q.subtitle, f(18), avail), font=f(18), fill=BLACK)
     return img
 
 
@@ -158,7 +197,11 @@ def _week_bars(d, x, y, w, h, days, today_idx):
             d.rectangle((bx, base - max(3, hh), bx + bw, base), fill=BLACK)
         else:
             d.line((bx, base, bx + bw, base), fill=BLACK, width=2)
-        d.text((bx + bw // 2, base + 6), lbl, font=f(15, i == today_idx), fill=BLACK, anchor="ma")
+        if i == today_idx:      # heute: weiß auf schwarz statt nur fetter
+            tw_ = R.text_w(d, lbl, f(17, True))
+            d.rounded_rectangle((bx + bw // 2 - tw_ // 2 - 6, base + 3, bx + bw // 2 + tw_ // 2 + 6, base + 25),
+                                radius=5, fill=BLACK)
+        d.text((bx + bw // 2, base + 6), lbl, font=f(17, True), fill=WHITE if i == today_idx else BLACK, anchor="ma")
 
 
 def render_sleep(last_title: str | None = None, since: float | None = None, today_ms: int | None = None,
@@ -175,7 +218,7 @@ def render_sleep(last_title: str | None = None, since: float | None = None, toda
         cx = W - M - 170 + 85
         d.text((cx, HEAD + 26 + qr + 10), "Webapp öffnen", font=f(17, True), fill=BLACK, anchor="ma")
         host = qr_url.split("://", 1)[-1].rstrip("/")
-        d.text((cx, HEAD + 26 + qr + 34), R.ellipsize(d, host, f(15), 200), font=f(15), fill=BLACK, anchor="ma")
+        d.text((cx, HEAD + 26 + qr + 34), R.ellipsize(d, host, f(17), 200), font=f(17), fill=BLACK, anchor="ma")
     right = W - M - (200 if qr else 0)
 
     d.text((M, HEAD + 22), R.date_de(now), font=f(40, True), fill=BLACK)
